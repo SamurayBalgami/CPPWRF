@@ -730,18 +730,29 @@ namespace detail {
 // the slot of the running launch (CPPWRF_KSLOT_SET; each thread stores the same value before it reads it)
 static __shared__ int fatal_slot_lds;
 #endif
+// nvcc 13.1 (sm_120): a non-inlined operator() of a by-value kernel parameter reads its members with local loads
+// through the parameter's address (illegal memory access). Built with nvcc 13.1 the kernels below call a local copy
+// of the functor (CPPWRF_KFUNCTOR); with any other compiler a reference to it, the code as before (CUDA 13.0 and
+// 13.2+ are unaffected, and there the copy would cost registers and stack in some kernels). Same arithmetic either way.
+#if defined(__CUDACC_VER_MAJOR__) && __CUDACC_VER_MAJOR__ == 13 && __CUDACC_VER_MINOR__ == 1
+#define CPPWRF_KFUNCTOR(T, name, expr) T name = expr
+#else
+#define CPPWRF_KFUNCTOR(T, name, expr) auto& name = expr
+#endif
 template <class K> __global__ void k3d(K k, Range3D r CPPWRF_KSLOT_PARAM) {
   CPPWRF_KSLOT_SET();
   int i = r.i0 + blockIdx.x * blockDim.x + threadIdx.x;
   int j = r.j0 + blockIdx.y * blockDim.y + threadIdx.y;
   int kk = r.k0 + blockIdx.z;
-  if (i < r.i1 && j < r.j1) k(i, j, kk);
+  CPPWRF_KFUNCTOR(K, kl, k);
+  if (i < r.i1 && j < r.j1) kl(i, j, kk);
 }
 template <class K> __global__ void k2d(K k, Range2D r CPPWRF_KSLOT_PARAM) {
   CPPWRF_KSLOT_SET();
   int i = r.i0 + blockIdx.x * blockDim.x + threadIdx.x;
   int j = r.j0 + blockIdx.y * blockDim.y + threadIdx.y;
-  if (i < r.i1 && j < r.j1) k(i, j);
+  CPPWRF_KFUNCTOR(K, kl, k);
+  if (i < r.i1 && j < r.j1) kl(i, j);
 }
 // One block per k plane; fixed-order tree => deterministic.
 template <class F, bool MAX> __global__ void kred(F f, Range3D r, double* part CPPWRF_KSLOT_PARAM) {
@@ -750,8 +761,9 @@ template <class F, bool MAX> __global__ void kred(F f, Range3D r, double* part C
   int kk = r.k0 + blockIdx.x;
   double acc = MAX ? -1e308 : 0.0;
   int ni = r.i1 - r.i0, n = ni * (r.j1 - r.j0);
+  CPPWRF_KFUNCTOR(F, fl, f);
   for (int t = threadIdx.x; t < n; t += 256) {
-    double v = f(r.i0 + t % ni, r.j0 + t / ni, kk);
+    double v = fl(r.i0 + t % ni, r.j0 + t / ni, kk);
     acc = MAX ? (v > acc ? v : acc) : acc + v;
   }
   sh[threadIdx.x] = acc;
@@ -770,8 +782,9 @@ template <class F> __global__ void kred_seq(F f, Range3D r, double* part CPPWRF_
   CPPWRF_KSLOT_SET();
   const int kk = r.k0 + blockIdx.x;
   double acc = 0.0;
+  CPPWRF_KFUNCTOR(F, fl, f);
   for (int j = r.j0; j < r.j1; ++j)
-    for (int i = r.i0; i < r.i1; ++i) acc = acc + f(i, j, kk);
+    for (int i = r.i0; i < r.i1; ++i) acc = acc + fl(i, j, kk);
   part[blockIdx.x] = acc;
 }
 #if defined(CPPWRF_HIP_KSLOT)
@@ -984,7 +997,8 @@ template <int M, class K, int N> __device__ __forceinline__ void batch_call(cons
     const Range3D& r = a.r[M];
     const int i = r.i0 + blockIdx.x * blockDim.x + threadIdx.x;
     const int j = r.j0 + blockIdx.y * blockDim.y + threadIdx.y;
-    if (i < r.i1 && j < r.j1) a.k[M](i, j, r.k0 + (z - a.z0[M]));
+    CPPWRF_KFUNCTOR(K, kl, a.k[M]);
+    if (i < r.i1 && j < r.j1) kl(i, j, r.k0 + (z - a.z0[M]));
   } else if constexpr (M + 1 < N) {
     batch_call<M + 1>(a, z);
   }
@@ -1004,7 +1018,8 @@ template <class K0, class... R> __device__ __forceinline__ void fused_call(const
   if (z >= a.z0 && z < a.z1) {
     const int i = a.r.i0 + blockIdx.x * blockDim.x + threadIdx.x;
     const int j = a.r.j0 + blockIdx.y * blockDim.y + threadIdx.y;
-    if (i < a.r.i1 && j < a.r.j1) a.k(i, j, a.r.k0 + (z - a.z0));
+    CPPWRF_KFUNCTOR(K0, kl, a.k);
+    if (i < a.r.i1 && j < a.r.j1) kl(i, j, a.r.k0 + (z - a.z0));
   } else if constexpr (sizeof...(R) > 0) {
     fused_call(a.rest, z);
   }

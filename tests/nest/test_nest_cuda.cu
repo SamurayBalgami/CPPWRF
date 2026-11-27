@@ -62,7 +62,8 @@ __global__ void k_run_sint3d(KSint3D k, int nits, int nite, int njts, int njte, 
   int kk     = kts  + blockIdx.z;
 
   if (ni_raw <= nite && nj_raw <= njte && kk <= kte) {
-    k(ni_raw, nj_raw, kk);
+    CPPWRF_KFUNCTOR(KSint3D, kl, k);  // the nvcc 13.1 workaround of src/core/backend.hpp
+    kl(ni_raw, nj_raw, kk);
   }
 }
 
@@ -72,7 +73,8 @@ __global__ void k_run_bdy_slab(KBdySlab k, int npos, int nk, int width) {
   int b   = blockIdx.z * blockDim.z + threadIdx.z;
 
   if (pos < npos && kk < nk && b < width) {
-    k(pos, kk, b);
+    CPPWRF_KFUNCTOR(KBdySlab, kl, k);  // the nvcc 13.1 workaround of src/core/backend.hpp
+    kl(pos, kk, b);
   }
 }
 
@@ -89,7 +91,8 @@ __global__ void k_run_copy_fcn(KCopyFcn k, int ci_start, int ci_end, int cj_star
   int ck = ck_start + blockIdx.z;
 
   if (ci <= ci_end && cj <= cj_end && ck <= ck_end) {
-    k(ci, cj, ck);
+    CPPWRF_KFUNCTOR(KCopyFcn, kl, k);  // the nvcc 13.1 workaround of src/core/backend.hpp
+    kl(ci, cj, ck);
   }
 }
 
