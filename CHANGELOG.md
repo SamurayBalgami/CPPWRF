@@ -15,6 +15,13 @@ resumes across versions from WRF's wrfrst files.
   prove the tables against the hardware fingerprints and on the device (docs/STATUS.md "AMD mode").
 
 ### Fixed
+- CUDA builds: the min / max selections of the kernels give the CPU build's value on two zeros of opposite sign and
+  on NaN operands. nvcc compiles a C++ conditional with a constant (`x < 0 ? x : 0`, `std::min(0.0, x)`) and
+  std::fmin / std::fmax into PTX min / max, which order -0.0 below +0.0 and return the non-NaN operand (x86's minsd /
+  maxsd return their second operand there): `min(-0.0, 0.)` was -0.0 on the device and +0.0 on the CPU. c_min /
+  c_max, the std::min / std::max of device code (CPPWRF_STD_MIN / CPPWRF_STD_MAX), New Tiedtke's fmin_x86 /
+  fmax_x86 and the local min / max helpers of the dycore, the nest interpolation and observation nudging select in
+  PTX (setp + selp) on the device; the host's code is unchanged (tests/unit/test_device_minmax.cpp).
 - FP32 nests whose time step is not a whole number (d01 20 s, ratio 3: 20 / 3 s): solve_em's dt_rk and dts and
   bdy_interp's rdt are computed from the REAL time step, as WRF real*4 does (the double quotient rounded 1 ulp off and
   every field of both domains differed from the first nest step). A nest of a nest whose real*4 time step differs
