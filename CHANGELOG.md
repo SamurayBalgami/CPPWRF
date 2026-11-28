@@ -7,6 +7,13 @@ resumes across versions from WRF's wrfrst files.
 
 ## Unreleased
 
+### Added
+- nwp_diagnostics = 1 (WRF's module_diag_nwp.F diagnostic_output_nwp and cal_helicity): WSPD10MAX, UP_HELI_MAX,
+  W_UP_MAX, W_DN_MAX, W_MEAN, GRPL_MAX, REFD_MAX, HAIL_MAXK1 and HAIL_MAX2D in the history (and UH in the restart),
+  the maxima over the namelist history_interval; check_a_mundo's do_radar_ref = 1, the reflectivity every step at the
+  lowest level. Specified boundaries, one patch, not with Thompson. Suite case NWP1 (P4, WRF -r8 -fdefault-double-8)
+  and the column test diag_nwp against WRF's compiled routines.
+
 ### Fixed
 - Nested runs: only domain 1's restart alarm writes restart files, every domain's at its ring, after the nests'
   feedback and moves (WRF's med_before_solve_io / med_restart_out); each nest's own alarm still rings on its clock
