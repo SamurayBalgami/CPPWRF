@@ -204,7 +204,7 @@ CPPWRF_HD inline Real theta_wetb(Real thetae_K) {
     }
     if constexpr (std::is_same_v<Real, float>) {
         // real*4 WRF: default-real DATA literals widened into real*8 c, d; REAL answer; REAL answer + 273.15
-        double xf = static_cast<double>(::cppwrf::std_min(475.0f, thetae_K));
+        double xf = static_cast<double>(CPPWRF_STD_MIN(475.0f, thetae_K));
         auto f = [](double v) { return static_cast<double>(static_cast<float>(v)); };
         double a;
         if (xf <= 335.5) {

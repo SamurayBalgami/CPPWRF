@@ -148,8 +148,20 @@ CPPWRF_HD inline real get_timewt(real xtime, real dtmin, real twindo, real scale
   return timewt;
 }
 
-CPPWRF_HD inline real fmaxr(real a, real b) { return ::cppwrf::sel_gt(a, b); }  // gfortran MAX(a, b), a first
-CPPWRF_HD inline real fminr(real a, real b) { return ::cppwrf::sel_lt(a, b); }
+CPPWRF_HD inline real fmaxr(real a, real b) {
+#if defined(__CUDA_ARCH__)
+  return ::cppwrf::sel_gt(a, b);
+#else
+  return a > b ? a : b;
+#endif
+}  // gfortran MAX(a, b), a first
+CPPWRF_HD inline real fminr(real a, real b) {
+#if defined(__CUDA_ARCH__)
+  return ::cppwrf::sel_lt(a, b);
+#else
+  return a < b ? a : b;
+#endif
+}
 
 // the driver's REGIME for surface layers that do not set it (module_fddaobs_driver.F:286-299)
 struct KObsRegime {
@@ -297,8 +309,8 @@ struct KErrob {
       real ra = rio - gridx, rb = rjo - gridy;
       int ia = int(ra), ib = int(rb);
       if (ityp == 1) {
-        iobmg = ::cppwrf::std_min(::cppwrf::std_max(1, int(rio - gridx_t)), c.ide - 1);
-        jobmg = ::cppwrf::std_min(::cppwrf::std_max(1, int(rjo - gridy_t)), c.jde - 1);
+        iobmg = CPPWRF_STD_MIN(CPPWRF_STD_MAX(1, int(rio - gridx_t)), c.ide - 1);
+        jobmg = CPPWRF_STD_MIN(CPPWRF_STD_MAX(1, int(rjo - gridy_t)), c.jde - 1);
         dxobmg = rio - gridx_t - real(int(rio - gridx_t));
         dyobmg = rjo - gridy_t - real(int(rjo - gridy_t));
       }
@@ -353,14 +365,14 @@ struct KErrob {
       // rc < 1 and is never nudged; WRF reads its innovations below the column (k = ic < 1), here the lowest level
       const int kc = ic < 1 ? 1 : ic;
       if (ityp == 1 && c.iswind == 1) {
-        int iob = ::cppwrf::std_max(2, ia);
-        iob = ::cppwrf::std_min(iob, c.ide - 1);
-        const int iobm = ::cppwrf::std_max(1, iob - 1), iobp = ::cppwrf::std_min(c.ide - 1, iob + 1);
-        int job = ::cppwrf::std_max(2, ib);
-        job = ::cppwrf::std_min(job, c.jde - 1);
-        const int jobp = ::cppwrf::std_min(c.jde - 1, job + 1);
-        const int kob = ::cppwrf::std_min(c.k_end, kc);
-        const int kobp = ::cppwrf::std_min(kob + 1, c.k_end);
+        int iob = CPPWRF_STD_MAX(2, ia);
+        iob = CPPWRF_STD_MIN(iob, c.ide - 1);
+        const int iobm = CPPWRF_STD_MAX(1, iob - 1), iobp = CPPWRF_STD_MIN(c.ide - 1, iob + 1);
+        int job = CPPWRF_STD_MAX(2, ib);
+        job = CPPWRF_STD_MIN(job, c.jde - 1);
+        const int jobp = CPPWRF_STD_MIN(c.jde - 1, job + 1);
+        const int kob = CPPWRF_STD_MIN(c.k_end, kc);
+        const int kobp = CPPWRF_STD_MIN(kob + 1, c.k_end);
         const real dxob = ra, dyob = rb, dzob = rc;
         const real pug1 = real(.5) * (PB(iobm, 1, job) + PB(iob, 1, job));
         const real pug2 = real(.5) * (PB(iob, 1, job) + PB(iobp, 1, job));
@@ -376,14 +388,14 @@ struct KErrob {
         errf[7] = real(.001) * ((real(1.) - dxob) * pug1 + dxob * pug2);
       }
       if (ityp == 2 && c.iswind == 1) {
-        int iob = ::cppwrf::std_max(2, ia);
-        iob = ::cppwrf::std_min(iob, c.ide - 1);
-        const int iobp = ::cppwrf::std_min(c.ide - 1, iob + 1);
-        int job = ::cppwrf::std_max(2, ib);
-        job = ::cppwrf::std_min(job, c.jde - 1);
-        const int jobm = ::cppwrf::std_max(1, job - 1), jobp = ::cppwrf::std_min(c.jde - 1, job + 1);
-        const int kob = ::cppwrf::std_min(c.k_end, kc);
-        const int kobp = ::cppwrf::std_min(kob + 1, c.k_end);
+        int iob = CPPWRF_STD_MAX(2, ia);
+        iob = CPPWRF_STD_MIN(iob, c.ide - 1);
+        const int iobp = CPPWRF_STD_MIN(c.ide - 1, iob + 1);
+        int job = CPPWRF_STD_MAX(2, ib);
+        job = CPPWRF_STD_MIN(job, c.jde - 1);
+        const int jobm = CPPWRF_STD_MAX(1, job - 1), jobp = CPPWRF_STD_MIN(c.jde - 1, job + 1);
+        const int kob = CPPWRF_STD_MIN(c.k_end, kc);
+        const int kobp = CPPWRF_STD_MIN(kob + 1, c.k_end);
         const real dxob = ra, dyob = rb, dzob = rc;
         const real pvg1 = real(.5) * (PB(iob, 1, jobm) + PB(iob, 1, job));
         const real pvg2 = real(.5) * (PB(iob, 1, job) + PB(iob, 1, jobp));
@@ -399,13 +411,13 @@ struct KErrob {
         errf[8] = real(.001) * ((real(1.) - dyob) * pvg1 + dyob * pvg2);
       }
       if (ityp == 3) {
-        int iob = ::cppwrf::std_max(1, ia);
-        iob = ::cppwrf::std_min(iob, c.ide - 1);
-        int job = ::cppwrf::std_max(1, ib);
-        job = ::cppwrf::std_min(job, c.jde - 1);
+        int iob = CPPWRF_STD_MAX(1, ia);
+        iob = CPPWRF_STD_MIN(iob, c.ide - 1);
+        int job = CPPWRF_STD_MAX(1, ib);
+        job = CPPWRF_STD_MIN(job, c.jde - 1);
         if (c.istemp == 1 || c.ismois == 1) {
-          const int kob = ::cppwrf::std_min(c.k_end, kc);
-          const int kobp = ::cppwrf::std_min(kob + 1, c.k_end);
+          const int kob = CPPWRF_STD_MIN(c.k_end, kc);
+          const int kobp = CPPWRF_STD_MIN(kob + 1, c.k_end);
           const real dxob = ra, dyob = rb, dzob = rc;
           real tratxob;
           if (rko == real(1.0))
@@ -482,7 +494,7 @@ struct KNudob {
                             real* wt2err) const {
     const bool scale = c.ivar == 4 && c.scl_neg_qv_innov > 0;
     if (c.sfc_scheme_vert == 1) {
-      int komax = ::cppwrf::std_max(3, kpblt(i, j));
+      int komax = CPPWRF_STD_MAX(3, kpblt(i, j));
       if (kpblt(i, j) > 25) komax = 3;
       const int komin = 1;
       const real dk = real(komax);
@@ -513,7 +525,7 @@ struct KNudob {
     if (c.inest == 1 && ivar < 3 && (J <= 2 || J >= c.jde - 1)) return;
     if (c.inest == 1 && ivar >= 3 && (J <= 2 || J >= c.jde - 2)) return;
     const int its = 1, ite = c.ide - 1;  // one tile (the driver passes min(ite, ide - 1))
-    const int i_s = ::cppwrf::std_max(2 + c.icut, its), i_e = ::cppwrf::std_min(c.ide - 1 - c.icut, ite);
+    const int i_s = CPPWRF_STD_MAX(2 + c.icut, its), i_e = CPPWRF_STD_MIN(c.ide - 1 - c.icut, ite);
     const int kte = c.kte;
     real wt[kMaxObsLevels + 1], wt2err[kMaxObsLevels + 1];
     if (c.recompute) {
@@ -549,23 +561,23 @@ struct KNudob {
         } else if (rb < real(minj) || rb > real(maxj)) {
         } else {
           int kob = int(lround_x86(o.rko[n - 1] + real(0.45)));
-          kob = ::cppwrf::std_min(kte, kob);
-          kob = ::cppwrf::std_max(1, kob);
+          kob = CPPWRF_STD_MIN(kte, kob);
+          kob = CPPWRF_STD_MAX(1, kob);
           const real psurf = ivar >= 3 ? ERRF(6, n) : ivar == 1 ? ERRF(7, n) : ERRF(8, n);
           if (kob == 1 && ivar <= 4 && o.nlevs_ob[n - 1] < real(1.5)) {
             // the surface branch (module_fddaobs_rtfdda.F:1903-2131)
             const real timewt = get_timewt(c.xtime, c.dtmin, c.twindo, c.sfcfact, o.timeob[n - 1]);
             int maxi = int(ra + real(0.99) + rindx * c.sfcfacr);
-            maxi = ::cppwrf::std_min(c.ide - 1, maxi);
+            maxi = CPPWRF_STD_MIN(c.ide - 1, maxi);
             int mini = int(ra - rindx * c.sfcfacr - real(0.99));
-            mini = ::cppwrf::std_max(2, mini);
+            mini = CPPWRF_STD_MAX(2, mini);
             if (ra >= (real(0.) - rindx * c.sfcfacr / real(3)) && ra <= real(c.ide) + rindx * c.sfcfacr / real(3) &&
                 rb >= (real(0.) - rindx * c.sfcfacr / real(3)) && rb <= real(c.jde) + rindx * c.sfcfacr / real(3)) {
               const real rj = real(J);
               const real rx = rj - rb;
               real erfivr = ERRF(ivar, n);
               const real qvb_at_ob_loc = ERRF(10, n);
-              const int lo = ::cppwrf::std_max(its, mini), hi = ::cppwrf::std_min(ite, maxi);
+              const int lo = CPPWRF_STD_MAX(its, mini), hi = CPPWRF_STD_MIN(ite, maxi);
               if (c.nudge_pbl && I >= lo && I <= hi) {
                 if (ivar == 4 && c.scl_neg_qv_innov > 0)  // the factors of the columns lo ... I - 1
                   for (int i2 = lo; i2 < I; ++i2)
@@ -600,9 +612,9 @@ struct KNudob {
             rinfac = fminr(rinfac, c.rinfmx);
             if (nsndlev > 1) rinfac = c.rinfmx;
             int maxi = int(ra + real(0.99) + rindx * rinfac);
-            maxi = ::cppwrf::std_min(c.ide - igrid, maxi);
+            maxi = CPPWRF_STD_MIN(c.ide - igrid, maxi);
             int mini = int(ra - rindx * rinfac - real(0.99));
-            mini = ::cppwrf::std_max(1, mini);
+            mini = CPPWRF_STD_MAX(1, mini);
             if (ra >= (real(0.) - rinfac * rindx / real(3)) && ra <= real(c.ide) + rinfac * rindx / real(3) &&
                 rb >= (real(0.) - rinfac * rindx / real(3)) && rb <= real(c.jde) + rinfac * rindx / real(3)) {
               const real rj = real(J);
@@ -610,7 +622,7 @@ struct KNudob {
               const real erfivr = ERRF(ivar, n);
               const real qvb_at_ob_loc = ERRF(10, n);
               nsndlev = int(o.nlevs_ob[n - 1] - o.lev_in_ob[n - 1]) + 1;
-              if (I >= ::cppwrf::std_max(its, mini) && I <= ::cppwrf::std_min(ite, maxi)) {
+              if (I >= CPPWRF_STD_MAX(its, mini) && I <= CPPWRF_STD_MIN(ite, maxi)) {
                 const real ri = real(I);
                 const real ry = ri - ra;
                 const real ris = rindx * rinfac * rindx * rinfac;
@@ -759,7 +771,7 @@ struct KNudob {
 
 ObsNudging::ObsNudging(const Grid& g, const ObsNudgeOptions& o) : g_(g), o_(o) {
   if (g.nz > kMaxObsLevels) throw std::runtime_error("obs nudging: more than 128 levels are not supported");
-  const std::size_t n = std::size_t(::cppwrf::std_max(o.max_obs, 0));
+  const std::size_t n = std::size_t(CPPWRF_STD_MAX(o.max_obs, 0));
   varobs.assign(n * kNdgv, real(0));
   errf.assign(n * kErrf, real(0));
   for (auto* v : {&timeob, &nlevs_ob, &lev_in_ob, &plfo, &elevob, &rio, &rjo, &rko}) v->assign(n, real(0));
@@ -777,7 +789,7 @@ void ObsNudging::upload(int nsta) {
   if (nsta > dcap) {
     for (real* p : {d.varobs, d.errf, d.timeob, d.nlevs_ob, d.lev_in_ob, d.rio, d.rjo, d.rko})
       if (p) dev_free(p);
-    dcap = ::cppwrf::std_max(nsta, 2 * dcap);
+    dcap = CPPWRF_STD_MAX(nsta, 2 * dcap);
     auto al = [&](int per) { return static_cast<real*>(dev_alloc(std::size_t(dcap) * per * sizeof(real))); };
     d.varobs = al(kNdgv);
     d.errf = al(kErrf);
@@ -976,7 +988,7 @@ void ObsNudging::in4dob(long ktau, real xtime) {
   const long krest = ktaur;
   const int infreq = o.ionf * powi(o.parent_grid_ratio, o.levidn);
   if (!(((ktau > krest && ktau % infreq == 0) || ktau == krest) && xtime <= real(o.fdda_end))) return;
-  const int niobf = ::cppwrf::std_max(o.max_obs, 0);
+  const int niobf = CPPWRF_STD_MAX(o.max_obs, 0);
   const int e_we = g_.nx + 1, e_sn = g_.ny + 1;
   const real rovg = real(cst::r_d) / real(cst::g);
   // 1-based accessors of the fdob arrays (WRF's indices)

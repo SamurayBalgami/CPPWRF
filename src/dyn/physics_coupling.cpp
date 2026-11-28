@@ -196,7 +196,7 @@ PhysicsCoupling::PhysicsCoupling(const Grid& g, const PhysicsParams& p)
       const int sx = mb.i0, sy = mb.j0;
       const tile::PatchBox ob = tile::own_box(g);  // the worker's columns of mp_cols (wsm6_stages clips them)
       wsm6_work_ = Buffer(phys::wsm6::Wsm6Work<real>::size(
-          Range2D{::cppwrf::std_max(sx, ob.i0), ::cppwrf::std_min(g.nx - sx, ob.i1), ::cppwrf::std_max(sy, ob.j0), ::cppwrf::std_min(g.ny - sy, ob.j1)}, g.nz));
+          Range2D{CPPWRF_STD_MAX(sx, ob.i0), CPPWRF_STD_MIN(g.nx - sx, ob.i1), CPPWRF_STD_MAX(sy, ob.j0), CPPWRF_STD_MIN(g.ny - sy, ob.j1)}, g.nz));
     }
 #endif
     if (p_.do_radar_ref == 1)  // mp_wsm6_init: m(D) = pi*den/6 D**3 of rain, snow and graupel (hail), mu = 0
@@ -280,7 +280,7 @@ PhysicsCoupling::PhysicsCoupling(const Grid& g, const PhysicsParams& p)
     // phy_init: nssl_2mom_init (mp_init's call for mp_physics 18), once per domain; the work space for the worker's
     // rows (step: nssl_->run over mp_own's rows, one thread per row)
     const tile::PatchBox ob = tile::own_box(g);
-    const int rows = ::cppwrf::std_max(1, ::cppwrf::std_min(g.ny - sy, ob.j1) - ::cppwrf::std_max(sy, ob.j0));
+    const int rows = CPPWRF_STD_MAX(1, CPPWRF_STD_MIN(g.ny - sy, ob.j1) - CPPWRF_STD_MAX(sy, ob.j0));
     nssl_ = std::make_shared<const phys::mp_nssl::NsslScheme<real>>(phys::mp_nssl::NsslConfig{}, g.nx - 2 * sx, g.nz,
                                                                     rows);
   }
@@ -356,8 +356,8 @@ void PhysicsCoupling::step(State& s, const BaseState& b, real dt) {
   const int sx = mp_cols.i0, sy = mp_cols.j0;
   // the worker's columns of mp_cols (wsm6_stages' work arrays are indexed from the range's first column)
   const tile::PatchBox mp_ob = tile::own_box(g);
-  const Range2D mp_own{::cppwrf::std_max(sx, mp_ob.i0), ::cppwrf::std_min(g.nx - sx, mp_ob.i1), ::cppwrf::std_max(sy, mp_ob.j0),
-                       ::cppwrf::std_min(g.ny - sy, mp_ob.j1)};
+  const Range2D mp_own{CPPWRF_STD_MAX(sx, mp_ob.i0), CPPWRF_STD_MIN(g.nx - sx, mp_ob.i1), CPPWRF_STD_MAX(sy, mp_ob.j0),
+                       CPPWRF_STD_MIN(g.ny - sy, mp_ob.j1)};
   // solve_em.F:3852: grid%sr = 0. over the whole array (ims:ime, jms:jme) before microphysics_driver, for every
   // mp_physics /= 0 (the schemes with SR then set it on the tile without the spec zone; the spec zone of a moved
   // nest would otherwise keep the shifted values; Kessler leaves it 0, a resumed run's SR from wrfrst included)
@@ -652,7 +652,7 @@ void PhysicsCoupling::init_aerosols(State& s, const BaseState& b) {
     double max_test = -std::numeric_limits<double>::infinity();
     for (int k = 0; k < nz; ++k)  // MAXVAL(nwfa(its:ite-1,:,jts:jte-1)): every mass point (WRF's kde level is 0)
       for (int j = LM.j0(); j < LM.j1(); ++j)
-        for (int i = LM.i0(); i < LM.i1(); ++i) max_test = ::cppwrf::std_max(max_test, double(nw[LM.index(i, j, k)]));
+        for (int i = LM.i0(); i < LM.i1(); ++i) max_test = CPPWRF_STD_MAX(max_test, double(nw[LM.index(i, j, k)]));
     max_test = tile::max(max_test);
     if (!(max_test < phys::mp_thompson::eps_val)) return;
     if (emission) qnwfa2d.download(w2d);
@@ -687,7 +687,7 @@ void PhysicsCoupling::init_aerosols(State& s, const BaseState& b) {
     float max_test = -std::numeric_limits<float>::infinity();
     for (int k = 0; k < nz; ++k)
       for (int j = LM.j0(); j < LM.j1(); ++j)
-        for (int i = LM.i0(); i < LM.i1(); ++i) max_test = ::cppwrf::std_max(max_test, float(nw[LM.index(i, j, k)]));
+        for (int i = LM.i0(); i < LM.i1(); ++i) max_test = CPPWRF_STD_MAX(max_test, float(nw[LM.index(i, j, k)]));
     max_test = float(tile::max(double(max_test)));
     if (!(max_test < float(phys::mp_thompson::eps_val))) return;
     if (emission) qnwfa2d.download(w2d);

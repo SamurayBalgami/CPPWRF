@@ -130,7 +130,7 @@ struct NoahKernel {
     }
     real hnewc = newsnc / dsnew;
     if (snowhc + hnewc < real(1.0e-3)) {
-      sndens = ::cppwrf::std_max(dsnew, sndens);
+      sndens = CPPWRF_STD_MAX(dsnew, sndens);
     } else {
       sndens = (snowhc * sndens + hnewc * dsnew) / (snowhc + hnewc);
     }
@@ -163,7 +163,7 @@ struct NoahKernel {
       snotime1 += dt;
       snoalb2 = snoalb1 * libm::pow(snacca, libm::pow(snotime1 / real(86400.0), snaccb));
     }
-    snoalb2 = ::cppwrf::std_max(snoalb2, alb);
+    snoalb2 = CPPWRF_STD_MAX(snoalb2, alb);
     albedo = alb + sncovr * (snoalb2 - alb);
     if (albedo > snoalb2) albedo = snoalb2;
   }
@@ -273,13 +273,13 @@ struct NoahKernel {
     rcs = real(0.0); rct = real(0.0); rcq = real(0.0); rcsoil = real(0.0); rc = real(0.0);
     real ff = real(0.55) * real(2.0) * solar / (rgl * xlai);
     rcs = (ff + rsmin / rsmax) / (real(1.0) + ff);
-    rcs = ::cppwrf::std_max(rcs, real(0.0001));
+    rcs = CPPWRF_STD_MAX(rcs, real(0.0001));
 
     rct = real(1.0) - real(0.0016) * ((topt - sfctmp) * (topt - sfctmp));
-    rct = ::cppwrf::std_max(rct, real(0.0001));
+    rct = CPPWRF_STD_MAX(rct, real(0.0001));
 
     rcq = real(1.0) / (real(1.0) + hs * (q2sat - q2));
-    rcq = ::cppwrf::std_max(rcq, real(0.01));
+    rcq = CPPWRF_STD_MAX(rcq, real(0.01));
 
     real part[kMaxSoilLevels];
     real gx = (sh2o[0] - smcwlt) / (smcref - smcwlt);
@@ -293,7 +293,7 @@ struct NoahKernel {
       part[k] = ((zsoil[k] - zsoil[k - 1]) / zsoil[nroot - 1]) * gx;
     }
     for (int k = 0; k < nroot; ++k) rcsoil += part[k];
-    rcsoil = ::cppwrf::std_max(rcsoil, real(0.0001));
+    rcsoil = CPPWRF_STD_MAX(rcsoil, real(0.0001));
 
     rc = rsmin / (xlai * rcs * rct * rcq * rcsoil);
     real rr = (real(4.0) * emissi * sigma * rd_val / cp_val) *
@@ -309,7 +309,7 @@ struct NoahKernel {
     real fx;
     if (sratio > real(0.0)) {
       fx = libm::pow(sratio, fxexp);
-      fx = ::cppwrf::std_max(::cppwrf::std_min(fx, real(1.0)), real(0.0));
+      fx = CPPWRF_STD_MAX(CPPWRF_STD_MIN(fx, real(1.0)), real(0.0));
     } else {
       fx = real(0.0);
     }
@@ -331,14 +331,14 @@ struct NoahKernel {
     real sgx = real(0.0);
     for (int i = 0; i < nroot; ++i) {
       gx[i] = (smc[i] - smcwlt) / (smcref - smcwlt);
-      gx[i] = ::cppwrf::std_max(::cppwrf::std_min(gx[i], real(1.0)), real(0.0));
+      gx[i] = CPPWRF_STD_MAX(CPPWRF_STD_MIN(gx[i], real(1.0)), real(0.0));
       sgx += gx[i];
     }
     sgx /= real(nroot);
     real denom = real(0.0);
     for (int i = 0; i < nroot; ++i) {
       real rtx = rtdis[i] + gx[i] - sgx;
-      gx[i] = gx[i] * ::cppwrf::std_max(rtx, real(0.0));
+      gx[i] = gx[i] * CPPWRF_STD_MAX(rtx, real(0.0));
       denom += gx[i];
     }
     if (denom <= real(0.0)) denom = real(1.0);
@@ -371,7 +371,7 @@ struct NoahKernel {
           ec = real(0.0);
         }
         real cmc2ms = cmc / dt;
-        ec = ::cppwrf::std_min(cmc2ms, ec);
+        ec = CPPWRF_STD_MIN(cmc2ms, ec);
       }
     }
     eta1 = edir + ett + ec;
@@ -397,7 +397,7 @@ struct NoahKernel {
                                real bexp, real dksat, real dwsat, real sicemax) {
     real factr1 = real(0.05) / smcmax;
     real factr2 = smc / smcmax;
-    factr1 = ::cppwrf::std_min(factr1, factr2);
+    factr1 = CPPWRF_STD_MIN(factr1, factr2);
     real expon = bexp + real(2.0);
     wdf = dwsat * libm::pow(factr2, expon);
     if (sicemax > real(0.0)) {
@@ -458,8 +458,8 @@ struct NoahKernel {
       real mxsmc = sh2oa[0];
       real wdf, wcnd;
       wdfcnd(wdf, wcnd, mxsmc, smcmax, bexp, dksat, dwsat, sicemax);
-      infmax = ::cppwrf::std_max(infmax, wcnd);
-      infmax = ::cppwrf::std_min(infmax, px / dt);
+      infmax = CPPWRF_STD_MAX(infmax, wcnd);
+      infmax = CPPWRF_STD_MIN(infmax, px / dt);
       if (pcpdrp > infmax) {
         runoff1 = pcpdrp - infmax;
         pddum = infmax;
@@ -542,13 +542,13 @@ struct NoahKernel {
       } else {
         wplus = real(0.0);
       }
-      smc[k] = ::cppwrf::std_max(::cppwrf::std_min(stot, smcmax), real(0.02));
-      sh2oout[k] = ::cppwrf::std_max(smc[k] - sice[k], real(0.0));
+      smc[k] = CPPWRF_STD_MAX(CPPWRF_STD_MIN(stot, smcmax), real(0.02));
+      sh2oout[k] = CPPWRF_STD_MAX(smc[k] - sice[k], real(0.0));
     }
     runoff3 = wplus;
     cmc += dt * rhsct;
     if (cmc < real(1.0e-20)) cmc = real(0.0);
-    cmc = ::cppwrf::std_min(cmc, cmcmax);
+    cmc = CPPWRF_STD_MIN(cmc, cmcmax);
   }
 
   CPPWRF_HD static void smflx(real* smc, int nsoil, real& cmc, real dt, real prcp1,
@@ -568,7 +568,7 @@ struct NoahKernel {
     for (int i = 0; i < nsoil; ++i) sice[i] = smc[i] - sh2o[i];
 
     real fac2 = real(0.0);
-    for (int i = 0; i < nsoil; ++i) fac2 = ::cppwrf::std_max(fac2, sh2o[i] / smcmax);
+    for (int i = 0; i < nsoil; ++i) fac2 = CPPWRF_STD_MAX(fac2, sh2o[i] / smcmax);
     real flimit;
     fac2mit(smcmax, flimit);
 
@@ -642,7 +642,7 @@ struct NoahKernel {
       } else {
         real fk = libm::pow((hlice / (gs * (- psis))) * ((tkelv - t0) / tkelv), - real(1.0) / bx) * smcmax;
         if (fk < real(0.02)) fk = real(0.02);
-        free_w = ::cppwrf::std_min(fk, smc);
+        free_w = CPPWRF_STD_MIN(fk, smc);
       }
     }
   }
@@ -976,7 +976,7 @@ struct NoahKernel {
 
     if (etp <= real(0.0)) {
       if (ribb >= real(0.1) && fdown > real(150.0)) {
-        etp = (::cppwrf::std_min(etp * (real(1.0) - ribb), real(0.0)) * sncovr / real(0.980) +
+        etp = (CPPWRF_STD_MIN(etp * (real(1.0) - ribb), real(0.0)) * sncovr / real(0.980) +
                etp * (real(0.980) - sncovr)) / real(0.980);
       }
       if (etp == real(0.0)) beta = real(0.0);
@@ -1026,14 +1026,14 @@ struct NoahKernel {
     if (t12 <= tfreez) {
       t1 = t12;
       ssoil = df1 * (t1 - stc[0]) / dtot;
-      esd = ::cppwrf::std_max(real(0.0), esd - esnow2);
+      esd = CPPWRF_STD_MAX(real(0.0), esd - esnow2);
       flx3 = real(0.0);
       ex = real(0.0);
       snomlt = real(0.0);
     } else {
       // SNCOVR ** SNOEXP with the PARAMETER SNOEXP = 2.0: gfortran folds it to SNCOVR*SNCOVR
       static_assert(snoexp == real(2.0), "SNOEXP");
-      real sn_factor = ::cppwrf::std_max(real(0.01), sncovr * sncovr);
+      real sn_factor = CPPWRF_STD_MAX(real(0.01), sncovr * sncovr);
       t1 = tfreez * sn_factor + t12 * (real(1.0) - sn_factor);
       beta = real(1.0);
       ssoil = df1 * (t1 - stc[0]) / dtot;
@@ -1202,8 +1202,8 @@ struct NoahKernel {
     } else {
       if (cur_shdmax > cur_shdmin) {
         real interp_fraction = (cur_shdfac - cur_shdmin) / (cur_shdmax - cur_shdmin);
-        interp_fraction = ::cppwrf::std_min(interp_fraction, real(1.0));
-        interp_fraction = ::cppwrf::std_max(interp_fraction, real(0.0));
+        interp_fraction = CPPWRF_STD_MIN(interp_fraction, real(1.0));
+        interp_fraction = CPPWRF_STD_MAX(interp_fraction, real(0.0));
         cur_embrd = ((real(1.0) - interp_fraction) * emissmin) + (interp_fraction * emissmax);
         if (!rdlai2d) cur_xlai = ((real(1.0) - interp_fraction) * laimin) + (interp_fraction * laimax);
         if (!usemonalb) cur_alb = ((real(1.0) - interp_fraction) * albedomax) + (interp_fraction * albedomin);
@@ -1279,7 +1279,7 @@ struct NoahKernel {
       cur_emissi = cur_embrd;
     } else {
       snfrac(cur_sneqv, snup, salp, cur_snowh, cur_sncovr);
-      cur_sncovr = ::cppwrf::std_min(cur_sncovr, real(0.98));
+      cur_sncovr = CPPWRF_STD_MIN(cur_sncovr, real(0.98));
       alcalc(cur_alb, snoalb(i, j), cur_embrd, cur_shdfac, cur_shdmin, cur_sncovr,
              cur_t1, cur_albedo, cur_emissi, dt, snowng, cur_snotime1, lvcoef);
     }

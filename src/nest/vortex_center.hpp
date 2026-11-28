@@ -109,10 +109,10 @@ inline Found search(const std::vector<real>& height, std::vector<real>& psfc, co
     // limit the search to an area around the vortex that is limited by max_vortex_speed (meters per second) from the
     // previous location over vortex_interval (minutes): 60 * vortex_interval * max_vortex_speed is an INTEGER product
     const real r = real(60 * vortex_interval * max_vortex_speed) / dx;
-    is = static_cast<int>(::cppwrf::std_max(c.vc_i - r, real(1.0) * real(ids)));
-    js = static_cast<int>(::cppwrf::std_max(c.vc_j - r, real(1.0) * real(jds)));
-    ie = static_cast<int>(::cppwrf::std_min(c.vc_i + r, real(1.0) * real(ide - 1)));
-    je = static_cast<int>(::cppwrf::std_min(c.vc_j + r, real(1.0) * real(jde - 1)));
+    is = static_cast<int>(CPPWRF_STD_MAX(c.vc_i - r, real(1.0) * real(ids)));
+    js = static_cast<int>(CPPWRF_STD_MAX(c.vc_j - r, real(1.0) * real(jds)));
+    ie = static_cast<int>(CPPWRF_STD_MIN(c.vc_i + r, real(1.0) * real(ide - 1)));
+    je = static_cast<int>(CPPWRF_STD_MIN(c.vc_j + r, real(1.0) * real(jde - 1)));
   }
 
   // find minimum psfc, adjusted approximately to sea level pressure (ATCF)
@@ -168,10 +168,10 @@ inline Found search(const std::vector<real>& height, std::vector<real>& psfc, co
 
   const real rsmooth = real(100000.);  // in meters
   const real dijsmooth = rsmooth / dx;
-  const int fjs = static_cast<int>(::cppwrf::std_max(real(fjmloc) - dijsmooth, real(1.0)));
-  const int fje = static_cast<int>(::cppwrf::std_min(real(fjmloc) + dijsmooth, real(jde) - real(2.0)));
-  const int fis = static_cast<int>(::cppwrf::std_max(real(fimloc) - dijsmooth, real(1.0)));
-  const int fie = static_cast<int>(::cppwrf::std_min(real(fimloc) + dijsmooth, real(ide) - real(2.0)));
+  const int fjs = static_cast<int>(CPPWRF_STD_MAX(real(fjmloc) - dijsmooth, real(1.0)));
+  const int fje = static_cast<int>(CPPWRF_STD_MIN(real(fjmloc) + dijsmooth, real(jde) - real(2.0)));
+  const int fis = static_cast<int>(CPPWRF_STD_MAX(real(fimloc) - dijsmooth, real(1.0)));
+  const int fie = static_cast<int>(CPPWRF_STD_MIN(real(fimloc) + dijsmooth, real(ide) - real(2.0)));
   js = fjs;
   je = fje;
   is = fis;
@@ -226,18 +226,18 @@ inline Decision decide(int ide, int jde, int pgr, Centre& c) {
   real disp_y = c.vc_j - d.dc_j * real(1.0);
   const int irad = 6;  // vortex_search_radius, hard coded (JM 20050721)
   const real radius = real(irad);
-  if (disp_x > real(0)) disp_x = ::cppwrf::std_min(disp_x, radius);
-  if (disp_y > real(0)) disp_y = ::cppwrf::std_min(disp_y, radius);
-  if (disp_x < real(0)) disp_x = ::cppwrf::std_max(disp_x, -radius);
-  if (disp_y < real(0)) disp_y = ::cppwrf::std_max(disp_y, -radius);
+  if (disp_x > real(0)) disp_x = CPPWRF_STD_MIN(disp_x, radius);
+  if (disp_y > real(0)) disp_y = CPPWRF_STD_MIN(disp_y, radius);
+  if (disp_x < real(0)) disp_x = CPPWRF_STD_MAX(disp_x, -radius);
+  if (disp_y < real(0)) disp_y = CPPWRF_STD_MAX(disp_y, -radius);
   d.disp_x = disp_x;
   d.disp_y = disp_y;
   int move_cd_x = static_cast<int>(disp_x / real(pgr));
   int move_cd_y = static_cast<int>(disp_y / real(pgr));
-  if (move_cd_x > 0) move_cd_x = ::cppwrf::std_min(move_cd_x, 1);
-  if (move_cd_y > 0) move_cd_y = ::cppwrf::std_min(move_cd_y, 1);
-  if (move_cd_x < 0) move_cd_x = ::cppwrf::std_max(move_cd_x, -1);
-  if (move_cd_y < 0) move_cd_y = ::cppwrf::std_max(move_cd_y, -1);
+  if (move_cd_x > 0) move_cd_x = CPPWRF_STD_MIN(move_cd_x, 1);
+  if (move_cd_y > 0) move_cd_y = CPPWRF_STD_MIN(move_cd_y, 1);
+  if (move_cd_x < 0) move_cd_x = CPPWRF_STD_MAX(move_cd_x, -1);
+  if (move_cd_y < 0) move_cd_y = CPPWRF_STD_MAX(move_cd_y, -1);
   d.move_cd_x = move_cd_x;
   d.move_cd_y = move_cd_y;
   c.vc_i = c.vc_i - real(move_cd_x * pgr);

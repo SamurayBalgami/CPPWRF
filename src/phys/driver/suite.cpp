@@ -912,7 +912,7 @@ void PhysicsSuite::topo_shading_step() {
   // pre_radiation_driver: the first step and the steps of the radiation calls by the step count (STEPRA)
   const int stepra =
       rad_ ? rad_->stepra()
-           : (o_.rad.radt == 0 ? 1 : ::cppwrf::std_max(1, int(std::lround(real(o_.rad.radt) * real(60.) / real(g_.dt)))));
+           : (o_.rad.radt == 0 ? 1 : CPPWRF_STD_MAX(1, int(std::lround(real(o_.rad.radt) * real(60.) / real(g_.dt)))));
   if (!(itimestep == 1 || itimestep % stepra == 1 + o_.rad.ra_call_offset)) return;
   TopoFields& t = *topo_;
   const rb julian = wrf_julian(o_.rad.julyr, o_.rad.julday, o_.rad.gmt, clock_since_start());
@@ -1124,7 +1124,7 @@ void PhysicsSuite::init_urban(const std::vector<double>& frc_in, const std::vect
   const Layout& L = u.utype_urb2d.layout();
   int mx = 0;
   for (int j = L.j0(); j < L.j1(); ++j)
-    for (int i = L.i0(); i < L.i1(); ++i) mx = ::cppwrf::std_max(mx, ut[L.index(i, j, 0)]);
+    for (int i = L.i0(); i < L.i1(); ++i) mx = CPPWRF_STD_MAX(mx, ut[L.index(i, j, 0)]);
   const double max_utype = tile::max(double(mx));
   if (o_.use_wudapt_lcz == 0 && max_utype > 3.0)
     throw std::runtime_error("urban: USING 10 WUDAPT LCZ WITHOUT URBPARM_LCZ.TBL. SET USE_WUDAPT_LCZ=1 (WRF stops: "

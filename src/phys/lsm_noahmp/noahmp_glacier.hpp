@@ -47,8 +47,8 @@ CPPWRF_HD inline void PrecipitationHeatAdvectGlacier(NoahmpType& noahmp) {
                          (forcing.TemperatureAirRefHeight - energy.state.TemperatureGrd);
 
   energy.flux.HeatPrecipAdvBareGrd = HeatPrcpAirToGrd;
-  energy.flux.HeatPrecipAdvBareGrd = ::cppwrf::std_max(energy.flux.HeatPrecipAdvBareGrd, real(-20.0));
-  energy.flux.HeatPrecipAdvBareGrd = ::cppwrf::std_min(energy.flux.HeatPrecipAdvBareGrd, real(20.0));
+  energy.flux.HeatPrecipAdvBareGrd = CPPWRF_STD_MAX(energy.flux.HeatPrecipAdvBareGrd, real(-20.0));
+  energy.flux.HeatPrecipAdvBareGrd = CPPWRF_STD_MIN(energy.flux.HeatPrecipAdvBareGrd, real(20.0));
 }
 
 // ============================================================================
@@ -273,7 +273,7 @@ CPPWRF_HD inline void SurfaceEnergyFluxGlacier(NoahmpType& noahmp) {
   real LhCoeff = real(0.0);
 
   auto TempUnitConv = [](real TempTmp) {
-    return ::cppwrf::std_min(real(50.0), ::cppwrf::std_max(real(-50.0), (TempTmp - ConstFreezePoint)));
+    return CPPWRF_STD_MIN(real(50.0), CPPWRF_STD_MAX(real(-50.0), (TempTmp - ConstFreezePoint)));
   };
 
   for (int IndIter = 1; IndIter <= NumIter; ++IndIter) {
@@ -647,11 +647,11 @@ CPPWRF_HD inline void GlacierPhaseChange(NoahmpType& noahmp) {
       energy.state.TemperatureSoilSnow(1) = ConstFreezePoint;
       GlacierPhaseChg(1) = EnergyRes(1) * domain.MainTimeStep / ConstLatHeatFusion;
       real SnowWaterPrev = water.state.SnowWaterEquiv;
-      water.state.SnowWaterEquiv = ::cppwrf::std_max(real(0.0), SnowWaterPrev - GlacierPhaseChg(1));
+      water.state.SnowWaterEquiv = CPPWRF_STD_MAX(real(0.0), SnowWaterPrev - GlacierPhaseChg(1));
       real SnowWaterRatio = water.state.SnowWaterEquiv / SnowWaterPrev;
-      water.state.SnowDepth = ::cppwrf::std_max(real(0.0), SnowWaterRatio * water.state.SnowDepth);
+      water.state.SnowDepth = CPPWRF_STD_MAX(real(0.0), SnowWaterRatio * water.state.SnowDepth);
       water.state.SnowDepth =
-          ::cppwrf::std_min(::cppwrf::std_max(water.state.SnowDepth, water.state.SnowWaterEquiv / real(500.0)),
+          CPPWRF_STD_MIN(CPPWRF_STD_MAX(water.state.SnowDepth, water.state.SnowWaterEquiv / real(500.0)),
                    water.state.SnowWaterEquiv / real(50.0));
       EnergyResLeft(1) = EnergyRes(1) -
                          ConstLatHeatFusion * (SnowWaterPrev - water.state.SnowWaterEquiv) / domain.MainTimeStep;
@@ -664,7 +664,7 @@ CPPWRF_HD inline void GlacierPhaseChange(NoahmpType& noahmp) {
         EnergyRes(1) = real(0.0);
       }
       water.flux.MeltGroundSnow =
-          ::cppwrf::std_max(real(0.0), SnowWaterPrev - water.state.SnowWaterEquiv) / domain.MainTimeStep;
+          CPPWRF_STD_MAX(real(0.0), SnowWaterPrev - water.state.SnowWaterEquiv) / domain.MainTimeStep;
       HeatLhTotPhsChg = ConstLatHeatFusion * water.flux.MeltGroundSnow;
       water.state.PondSfcThinSnwMelt = SnowWaterPrev - water.state.SnowWaterEquiv;
     }
@@ -674,18 +674,18 @@ CPPWRF_HD inline void GlacierPhaseChange(NoahmpType& noahmp) {
     if ((water.state.IndexPhaseChange(LoopInd1) > 0) && (std::abs(EnergyRes(LoopInd1)) > real(0.0))) {
       EnergyResLeft(LoopInd1) = real(0.0);
       if (GlacierPhaseChg(LoopInd1) > real(0.0)) {
-        MassWatIceTmp(LoopInd1) = ::cppwrf::std_max(real(0.0), MassWatIceInit(LoopInd1) - GlacierPhaseChg(LoopInd1));
+        MassWatIceTmp(LoopInd1) = CPPWRF_STD_MAX(real(0.0), MassWatIceInit(LoopInd1) - GlacierPhaseChg(LoopInd1));
         EnergyResLeft(LoopInd1) =
             EnergyRes(LoopInd1) -
             ConstLatHeatFusion * (MassWatIceInit(LoopInd1) - MassWatIceTmp(LoopInd1)) / domain.MainTimeStep;
       } else if (GlacierPhaseChg(LoopInd1) < real(0.0)) {
         MassWatIceTmp(LoopInd1) =
-            ::cppwrf::std_min(MassWatTotInit(LoopInd1), MassWatIceInit(LoopInd1) - GlacierPhaseChg(LoopInd1));
+            CPPWRF_STD_MIN(MassWatTotInit(LoopInd1), MassWatIceInit(LoopInd1) - GlacierPhaseChg(LoopInd1));
         EnergyResLeft(LoopInd1) =
             EnergyRes(LoopInd1) -
             ConstLatHeatFusion * (MassWatIceInit(LoopInd1) - MassWatIceTmp(LoopInd1)) / domain.MainTimeStep;
       }
-      MassWatLiqTmp(LoopInd1) = ::cppwrf::std_max(real(0.0), MassWatTotInit(LoopInd1) - MassWatIceTmp(LoopInd1));
+      MassWatLiqTmp(LoopInd1) = CPPWRF_STD_MAX(real(0.0), MassWatTotInit(LoopInd1) - MassWatIceTmp(LoopInd1));
 
       if (std::abs(EnergyResLeft(LoopInd1)) > real(0.0)) {
         energy.state.TemperatureSoilSnow(LoopInd1) =
@@ -701,7 +701,7 @@ CPPWRF_HD inline void GlacierPhaseChange(NoahmpType& noahmp) {
 
       water.flux.MeltGroundSnow =
           water.flux.MeltGroundSnow +
-          ::cppwrf::std_max(real(0.0), (MassWatIceInit(LoopInd1) - MassWatIceTmp(LoopInd1))) / domain.MainTimeStep;
+          CPPWRF_STD_MAX(real(0.0), (MassWatIceInit(LoopInd1) - MassWatIceTmp(LoopInd1))) / domain.MainTimeStep;
     }
   }
 
@@ -758,11 +758,11 @@ CPPWRF_HD inline void GlacierPhaseChange(NoahmpType& noahmp) {
     if ((domain.NumSnowLayerNeg == 0) && (water.state.SnowWaterEquiv > real(0.0)) &&
         (GlacierPhaseChg(1) > real(0.0))) {
       real SnowWaterPrev = water.state.SnowWaterEquiv;
-      water.state.SnowWaterEquiv = ::cppwrf::std_max(real(0.0), SnowWaterPrev - GlacierPhaseChg(1));
+      water.state.SnowWaterEquiv = CPPWRF_STD_MAX(real(0.0), SnowWaterPrev - GlacierPhaseChg(1));
       real SnowWaterRatio = water.state.SnowWaterEquiv / SnowWaterPrev;
-      water.state.SnowDepth = ::cppwrf::std_max(real(0.0), SnowWaterRatio * water.state.SnowDepth);
+      water.state.SnowDepth = CPPWRF_STD_MAX(real(0.0), SnowWaterRatio * water.state.SnowDepth);
       water.state.SnowDepth =
-          ::cppwrf::std_min(::cppwrf::std_max(water.state.SnowDepth, water.state.SnowWaterEquiv / real(500.0)),
+          CPPWRF_STD_MIN(CPPWRF_STD_MAX(water.state.SnowDepth, water.state.SnowWaterEquiv / real(500.0)),
                    water.state.SnowWaterEquiv / real(50.0));
       EnergyResLeft(1) = EnergyRes(1) -
                          ConstLatHeatFusion * (SnowWaterPrev - water.state.SnowWaterEquiv) / domain.MainTimeStep;
@@ -776,7 +776,7 @@ CPPWRF_HD inline void GlacierPhaseChange(NoahmpType& noahmp) {
         water.state.IndexPhaseChange(1) = 0;
       }
       water.flux.MeltGroundSnow =
-          ::cppwrf::std_max(real(0.0), (SnowWaterPrev - water.state.SnowWaterEquiv)) / domain.MainTimeStep;
+          CPPWRF_STD_MAX(real(0.0), (SnowWaterPrev - water.state.SnowWaterEquiv)) / domain.MainTimeStep;
       HeatLhTotPhsChg = ConstLatHeatFusion * water.flux.MeltGroundSnow;
       water.state.PondSfcThinSnwMelt = SnowWaterPrev - water.state.SnowWaterEquiv;
     }
@@ -785,18 +785,18 @@ CPPWRF_HD inline void GlacierPhaseChange(NoahmpType& noahmp) {
       if ((water.state.IndexPhaseChange(LoopInd1) > 0) && (std::abs(EnergyRes(LoopInd1)) > real(0.0))) {
         EnergyResLeft(LoopInd1) = real(0.0);
         if (GlacierPhaseChg(LoopInd1) > real(0.0)) {
-          MassWatIceTmp(LoopInd1) = ::cppwrf::std_max(real(0.0), MassWatIceInit(LoopInd1) - GlacierPhaseChg(LoopInd1));
+          MassWatIceTmp(LoopInd1) = CPPWRF_STD_MAX(real(0.0), MassWatIceInit(LoopInd1) - GlacierPhaseChg(LoopInd1));
           EnergyResLeft(LoopInd1) =
               EnergyRes(LoopInd1) -
               ConstLatHeatFusion * (MassWatIceInit(LoopInd1) - MassWatIceTmp(LoopInd1)) / domain.MainTimeStep;
         } else if (GlacierPhaseChg(LoopInd1) < real(0.0)) {
           MassWatIceTmp(LoopInd1) =
-              ::cppwrf::std_min(MassWatTotInit(LoopInd1), MassWatIceInit(LoopInd1) - GlacierPhaseChg(LoopInd1));
+              CPPWRF_STD_MIN(MassWatTotInit(LoopInd1), MassWatIceInit(LoopInd1) - GlacierPhaseChg(LoopInd1));
           EnergyResLeft(LoopInd1) =
               EnergyRes(LoopInd1) -
               ConstLatHeatFusion * (MassWatIceInit(LoopInd1) - MassWatIceTmp(LoopInd1)) / domain.MainTimeStep;
         }
-        MassWatLiqTmp(LoopInd1) = ::cppwrf::std_max(real(0.0), MassWatTotInit(LoopInd1) - MassWatIceTmp(LoopInd1));
+        MassWatLiqTmp(LoopInd1) = CPPWRF_STD_MAX(real(0.0), MassWatTotInit(LoopInd1) - MassWatIceTmp(LoopInd1));
 
         if (std::abs(EnergyResLeft(LoopInd1)) > real(0.0)) {
           energy.state.TemperatureSoilSnow(LoopInd1) =
@@ -914,7 +914,7 @@ CPPWRF_HD inline void GlacierPhaseChange(NoahmpType& noahmp) {
                 MassWatIceTmp(LoopInd2) = real(0.0);
                 energy.state.TemperatureSoilSnow(LoopInd2) = ConstFreezePoint;
               }
-              MassWatLiqTmp(LoopInd2) = ::cppwrf::std_max(real(0.0), MassWatTotInit(LoopInd2) - MassWatIceTmp(LoopInd2));
+              MassWatLiqTmp(LoopInd2) = CPPWRF_STD_MAX(real(0.0), MassWatTotInit(LoopInd2) - MassWatIceTmp(LoopInd2));
             }
           }
           EnergyResLeft(LoopInd1) = GlacierPhaseChg(LoopInd1) * ConstLatHeatFusion / domain.MainTimeStep;
@@ -946,7 +946,7 @@ CPPWRF_HD inline void GlacierPhaseChange(NoahmpType& noahmp) {
                 MassWatIceTmp(LoopInd2) = MassWatTotInit(LoopInd2);
                 energy.state.TemperatureSoilSnow(LoopInd2) = ConstFreezePoint;
               }
-              MassWatLiqTmp(LoopInd2) = ::cppwrf::std_max(real(0.0), MassWatTotInit(LoopInd2) - MassWatIceTmp(LoopInd2));
+              MassWatLiqTmp(LoopInd2) = CPPWRF_STD_MAX(real(0.0), MassWatTotInit(LoopInd2) - MassWatIceTmp(LoopInd2));
             }
           }
           EnergyResLeft(LoopInd1) = GlacierPhaseChg(LoopInd1) * ConstLatHeatFusion / domain.MainTimeStep;
@@ -967,7 +967,7 @@ CPPWRF_HD inline void GlacierPhaseChange(NoahmpType& noahmp) {
       water.state.SoilLiqWater(LoopInd1) =
           MassWatLiqTmp(LoopInd1) / (real(1000.0) * domain.ThicknessSnowSoilLayer(LoopInd1));
       water.state.SoilLiqWater(LoopInd1) =
-          ::cppwrf::std_max(real(0.0), ::cppwrf::std_min(real(1.0), water.state.SoilLiqWater(LoopInd1)));
+          CPPWRF_STD_MAX(real(0.0), CPPWRF_STD_MIN(real(1.0), water.state.SoilLiqWater(LoopInd1)));
     } else if (nmlist.OptGlacierTreatment == 2) {
       water.state.SoilLiqWater(LoopInd1) = real(0.0);
     }
@@ -1077,9 +1077,9 @@ CPPWRF_HD inline void SnowpackHydrologyGlacier(NoahmpType& noahmp) {
           water.state.SnowWaterEquiv - water.flux.SublimSnowSfcIce * domain.MainTimeStep +
           water.flux.FrostSnowSfcIce * domain.MainTimeStep;
       real SnowWaterRatio = water.state.SnowWaterEquiv / SnowWaterTmp;
-      water.state.SnowDepth = ::cppwrf::std_max(real(0.0), SnowWaterRatio * water.state.SnowDepth);
+      water.state.SnowDepth = CPPWRF_STD_MAX(real(0.0), SnowWaterRatio * water.state.SnowDepth);
       water.state.SnowDepth =
-          ::cppwrf::std_min(::cppwrf::std_max(water.state.SnowDepth, water.state.SnowWaterEquiv / real(500.0)),
+          CPPWRF_STD_MIN(CPPWRF_STD_MAX(water.state.SnowDepth, water.state.SnowWaterEquiv / real(500.0)),
                    water.state.SnowWaterEquiv / real(50.0));
     } else if (nmlist.OptGlacierTreatment == 2) {
       energy.flux.HeatSensibleSfc =
@@ -1126,13 +1126,13 @@ CPPWRF_HD inline void SnowpackHydrologyGlacier(NoahmpType& noahmp) {
           water.state.SnowLiqWater(domain.NumSnowLayerNeg + 1) +
           water.flux.RainfallGround * domain.MainTimeStep;
       water.state.SnowLiqWater(domain.NumSnowLayerNeg + 1) =
-          ::cppwrf::std_max(real(0.0), water.state.SnowLiqWater(domain.NumSnowLayerNeg + 1));
+          CPPWRF_STD_MAX(real(0.0), water.state.SnowLiqWater(domain.NumSnowLayerNeg + 1));
     }
   }
 
   for (int LoopInd = domain.NumSnowLayerNeg + 1; LoopInd <= 0; ++LoopInd) {
     water.state.SnowIceVol(LoopInd) =
-        ::cppwrf::std_min(real(1.0),
+        CPPWRF_STD_MIN(real(1.0),
                  water.state.SnowIce(LoopInd) / (domain.ThicknessSnowSoilLayer(LoopInd) * ConstDensityIce));
     water.state.SnowEffPorosity(LoopInd) = real(1.0) - water.state.SnowIceVol(LoopInd);
   }
@@ -1141,13 +1141,13 @@ CPPWRF_HD inline void SnowpackHydrologyGlacier(NoahmpType& noahmp) {
     water.state.SnowLiqWater(LoopInd) = water.state.SnowLiqWater(LoopInd) + InflowSnowLayer;
     water.state.SnowLiqWaterVol(LoopInd) =
         water.state.SnowLiqWater(LoopInd) / (domain.ThicknessSnowSoilLayer(LoopInd) * ConstDensityWater);
-    water.flux.OutflowSnowLayer(LoopInd) = ::cppwrf::std_max(
+    water.flux.OutflowSnowLayer(LoopInd) = CPPWRF_STD_MAX(
         real(0.0),
         (water.state.SnowLiqWaterVol(LoopInd) - water.param.SnowLiqHoldCap * water.state.SnowEffPorosity(LoopInd)) *
             domain.ThicknessSnowSoilLayer(LoopInd));
     if (LoopInd == 0) {
       water.flux.OutflowSnowLayer(LoopInd) =
-          ::cppwrf::std_max((water.state.SnowLiqWaterVol(LoopInd) - water.state.SnowEffPorosity(LoopInd)) *
+          CPPWRF_STD_MAX((water.state.SnowLiqWaterVol(LoopInd) - water.state.SnowEffPorosity(LoopInd)) *
                        domain.ThicknessSnowSoilLayer(LoopInd),
                    water.param.SnowLiqReleaseFac * domain.MainTimeStep * water.flux.OutflowSnowLayer(LoopInd));
     }
@@ -1169,7 +1169,7 @@ CPPWRF_HD inline void SnowpackHydrologyGlacier(NoahmpType& noahmp) {
 
   for (int LoopInd = domain.NumSnowLayerNeg + 1; LoopInd <= 0; ++LoopInd) {
     domain.ThicknessSnowSoilLayer(LoopInd) =
-        ::cppwrf::std_max(domain.ThicknessSnowSoilLayer(LoopInd),
+        CPPWRF_STD_MAX(domain.ThicknessSnowSoilLayer(LoopInd),
                  water.state.SnowLiqWater(LoopInd) / ConstDensityWater +
                      water.state.SnowIce(LoopInd) / ConstDensityIce);
   }
@@ -1281,15 +1281,15 @@ CPPWRF_HD inline void WaterMainGlacier(NoahmpType& noahmp) {
   water.flux.SnowDepthIncr = real(0.0);
 
   for (int k = 1; k <= domain.NumSoilLayer; ++k) {
-    water.state.SoilIce(k) = ::cppwrf::std_max(real(0.0), water.state.SoilMoisture(k) - water.state.SoilLiqWater(k));
+    water.state.SoilIce(k) = CPPWRF_STD_MAX(real(0.0), water.state.SoilMoisture(k) - water.state.SoilLiqWater(k));
     SoilIceTmp(k) = water.state.SoilIce(k);
     SoilLiqWaterTmp(k) = water.state.SoilLiqWater(k);
   }
   water.state.SnowWaterEquivPrev = water.state.SnowWaterEquiv;
 
-  water.flux.VaporizeGrd = ::cppwrf::std_max(energy.flux.HeatLatentGrd / energy.state.LatHeatVapGrd, real(0.0));
+  water.flux.VaporizeGrd = CPPWRF_STD_MAX(energy.flux.HeatLatentGrd / energy.state.LatHeatVapGrd, real(0.0));
   water.flux.CondenseVapGrd =
-      std::abs(::cppwrf::std_min(energy.flux.HeatLatentGrd / energy.state.LatHeatVapGrd, real(0.0)));
+      std::abs(CPPWRF_STD_MIN(energy.flux.HeatLatentGrd / energy.state.LatHeatVapGrd, real(0.0)));
   water.flux.EvapGroundNet = water.flux.VaporizeGrd - water.flux.CondenseVapGrd;
 
   water.flux.SnowDepthIncr = water.flux.SnowfallGround / water.state.SnowfallDensity;
@@ -1322,7 +1322,7 @@ CPPWRF_HD inline void WaterMainGlacier(NoahmpType& noahmp) {
     }
     WatReplaceSublim = WatReplaceSublim * real(1000.0) / domain.MainTimeStep;
     for (int LoopInd = 1; LoopInd <= domain.NumSoilLayer; ++LoopInd) {
-      water.state.SoilIce(LoopInd) = ::cppwrf::std_min(real(1.0), SoilIceTmp(LoopInd));
+      water.state.SoilIce(LoopInd) = CPPWRF_STD_MIN(real(1.0), SoilIceTmp(LoopInd));
     }
   } else if (nmlist.OptGlacierTreatment == 2) {
     for (int LoopInd = 1; LoopInd <= domain.NumSoilLayer; ++LoopInd) {

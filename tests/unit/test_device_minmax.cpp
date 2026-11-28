@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The min / max selections of core/backend.hpp on the device against the host and an explicit oracle, bit for bit,
-// in double and float: c_min / c_max (a < b ? a : b, a > b ? a : b), std_min / std_max (libstdc++'s std::min /
-// std::max), fmin_x86 / fmax_x86 / fmin_x86_k / fmax_x86_k (glibc's fmin / fmax, the constant second), each with two
-// variables and with the constants +0, -0, 1 and -1 written in the call, where nvcc folds a C++ conditional into PTX
-// min / max (which order -0 below +0 and return the non-NaN operand). Inputs: every ordered pair of edge values
+// in double and float: c_min / c_max (a < b ? a : b, a > b ? a : b), std_min / std_max and CPPWRF_STD_MIN /
+// CPPWRF_STD_MAX (libstdc++'s std::min / std::max), fmin_x86 / fmax_x86 / fmin_x86_k / fmax_x86_k (glibc's fmin /
+// fmax, the constant second), each with two variables and with the constants +0, -0, 1 and -1 written in the call,
+// where nvcc folds a C++ conditional into PTX min / max (which order -0 below +0 and return the non-NaN operand). Inputs: every ordered pair of edge values
 // (zeros of both signs, subnormals, infinities, quiet and signaling NaNs, ordinary numbers) and pseudo-random bit
 // patterns. Two NaNs count as equal (exact.py compares NaN with NaN alike).
 // Besides, the plain C++ forms (x < 0 ? x : 0, std::min(0, x), std::fmin(x, 0)) are evaluated on the device and
@@ -43,10 +43,10 @@ CPPWRF_HD inline void eval(const T* in, int i, T* out) {
   r[9] = c_max(a, T(-1));
   r[10] = cppwrf::std_min(a, b);
   r[11] = cppwrf::std_max(a, b);
-  r[12] = cppwrf::std_min(T(0), a);
-  r[13] = cppwrf::std_max(T(0), a);
-  r[14] = cppwrf::std_min(a, T(0));
-  r[15] = cppwrf::std_max(a, T(0));
+  r[12] = CPPWRF_STD_MIN(T(0), a);  // std::min on the host, ::cppwrf::std_min on the device
+  r[13] = CPPWRF_STD_MAX(T(0), a);
+  r[14] = CPPWRF_STD_MIN(a, T(0));
+  r[15] = CPPWRF_STD_MAX(a, T(0));
   r[16] = fmin_x86_k(T(0), a);
   r[17] = fmax_x86_k(T(0), a);
   r[18] = fmin_x86(a, T(0));

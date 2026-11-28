@@ -92,7 +92,7 @@ NsslScheme<Real>::NsslScheme(const NsslConfig& c, int nx_row, int nz, int max_ro
   // rows per launch: up to a 1 GiB work space (1 / K of it for K processes or tiles on one device), no more rows
   // than the domain has
   const std::size_t space = (std::size_t(1) << 30) / std::size_t(device_work_share());
-  impl_->rows = int(std::min<std::size_t>(std::size_t(::cppwrf::std_max(1, ::cppwrf::std_min(4096, max_rows))),
+  impl_->rows = int(std::min<std::size_t>(std::size_t(CPPWRF_STD_MAX(1, CPPWRF_STD_MIN(4096, max_rows))),
                                           std::max<std::size_t>(1, space / impl_->wbytes)));
   impl_->work = static_cast<char*>(dev_alloc(impl_->wbytes * std::size_t(impl_->rows)));
   impl_->dmem.push_back(impl_->work);
@@ -108,7 +108,7 @@ void NsslScheme<Real>::run(const NsslRowArgs<Real>& A, int j0, int j1) const {
   if (work_bytes(A.ite - A.its + 1, A.nz) > impl_->wbytes)
     throw std::runtime_error("NSSL microphysics: row longer than its work space");
   for (int jb = j0; jb < j1; jb += impl_->rows) {
-    const int je = ::cppwrf::std_min(j1, jb + impl_->rows);
+    const int je = CPPWRF_STD_MIN(j1, jb + impl_->rows);
     column_for_whole(Range2D{A.its, A.its + 1, jb, je},
                      NsslRowKernel<Real>{impl_->dparams, A, impl_->work, impl_->wbytes, A.its, jb});
   }

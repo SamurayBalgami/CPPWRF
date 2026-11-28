@@ -41,8 +41,8 @@ struct KesslerKernel {
   int i0 = 0, ni = 1;
 
   CPPWRF_HD void operator()(int i, int j) const {
-    using ::cppwrf::minmax_std::max;
-    using ::cppwrf::minmax_std::min;
+    using CPPWRF_MINMAX_NS::max;
+    using CPPWRF_MINMAX_NS::min;
     using std::sqrt;
     using std::round;
 

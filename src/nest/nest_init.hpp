@@ -44,17 +44,17 @@ inline void blend_terrain(
 
   std::vector<double> ter_temp(static_cast<std::size_t>(ni * nk * (jme - jms + 1)));
 
-  for (int j = jps; j <= ::cppwrf::std_min(jpe, jde - 1); ++j) {
+  for (int j = jps; j <= CPPWRF_STD_MIN(jpe, jde - 1); ++j) {
     for (int k = kps; k <= kpe; ++k) {
-      for (int i = ips; i <= ::cppwrf::std_min(ipe, ide - 1); ++i) {
+      for (int i = ips; i <= CPPWRF_STD_MIN(ipe, ide - 1); ++i) {
         ter_temp[idx(i, k, j)] = ter_input[idx(i, k, j)];
       }
     }
   }
 
-  for (int j = jps; j <= ::cppwrf::std_min(jpe, jde - 1); ++j) {
+  for (int j = jps; j <= CPPWRF_STD_MIN(jpe, jde - 1); ++j) {
     for (int k = kps; k <= kpe; ++k) {
-      for (int i = ips; i <= ::cppwrf::std_min(ipe, ide - 1); ++i) {
+      for (int i = ips; i <= CPPWRF_STD_MIN(ipe, ide - 1); ++i) {
         for (int blend_cell = blend_width; blend_cell >= 1; --blend_cell) {
           if ((i == spec_bdy_width + blend_cell) || (j == spec_bdy_width + blend_cell) ||
               (i == ide - spec_bdy_width - blend_cell) || (j == jde - spec_bdy_width - blend_cell)) {
@@ -71,9 +71,9 @@ inline void blend_terrain(
     }
   }
 
-  for (int j = jps; j <= ::cppwrf::std_min(jpe, jde - 1); ++j) {
+  for (int j = jps; j <= CPPWRF_STD_MIN(jpe, jde - 1); ++j) {
     for (int k = kps; k <= kpe; ++k) {
-      for (int i = ips; i <= ::cppwrf::std_min(ipe, ide - 1); ++i) {
+      for (int i = ips; i <= CPPWRF_STD_MIN(ipe, ide - 1); ++i) {
         ter_input[idx(i, k, j)] = ter_temp[idx(i, k, j)];
       }
     }
@@ -96,9 +96,9 @@ inline void copy_3d_field(
     return static_cast<std::size_t>((i - ims) + (k - kms) * ni + (j - jms) * ni * nk);
   };
 
-  for (int j = jps; j <= ::cppwrf::std_min(jpe, jde - 1); ++j) {
+  for (int j = jps; j <= CPPWRF_STD_MIN(jpe, jde - 1); ++j) {
     for (int k = kps; k <= kpe; ++k) {
-      for (int i = ips; i <= ::cppwrf::std_min(ipe, ide - 1); ++i) {
+      for (int i = ips; i <= CPPWRF_STD_MIN(ipe, ide - 1); ++i) {
         dest[idx(i, k, j)] = src[idx(i, k, j)];
       }
     }
@@ -142,8 +142,8 @@ inline void adjust_tempqv(
     return static_cast<std::size_t>((i - ims) + (k - kms) * ni + (j - jms) * ni * nk);
   };
 
-  const int j_end = ::cppwrf::std_min(jpe, jde - 1);
-  const int i_end = ::cppwrf::std_min(ipe, ide - 1);
+  const int j_end = CPPWRF_STD_MIN(jpe, jde - 1);
+  const int i_end = CPPWRF_STD_MIN(ipe, ide - 1);
 
   std::vector<double> rh(static_cast<std::size_t>(ni * nk * (jme - jms + 1)));
   std::vector<double> p_old_arr(static_cast<std::size_t>(ni * nk * (jme - jms + 1)));

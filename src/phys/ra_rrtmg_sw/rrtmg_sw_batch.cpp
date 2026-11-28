@@ -159,7 +159,7 @@ void RrtmgSwBatch::run(const RrtmgSwCallConfig& c, const SwBatchInput& in, const
   const tile::Whole whole;  // (chunk column, x) index space
   const int col_end = in.col_end < 0 ? in.ncol : in.col_end;
   for (int col0 = in.col_begin; col0 < col_end; col0 += chunk_) {
-    const int n = ::cppwrf::std_min(chunk_, col_end - col0);
+    const int n = CPPWRF_STD_MIN(chunk_, col_end - col0);
     const SwChunk ch{lay_, d, ip, n, col0};
     sw_per_column(n, KSwPrep{ch, c, in, d_tables_, d_consts_});
     parallel_for(sw_range(n, c.nlayers), KSwSetcoef{ch, d_tables_});

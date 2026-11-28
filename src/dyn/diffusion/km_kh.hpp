@@ -561,10 +561,10 @@ inline void cal_dampkm(const DiffusionParams& p,
   int j_start = 0;
   int j_end   = ny;
   if (p.specified || p.nested) {
-    i_start = ::cppwrf::std_max(i_start, p.spec_bdy_width - 1);
-    i_end   = ::cppwrf::std_min(i_end, nx - p.spec_bdy_width + 1);
-    j_start = ::cppwrf::std_max(j_start, p.spec_bdy_width - 1);
-    j_end   = ::cppwrf::std_min(j_end, ny - p.spec_bdy_width + 1);
+    i_start = CPPWRF_STD_MAX(i_start, p.spec_bdy_width - 1);
+    i_end   = CPPWRF_STD_MIN(i_end, nx - p.spec_bdy_width + 1);
+    j_start = CPPWRF_STD_MAX(j_start, p.spec_bdy_width - 1);
+    j_end   = CPPWRF_STD_MIN(j_end, ny - p.spec_bdy_width + 1);
   }
   const int ni = i_end - i_start;
   column_for(Range2D{i_start, i_end, j_start, j_end},

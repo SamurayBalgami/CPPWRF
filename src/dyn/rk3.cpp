@@ -68,13 +68,13 @@ void RK3::set_lateral_bc(LateralBC* bc) {
 
 int RK3::auto_sound_steps(double dt, double dx, double dy) {
   // solve_em: also in 2-D (dy of the namelist); REAL arithmetic as in WRF (real*4 in the FP32 build)
-  const real spacing = ::cppwrf::std_min(real(dx), real(dy));
-  return ::cppwrf::std_max(2 * (int(real(300.) * real(dt) / spacing - real(0.01)) + 1), 4);
+  const real spacing = CPPWRF_STD_MIN(real(dx), real(dy));
+  return CPPWRF_STD_MAX(2 * (int(real(300.) * real(dt) / spacing - real(0.01)) + 1), 4);
 }
 
 int RK3::adaptive_sound_steps(real dt, real dx, real dy, real max_msft) {
-  const real spacing = ::cppwrf::std_min(dx, dy);
-  return ::cppwrf::std_max(2 * (int(real(300.) * dt / (spacing / max_msft) - real(0.01)) + 1), 4);
+  const real spacing = CPPWRF_STD_MIN(dx, dy);
+  return CPPWRF_STD_MAX(2 * (int(real(300.) * dt / (spacing / max_msft) - real(0.01)) + 1), 4);
 }
 
 void RK3::set_dt(double dt, int n_sound) {

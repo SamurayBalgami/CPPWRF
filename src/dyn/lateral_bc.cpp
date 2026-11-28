@@ -62,7 +62,7 @@ Ring ring_for(const Grid& g, char var, int b0) {
   return r;
 }
 Range3D ring_range(const Ring& r, int nk, int nb) {
-  return Range3D{0, ::cppwrf::std_max(r.ibe, r.jbe) + 1, 0, nk, 0, 4 * nb};
+  return Range3D{0, CPPWRF_STD_MAX(r.ibe, r.jbe) + 1, 0, nk, 0, 4 * nb};
 }
 
 struct KSpecTend {  // spec_bdytend: tend = boundary tendency in the spec zone

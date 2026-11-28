@@ -122,7 +122,7 @@ CPPWRF_HD inline rb calc_coszen(rb julian, rb xtime, rb gmt, rb declin, rb xlon,
   if (hrang_out) *hrang_out = hrang;
   const rb xxlat = xlat * degrad;
   rb c = vm::sin(xxlat, li, ln) * libm::sin(declin) + vm::cos(xxlat, li, ln) * libm::cos(declin) * vm::cos(hrang, li, ln);
-  return ::cppwrf::std_min(::cppwrf::std_max(c, -rb(1.0)), rb(1.0));
+  return CPPWRF_STD_MIN(CPPWRF_STD_MAX(c, -rb(1.0)), rb(1.0));
 }
 
 // module_radiation_driver.F cal_cldfra1 for one column (bottom to top): qi / qs with p == nullptr
@@ -159,10 +159,10 @@ CPPWRF_HD inline void cal_cldfra1(int nz, SD qv, SD qc, SD qi, SD qs, SD t, SD p
     } else if (RHUM >= RHGRID) {
       cf = rb(1.);
     } else {
-      const rb SUBSAT = ::cppwrf::std_max(rb(1.E-10), RHGRID * QVS_WEIGHT - qv[k]);
+      const rb SUBSAT = CPPWRF_STD_MAX(rb(1.E-10), RHGRID * QVS_WEIGHT - qv[k]);
       const rb DENOM = libm::pow(SUBSAT, GAMMA);
-      const rb ARG = ::cppwrf::std_max(-rb(6.9), -ALPHA0 * QCLD / DENOM);
-      RHUM = ::cppwrf::std_max(rb(1.E-10), RHUM);
+      const rb ARG = CPPWRF_STD_MAX(-rb(6.9), -ALPHA0 * QCLD / DENOM);
+      RHUM = CPPWRF_STD_MAX(rb(1.E-10), RHUM);
       cf = libm::pow(RHUM / RHGRID, PEXP) * (rb(1.) - libm::exp(ARG));
       if (cf < rb(.01)) cf = rb(0.);
     }

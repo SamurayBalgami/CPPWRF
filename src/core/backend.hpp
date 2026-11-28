@@ -7,7 +7,6 @@
 //   Reducer::max/sum(Range3D, f): f(i,j,k)->double; deterministic (per-k partials,
 //                                 combined on the host in fixed order).
 // Ranges are half-open. Kernels are trivially-copyable structs, no virtuals/exceptions.
-#include <algorithm>
 #include <climits>
 #include <cstddef>
 #include <cstdint>
@@ -168,33 +167,26 @@ CPPWRF_HD inline T sel_gt(T a, T b) {
 #endif
 }
 // std::min(a, b) and std::max(a, b) as libstdc++ writes them (b < a ? b : a, a < b ? b : a: a on a tie and when either
-// is a NaN), for device code: the host keeps std::min / std::max themselves
+// is a NaN) and std::min({a, b, ...}) (std::min_element: the first of the smallest), for device code
 template <class T>
-CPPWRF_HD inline T std_min(T a, T b) {
-#if defined(__CUDA_ARCH__)
-  return sel_lt(b, a);
-#else
-  return std::min(a, b);
-#endif
+CPPWRF_HD inline T std_min(T a, T b) { return sel_lt(b, a); }
+template <class T>
+CPPWRF_HD inline T std_max(T a, T b) { return sel_gt(b, a); }
+template <class T>
+CPPWRF_HD inline T std_min(std::initializer_list<T> l) {
+  const T* p = l.begin();
+  T r = *p;
+  for (++p; p != l.end(); ++p) r = sel_lt(*p, r);
+  return r;
 }
 template <class T>
-CPPWRF_HD inline T std_max(T a, T b) {
-#if defined(__CUDA_ARCH__)
-  return sel_gt(b, a);
-#else
-  return std::max(a, b);
-#endif
+CPPWRF_HD inline T std_max(std::initializer_list<T> l) {
+  const T* p = l.begin();
+  T r = *p;
+  for (++p; p != l.end(); ++p) r = sel_gt(*p, r);  // std::max_element: r < *p
+  return r;
 }
-// std::min({a, b, c}) (std::min_element: c < (b < a ? b : a) ? c : (b < a ? b : a)), for device code
-template <class T>
-CPPWRF_HD inline T std_min(T a, T b, T c) {
-#if defined(__CUDA_ARCH__)
-  return sel_lt(c, sel_lt(b, a));
-#else
-  return std::min({a, b, c});
-#endif
-}
-// min / max for code that says `using std::min; using std::max;` and calls them unqualified
+// the min / max names for unqualified calls after `using CPPWRF_MINMAX_NS::max;`
 namespace minmax_std {
 template <class T>
 CPPWRF_HD inline T min(T a, T b) { return ::cppwrf::std_min(a, b); }
@@ -202,6 +194,26 @@ template <class T>
 CPPWRF_HD inline T max(T a, T b) { return ::cppwrf::std_max(a, b); }
 }  // namespace minmax_std
 }  // namespace cppwrf
+// std::min / std::max in code that runs on the device: CPPWRF_STD_MIN(a, b) is std::min(a, b) token for token on the
+// host (the CPU build's code unchanged) and ::cppwrf::std_min on the CUDA device; `using CPPWRF_MINMAX_NS::max;` is
+// `using std::max;` on the host
+#if defined(__CUDA_ARCH__)
+#define CPPWRF_STD_MIN ::cppwrf::std_min
+#define CPPWRF_STD_MAX ::cppwrf::std_max
+#define CPPWRF_MINMAX_NS ::cppwrf::minmax_std
+#else
+#define CPPWRF_STD_MIN std::min
+#define CPPWRF_STD_MAX std::max
+#define CPPWRF_MINMAX_NS std
+#endif
+// the C++ conditional on the host (the CPU build's code unchanged), sel_lt / sel_gt on the CUDA device
+#if defined(__CUDA_ARCH__)
+#define CPPWRF_SEL_LT(a, b) ::cppwrf::sel_lt(a, b)
+#define CPPWRF_SEL_GT(a, b) ::cppwrf::sel_gt(a, b)
+#else
+#define CPPWRF_SEL_LT(a, b) ((a) < (b) ? (a) : (b))
+#define CPPWRF_SEL_GT(a, b) ((a) > (b) ? (a) : (b))
+#endif
 
 // fmax / fmin as x86-64 computes them: glibc 2.41's fmax / fmin (sysdeps/x86_64/fpu/s_fmax.S, s_fmin.S), which the
 // CPU build calls, are SSE's maxsd / minsd with x as the destination: x when x > y (fmin: x < y), else y, so two
@@ -303,9 +315,21 @@ CPPWRF_HD inline double rexp(double a) {
 // order, two variables versus a variable and a constant) can pick the other operand for a NaN or a signed zero at a
 // given site, so a NaN reaching a clamp may differ from a particular WRF binary
 template <class T>
-CPPWRF_HD inline T c_min(T a, T b) { return ::cppwrf::sel_lt(a, b); }  // (a < b) ? a : b
+CPPWRF_HD inline T c_min(T a, T b) {
+#if defined(__CUDA_ARCH__)
+  return ::cppwrf::sel_lt(a, b);
+#else
+  return (a < b) ? a : b;
+#endif
+}
 template <class T>
-CPPWRF_HD inline T c_max(T a, T b) { return ::cppwrf::sel_gt(a, b); }  // (a > b) ? a : b
+CPPWRF_HD inline T c_max(T a, T b) {
+#if defined(__CUDA_ARCH__)
+  return ::cppwrf::sel_gt(a, b);
+#else
+  return (a > b) ? a : b;
+#endif
+}
 
 // ---- WRF's vectorised libm ----
 // WRF (gfortran -O2 -ftree-vectorize on x86-64) computes exp/log/pow/sin/... inside vectorised loops

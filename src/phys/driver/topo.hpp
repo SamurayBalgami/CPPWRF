@@ -38,10 +38,10 @@ inline Slopes start_em_slopes(int nx, int ny, double dx, double dy, bool periodi
   auto H = [&](int i, int j) { return real(ht[std::size_t(j) * nx + i]); };
   for (int j = 0; j < ny; ++j)
     for (int i = 0; i < nx; ++i) {
-      const int im1 = periodic_x ? (i - 1 + nx) % nx : ::cppwrf::std_max(i - 1, 0);
-      const int ip1 = periodic_x ? (i + 1) % nx : ::cppwrf::std_min(i + 1, nx - 1);
-      const int jm1 = periodic_y ? (j - 1 + ny) % ny : ::cppwrf::std_max(j - 1, 0);
-      const int jp1 = periodic_y ? (j + 1) % ny : ::cppwrf::std_min(j + 1, ny - 1);
+      const int im1 = periodic_x ? (i - 1 + nx) % nx : CPPWRF_STD_MAX(i - 1, 0);
+      const int ip1 = periodic_x ? (i + 1) % nx : CPPWRF_STD_MIN(i + 1, nx - 1);
+      const int jm1 = periodic_y ? (j - 1 + ny) % ny : CPPWRF_STD_MAX(j - 1, 0);
+      const int jp1 = periodic_y ? (j + 1) % ny : CPPWRF_STD_MIN(j + 1, ny - 1);
       const int di = periodic_x ? 2 : ip1 - im1, dj = periodic_y ? 2 : jp1 - jm1;  // WRF's (ip1-im1), (jp1-jm1)
       const std::size_t q = std::size_t(j) * nx + i;
       const real msx = msftx ? real((*msftx)[q]) : real(1), msy = msfty ? real((*msfty)[q]) : real(1);
