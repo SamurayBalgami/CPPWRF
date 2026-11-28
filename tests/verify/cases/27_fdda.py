@@ -72,6 +72,25 @@ CASES = [
 CASES += [(c[0].replace("_fp64_cpu", "_fp64_cuda"), "cuda_dp") + tuple(c[2:]) for c in list(CASES)
           if c[1] == "cpu_dp" and not c[0].startswith("real_fd1_")]
 
+# Spectral nudging (grid_fdda = 2, module_fdda_spnudging.F) in the FP32 build against WRF v4.8.0 real*4 (WRF's -r8
+# build passes real(8) arrays to FFTPACK5's real(kind=4) routines and stops; the FP64 builds refuse grid_fdda = 2).
+# run_SN4 = FD7's P4 physics with the r4 build's own RRTMG tables and WRF r4 real.exe's wrfinput / wrfbdy / wrffdda
+# from P4's met_em files (wrfref v17sn4, prep ~/cppwrf_scratch/audfix/v17sn_prep.sh); each WRF run directory runs
+# through cppwrf-wrf (the drop-in reads its namelist.input):
+#   SN4A: guv = gt = gph = gq = 3e-4, xwavenum = ywavenum = 3
+#   SN4B: wave numbers 5 / 4, no nudging in the PBL for u, v, t, ph, q with dk_zfac 3 / 2 / 4 / 3, ktrop = 30
+#   SN4C: wave numbers 2 / 6, if_zfac_* with k_zfac 8 / 5 / 6 / 4 and dk_zfac 4 / 2 / 3 / 2, the nudging ending at 1 h
+#         with if_ramping = 1, dtramp_min = 30
+_SNT = {"U": 0.0, "V": 0.0, "W": 0.0, "PH": 0.0, "THM": 0.0, "QV": 0.0, "MU": 0.0}
+# (cpu_sp cases; wrf_suite.py runs every cpu_sp case on the GPU as cuda_sp_id too)
+for _sn in ("SN4A", "SN4B", "SN4C"):
+    CASES += [
+        (f"real_{_sn.lower()}_r4_fp32_cpu", "cpu_sp", f"dropin:{WR}/run_{_sn}/steps", [],
+         f"{WR}/run_{_sn}/steps/wrfout_d01_{_D}", 180, _SNT),
+        (f"real_{_sn.lower()}_r4_fp32_cpu_1h", "cpu_sp", f"dropin:{WR}/run_{_sn}", [],
+         f"{WR}/run_{_sn}/wrfout_d01_{_D}", 3600, _SNT),
+    ]
+
 # the rows of docs/STATUS.md's table of the CPU FP64 cases (wrf_suite.py --status-table): case, configuration,
 # duration
 STATUS = [
@@ -86,3 +105,5 @@ STATUS = [
 # the data tars (tests/verify/vm_data.txt) each case reads, in that file's order (tests/verify/case_data.py
 # derives them from the tars' file lists; tools/colab/colab_suite.sh --cases fetches only these)
 DATA = {c[0]: 'port_b03n_data.tar' if c[0].startswith('real_fdn') else 'port_b03_data.tar' for c in CASES}
+# the spectral nudging runs (wrfref v17sn4, portable: their inputs and tables with them): to be staged as this tar
+DATA.update({c[0]: 'port_v17sn_data.tar' for c in CASES if c[0].startswith('real_sn4')})
