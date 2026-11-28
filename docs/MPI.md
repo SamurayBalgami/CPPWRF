@@ -311,7 +311,7 @@ CUDA FP32 build as one process writes the base revision's files (5 of 6 cases ev
 differs, a file that carries the build's commit). **On the Colab runtime several MPI ranks on one GPU have not been run** (they were on the workstation, below): the runtime's
 Ubuntu MPICH package (4.2.0, built for PMIx) starts every process as a world of one under its own `mpirun`, so the
 "2 rank" runs there were two one-process runs writing the same files. A CPPWRF_MPI build now stops when
-`CPPWRF_RANKS` asks for several ranks and the process is alone, and `tools/colab/mpi_gpu.sh` uses the runtime's
+`CPPWRF_RANKS` or `run.ranks` asks for several ranks and the process is alone (a build without MPI too), and `tools/colab/mpi_gpu.sh` uses the runtime's
 Open MPI (whose `mpirun` starts two ranks there); that run has not been made.
 
 **Several CUDA FP64 ranks on one GPU** (the workstation's RTX 2060, 6 GB; MPICH 5.0.2 from its PyPI wheel, whose

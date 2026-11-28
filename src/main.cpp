@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // cppwrf: ./cppwrf <config.ini> [--set section.key=value ...] | --version
 #include <cstdio>
+#include <cstdlib>
 #include <exception>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -51,6 +53,31 @@ static int run_tile(const io::Config& cfg, const std::string& out_dir, int t) {
   return 0;
 }
 
+// One process (a build without CPPWRF_MPI, a plain start, or an mpirun of another MPI library than the build links,
+// which starts every process as a world of its own): a layout of several ranks (run.ranks, CPPWRF_RANKS) is an error,
+// never one process running the whole case (several of them writing the same files)
+static void check_one_process(const io::Config& cfg) {
+  std::string t = cfg.get_string("run.ranks", "");
+  const char* e = std::getenv("CPPWRF_RANKS");
+  const bool env = e && *e;
+  if (env) t = e;
+  if (t.empty()) return;
+  const std::string key = env ? "CPPWRF_RANKS" : "run.ranks";
+  int px = 0, py = 0;
+  char c = 0, extra = 0;
+  if (std::sscanf(t.c_str(), "%d%c%d%c", &px, &c, &py, &extra) != 3 || (c != 'x' && c != 'X') || px < 1 || py < 1)
+    throw std::runtime_error(key + ": PxQ (patches along x and y), not '" + t + "'");
+  if (long(px) * py == 1) return;
+  throw std::runtime_error(key + " = " + t + " needs " + std::to_string(long(px) * py) +
+                           " MPI ranks, but this process is the only one (" +
+#if defined(CPPWRF_MPI)
+                           "does mpirun belong to the MPI library the build links?"
+#else
+                           "a build without CPPWRF_MPI: cmake -DCPPWRF_MPI=ON, docs/MPI.md"
+#endif
+                           "); one process: leave it out or 1x1");
+}
+
 static int run(int argc, char** argv, bool mpi) {
   if (argc == 2 && std::string(argv[1]) == "--version") {  // the drop-in tools choose the binary of a mode by it
     std::printf("cppwrf %s commit %s backend %s precision %s\n", CPPWRF_VERSION, CPPWRF_COMMIT, backend_name(),
@@ -69,6 +96,7 @@ static int run(int argc, char** argv, bool mpi) {
     else throw std::runtime_error("unknown argument: " + s);
   }
   io::Config cfg = io::Config::load(argv[1], ov);
+  if (!mpi) check_one_process(cfg);
   // an [ensemble] section (cases/ensemble.hpp): every member in this process, or member ensemble.member alone
   if (cases::is_ensemble(cfg)) {
     if (mpi) throw std::runtime_error("ensemble: not in an MPI run (run the members in one process)");

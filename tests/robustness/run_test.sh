@@ -5,6 +5,7 @@
 #  - a column above the physics' level limit (nz = 129 with Kessler): an error in Release builds too;
 #  - sst_update = 1 without the column physics suite (wrflowinp is read with the suite only);
 #  - specified boundaries on one axis only (WRF: all four sides, or y with periodic_x);
+#  - run.ranks asking for several MPI ranks in a process that is the only one;
 #  - a resume from CPPWRF's own restart file with other options: refused (the same options resume, bit-identical);
 #  - run.check_nonfinite_every_step: an unstable run stops at the first non-finite step (the step a diagnostic every
 #    step finds), naming the first non-finite field and point.
@@ -40,6 +41,12 @@ expect_fail nz_limit "Kessler: nz = 129 exceeds the column limit 128" "${SQ[@]}"
 # specified boundaries on one axis only (not WRF's channel, specified y with periodic x): no WRF configuration
 expect_fail bc_specified_x "specified boundaries apply to both axes" "${SQ[@]}" --set domain.bc_x=specified
 expect_fail sst_update_no_suite "phys.sst_update = 1 without surface-layer" "${SQ[@]}" --set phys.sst_update=1
+# a layout of several MPI ranks in one process (no MPI build, or an mpirun of another MPI library): refused, not
+# one process running the whole case; 1x1 runs
+expect_fail ranks_one_process "run.ranks = 2x1 needs 2 MPI ranks, but this process is the only one" "${SQ[@]}" \
+  --set run.ranks=2x1
+expect_fail ranks_syntax "run.ranks: PxQ (patches along x and y), not '2'" "${SQ[@]}" --set run.ranks=2
+expect_ok ranks_1x1 "${SQ[@]}" --set run.ranks=1x1
 
 # CPPWRF's own restart file: written at steps 1 and 2 (restart.interval = dt)
 if run rst_a "${SQ[@]}" --set restart.interval=6; then
