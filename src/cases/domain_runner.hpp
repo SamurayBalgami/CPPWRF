@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "cases/model.hpp"
+#include "cases/time_series.hpp"
 #include "core/wrf_time.hpp"
 #include "dyn/diagnostics.hpp"
 #include "io/config.hpp"
@@ -81,6 +82,7 @@ class DomainRunner {
   const std::string& domain_tag() const { return domain_tag_; }
 
  private:
+  void init_time_series();
   bool defer_output_ = false;
   bool need_history_ = false;
   bool output_prepared_ = false;
@@ -205,6 +207,7 @@ class DomainRunner {
 
 #ifdef CPPWRF_HAVE_NETCDF
   std::unique_ptr<WrfHistory> wrfout_;
+  std::unique_ptr<TimeSeries> ts_;  // output.tslist: the time series at the tslist stations
 #endif
 };
 
