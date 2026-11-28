@@ -166,6 +166,26 @@ CPPWRF_HD inline T sel_gt(T a, T b) {
   return (a > b) ? a : b;
 #endif
 }
+// c ? a : b with the selection in PTX on the CUDA device (a branch such as `if (x < 0) { e = x; x = 0; }` that nvcc
+// would fold into min / max)
+template <class T>
+CPPWRF_HD inline T sel_if(bool c, T a, T b) {
+#if defined(__CUDA_ARCH__)
+  if constexpr (std::is_same_v<T, double>) {
+    double r;
+    asm("{\n\t.reg .pred p;\n\tsetp.ne.s32 p, %1, 0;\n\tselp.f64 %0, %2, %3, p;\n\t}" : "=d"(r) : "r"(int(c)), "d"(a), "d"(b));
+    return r;
+  } else if constexpr (std::is_same_v<T, float>) {
+    float r;
+    asm("{\n\t.reg .pred p;\n\tsetp.ne.s32 p, %1, 0;\n\tselp.f32 %0, %2, %3, p;\n\t}" : "=f"(r) : "r"(int(c)), "f"(a), "f"(b));
+    return r;
+  } else {
+    return c ? a : b;
+  }
+#else
+  return c ? a : b;
+#endif
+}
 // std::min(a, b) and std::max(a, b) as libstdc++ writes them (b < a ? b : a, a < b ? b : a: a on a tie and when either
 // is a NaN) and std::min({a, b, ...}) (std::min_element: the first of the smallest), for device code
 template <class T>

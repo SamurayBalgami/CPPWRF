@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The min / max selections of core/backend.hpp on the device against the host and an explicit oracle, bit for bit,
-// in double and float: c_min / c_max (a < b ? a : b, a > b ? a : b), std_min / std_max and CPPWRF_STD_MIN /
+// in double and float: c_min / c_max (a < b ? a : b, a > b ? a : b), sel_if, std_min / std_max and CPPWRF_STD_MIN /
 // CPPWRF_STD_MAX (libstdc++'s std::min / std::max), fmin_x86 / fmax_x86 / fmin_x86_k / fmax_x86_k (glibc's fmin /
 // fmax, the constant second), each with two variables and with the constants +0, -0, 1 and -1 written in the call,
 // where nvcc folds a C++ conditional into PTX min / max (which order -0 below +0 and return the non-NaN operand).
@@ -19,13 +19,14 @@
 #include "core/backend.hpp"
 
 namespace {
-constexpr int kOps = 25, kChecked = 22;  // ops kChecked.. are the plain C++ forms (counted, not failed)
+constexpr int kOps = 26, kChecked = 23;  // ops kChecked.. are the plain C++ forms (counted, not failed)
 const char* kNames[kOps] = {
     "c_min(a,b)",      "c_max(a,b)",      "c_min(a,0)",      "c_min(0,a)",       "c_max(a,0)",
     "c_max(0,a)",      "c_min(a,-0)",     "c_max(a,-0)",     "c_min(a,1)",       "c_max(a,-1)",
-    "std_min(a,b)",    "std_max(a,b)",    "std_min(0,a)",    "std_max(0,a)",     "std_min(a,0)",
-    "std_max(a,0)",    "fmin_x86_k(0,a)", "fmax_x86_k(0,a)", "fmin_x86(a,0)",    "fmax_x86(a,0)",
-    "sel_lt(a,b)",     "sel_gt(a,b)",     "plain a<0?a:0",   "plain std::min(0,a)", "plain std::fmin(a,0)"};
+    "std_min(a,b)",    "std_max(a,b)",    "STD_MIN(0,a)",    "STD_MAX(0,a)",     "STD_MIN(a,0)",
+    "STD_MAX(a,0)",    "fmin_x86_k(0,a)", "fmax_x86_k(0,a)", "fmin_x86(a,0)",    "fmax_x86(a,0)",
+    "sel_lt(a,b)",     "sel_gt(a,b)",     "sel_if(a<0,a,0)", "plain a<0?a:0",    "plain std::min(0,a)",
+    "plain std::fmin(a,0)"};
 
 template <class T>
 CPPWRF_HD inline void eval(const T* in, int i, T* out) {
@@ -53,9 +54,10 @@ CPPWRF_HD inline void eval(const T* in, int i, T* out) {
   r[19] = fmax_x86(a, T(0));
   r[20] = cppwrf::sel_lt(a, b);
   r[21] = cppwrf::sel_gt(a, b);
-  r[22] = a < T(0) ? a : T(0);
-  r[23] = std::min(T(0), a);
-  r[24] = std::fmin(a, T(0));
+  r[22] = cppwrf::sel_if(a < T(0), a, T(0));  // Morrison's `if (x < 0) e = x;` with e = 0
+  r[23] = a < T(0) ? a : T(0);
+  r[24] = std::min(T(0), a);
+  r[25] = std::fmin(a, T(0));
 }
 
 template <class T>
@@ -126,6 +128,7 @@ T oracle(int op, T a, T b) {
     case 21: return pick(a, b, true);
     case 22: return pick(a, z, false);
     case 23: return pick(a, z, false);
+    case 24: return pick(a, z, false);
     default: return glibc_minmax(a, z, false);
   }
 }
