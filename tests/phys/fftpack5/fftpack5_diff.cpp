@@ -65,6 +65,31 @@ int main(int argc, char** argv) {
       }
     }
   }
+  // CPPWRF transforms each row on its own (lot 1, the GPU's one thread per row); WRF transforms the levels of a row
+  // as one multiple transform (lot = levels): the Fortran lot-46 transform against the port's lot-1 transforms
+  long lot_tests = 0;
+  for (int n0 : {90, 119, 120, 121, 128, 150, 210, 300, 389}) {
+    int n = n0;
+    int lot = 46;
+    int lensav = n + 15, inc = 1, jump = n, lenr = n * lot, lenwrk = lenr, ier = 0;
+    std::vector<float> ws(lensav, 0.f), r(lenr), w(lenwrk);
+    rfftmi_(&n, ws.data(), &lensav, &ier);
+    for (int i = 0; i < lenr; ++i) r[i] = uni(g);
+    std::vector<float> rows = r;
+    for (int dir = 0; dir < 2; ++dir) {
+      if (dir == 0) rfftmf_(&lot, &jump, &n, &inc, r.data(), &lenr, ws.data(), &lensav, w.data(), &lenwrk, &ier);
+      else rfftmb_(&lot, &jump, &n, &inc, r.data(), &lenr, ws.data(), &lensav, w.data(), &lenwrk, &ier);
+      for (int j = 0; j < lot; ++j) {
+        std::vector<float> w1(n);
+        if (dir == 0) fp::rfftmf<L>(1, n, n, 1, rows.data() + j * n, n, ws.data(), lensav, w1.data(), n, 0);
+        else fp::rfftmb<L>(1, n, n, 1, rows.data() + j * n, n, ws.data(), lensav, w1.data(), n, 0);
+        ++lot_tests;
+        for (int i = 0; i < n; ++i)
+          if (bits(r[i + j * n]) != bits(rows[i + j * n])) { if (bad < 10) std::printf("lot n=%d j=%d i=%d\n", n, j, i); ++bad; break; }
+      }
+    }
+  }
+  std::printf("lot 46 (Fortran) vs lot 1 rows (port): %ld rows\n", lot_tests);
   std::printf("fftpack5 %s literals: n = 1..%d, %ld transforms, %ld differing\n", sizeof(L) == 8 ? "double" : "float",
               nmax, tests, bad);
   return bad ? 1 : 0;
