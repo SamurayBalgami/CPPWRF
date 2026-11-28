@@ -64,8 +64,7 @@ static void check_one_process(const io::Config& cfg) {
   if (t.empty()) return;
   const std::string key = env ? "CPPWRF_RANKS" : "run.ranks";
   int px = 0, py = 0;
-  char c = 0, extra = 0;
-  if (std::sscanf(t.c_str(), "%d%c%d%c", &px, &c, &py, &extra) != 3 || (c != 'x' && c != 'X') || px < 1 || py < 1)
+  if (!tile::parse_ranks(t, px, py))
     throw std::runtime_error(key + ": PxQ (patches along x and y), not '" + t + "'");
   if (long(px) * py == 1) return;
   throw std::runtime_error(key + " = " + t + " needs " + std::to_string(long(px) * py) +
@@ -102,6 +101,7 @@ static int run(int argc, char** argv, bool mpi) {
     if (mpi) throw std::runtime_error("ensemble: not in an MPI run (run the members in one process)");
     if (!cfg.has("ensemble.member")) return cases::run_ensemble(argv[1], ov, cfg);
     cfg = cases::ensemble_member_config(argv[1], ov, cfg, int(cfg.get_int("ensemble.member")));
+    check_one_process(cfg);  // the member's own run.ranks (ensemble.memberN = run.ranks=...)
   }
   const std::string cname = cfg.get_string("run.case");
   const std::string out_dir = cfg.get_string("output.dir", "out/" + cname);

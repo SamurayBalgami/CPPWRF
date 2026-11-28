@@ -32,6 +32,9 @@ struct Options {
 // CPPWRF_TILE_CHECK=1 (the reference run with one patch is compared with every tile after every launch of a time
 // step: the first point that differs names the launch and the field)
 Options options(const std::string& run_tiles);
+// An MPI layout (run.ranks, CPPWRF_RANKS): "PxQ" ('x' or 'X'), P and Q decimal integers 1..65536 and nothing else
+// (no sign, space or trailing text; a value that would overflow an int is refused, not wrapped). false: not PxQ
+bool parse_ranks(const std::string& t, int& px, int& py);
 
 // Tiles: body(t) for t = 0 .. count - 1, each on its own host thread (and CUDA device), and with o.check also
 // body(-1), the reference run. The first error stops every tile and is rethrown here; else body(0)'s value.

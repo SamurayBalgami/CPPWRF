@@ -37,7 +37,9 @@ resumes across versions from WRF's wrfrst files.
 - tile::max_each (Noah's land-ice RC, Tiedtke's row flag across patches): every worker folds the values in worker
   order, so all keep the same bits (a NaN of one worker, +0 and -0 included).
 - run.ranks / CPPWRF_RANKS asking for several MPI ranks in a process that is the only one (a build without
-  CPPWRF_MPI, or an mpirun of another MPI library) stops with an error instead of running the whole case.
+  CPPWRF_MPI, or an mpirun of another MPI library) stops with an error instead of running the whole case; also an
+  ensemble member's own run.ranks. The PxQ value is parsed strictly (a count beyond an int, as 4294967297x1, was
+  read as 1x1; trailing text was ignored).
 - HIP builds with an Open MPI built without ROCm: run.gpu_aware_mpi = on is refused at the start, as with CUDA (the
   halo exchanges handed device buffers to a host-only transport).
 

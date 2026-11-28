@@ -258,7 +258,9 @@ CPPWRF_TILES=2x2 build/cppwrf CONFIG.ini
   says so (an Open MPI built without CUDA had every rank crash in its shared-memory transport, `mca_btl_vader`, at the
   first exchange); a library that cannot say (no query: an MPI without `MPIX_Query_cuda_support` /
   `MPIX_GPU_query_support`) is taken at the setting's word, so `on` is the way to force device buffers with such a
-  library. `off`: pinned host buffers. Rank 0 prints
+  library. HIP: Open MPI before 5.0 has no ROCm query (`MPIX_Query_rocm_support` came with 5.0), whether or not
+  its UCX was built with ROCm (the usual ROCm-aware Open MPI 4 setup); `on` is then trusted, so give it only when
+  the library takes device memory. `off`: pinned host buffers. Rank 0 prints
   the choice: `cppwrf: halo exchanges from and into device buffers (GPU-aware MPI)` or `... through pinned host
   buffers`, with what the library reported. To see what an installation offers: `ompi_info --parsable --all | grep
   mpi_built_with_cuda_support:value` (Open MPI), `mpichversion` / `MPIR_CVAR_ENABLE_GPU` (MPICH). The values do not

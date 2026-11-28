@@ -437,7 +437,8 @@ foreach(src ${CPPWRF_UNIT_TESTS})
   target_link_libraries(${name} PRIVATE cppwrf_core ${CMAKE_DL_LIBS})  # dlopen (test_glibc_mathf; glibc < 2.34: libdl)
   add_test(NAME ${name} COMMAND ${name} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   # OpenMP threads that spin while waiting stall the tests for hours on a loaded machine
-  set_tests_properties(${name} PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2;OMP_WAIT_POLICY=passive")
+  # LABELS unit: the release's and the PR checklist's `ctest -L unit` run them
+  set_tests_properties(${name} PROPERTIES LABELS unit ENVIRONMENT "OMP_NUM_THREADS=2;OMP_WAIT_POLICY=passive")
 endforeach()
 # test_device_ieee checks the device arithmetic the strict builds' kernels rely on (a * b + c rounded twice): compiled
 # without FMA contraction in every CUDA build, the fast FP32 build's (--fmad=true for its kernels) included

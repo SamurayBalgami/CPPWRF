@@ -11,6 +11,7 @@
 
 #include "core/field.hpp"
 #include "dyn/diffusion/diffusion.hpp"
+#include "dyn/diffusion_driver.hpp"
 
 using namespace cppwrf;
 namespace dif = cppwrf::dyn::diffusion;
@@ -149,6 +150,18 @@ int main() {
   for (real x : hv0) touched = touched || x != real(0);
   if (!zero) { std::printf("FAIL: rv_tendf written in 2-D (v is not advanced)\n"); ++fails; }
   if (!touched) { std::printf("FAIL: the test's v kernels added nothing (the inputs do not exercise them)\n"); ++fails; }
+  {  // the driver (the production path) sets two_d from the grid: 2-D true, 3-D false
+    dyn::DiffusionConfig c;
+    c.diff_opt = 2; c.km_opt = 2; c.damp_opt = 2;
+    Grid g3 = g;
+    g3.ny = 6;
+    const dyn::DiffusionDriver d2(g, c), d3(g3, c);
+    if (!d2.params().two_d || d3.params().two_d) {
+      std::printf("FAIL: DiffusionDriver two_d %d on the 2-D grid, %d on the 3-D grid (1, 0 expected)\n",
+                  int(d2.params().two_d), int(d3.params().two_d));
+      ++fails;
+    }
+  }
   if (fails == 0) std::printf("test_diffusion_2d: PASS (%zu outputs identical, rv_tendf untouched)\n", a.size());
   return fails == 0 ? 0 : 1;
 }

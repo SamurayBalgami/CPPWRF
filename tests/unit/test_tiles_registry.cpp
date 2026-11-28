@@ -3,7 +3,8 @@
 // (a) a worker finds a field by the data pointer of its views (element (0, 0, 0), outside the allocation of a patch
 //     that does not start at the domain's origin): no two live fields may have the same one, else exchange_ptrs and
 //     wrap_line would exchange the wrong field. A new field whose view data pointer is taken gets another allocation
-//     (tile::data_taken / alloc_view_unique); the registry drops a field's address only for that field.
+//     (tile::data_taken / alloc_view_unique); the registry drops a field's address only for that field. The exchange
+//     by the view's data pointer fills the halo column at the boundary between the workers.
 // (b) tile::max_each leaves the same bits on every worker, a NaN of one worker and signed zeros included.
 #include <cmath>
 #include <cstdint>
@@ -71,8 +72,22 @@ int main() {
       CHECK(tile::field_index(c2.base()) == tile::field_index(a.base()) + 3,
             "worker %d: the retried allocation changed the field count (%d vs %d)", t, tile::field_index(c2.base()),
             tile::field_index(a.base()));
-      c2.fill_host([&](int i, int j, int k) { return 1000.0 * k + 37.0 * j + i; });
+      auto val = [](int i, int j, int k) { return 1000.0 * k + 37.0 * j + i + 1.0; };  // never 0
+      // the worker's own points (tile::ctx); its halo 0 (fill_host fills the window, halo included)
+      c2.fill_host([&](int i, int j, int k) { return i >= tile::ctx.i0 && i < tile::ctx.i1 ? val(i, j, k) : 0.0; });
       tile::exchange_ptrs({c2.view().p});  // by the view's data pointer (as diffusion's exchanges)
+      {  // a halo column inside the other worker's points (owned: tile::ctx) came from the other worker
+        const Layout& L = c2.layout();
+        const int ic = t == 0 ? tile::ctx.i1 + 1 : tile::ctx.i0 - 2;
+        std::vector<real> h;
+        c2.download(h);
+        int bad = 0;
+        for (int k = 0; k < L.nz; ++k)
+          for (int j = L.j0(); j < L.j1(); ++j)
+            if (h[L.index(ic, j, k)] != real(val(ic, j, k))) ++bad;
+        CHECK(ic >= 0 && ic < L.nx && bad == 0, "worker %d: exchange_ptrs by view left %d halo points of column %d unset",
+              t, bad, ic);
+      }
       tile::exchange_base(c2.base());
     }
     {  // (b)

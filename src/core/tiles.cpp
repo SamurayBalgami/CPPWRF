@@ -1561,6 +1561,25 @@ Options options(const std::string& run_tiles) {
   return o;
 }
 
+bool parse_ranks(const std::string& t, int& px, int& py) {
+  std::size_t at = 0;
+  auto number = [&](int& v) {
+    long n = 0;
+    const std::size_t from = at;
+    while (at < t.size() && t[at] >= '0' && t[at] <= '9' && at - from < 6) n = 10 * n + (t[at++] - '0');
+    if (at == from || (at < t.size() && t[at] >= '0' && t[at] <= '9') || n < 1 || n > 65536) return false;
+    v = int(n);
+    return true;
+  };
+  int a = 0, b = 0;
+  if (!number(a) || at >= t.size() || (t[at] != 'x' && t[at] != 'X')) return false;
+  ++at;
+  if (!number(b) || at != t.size()) return false;
+  px = a;
+  py = b;
+  return true;
+}
+
 int id() { return W ? W->id : (ref_reg ? -1 : 0); }
 int count() { return W ? W->n : 1; }
 bool tiled() { return W != nullptr; }

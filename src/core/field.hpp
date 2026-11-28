@@ -85,13 +85,19 @@ inline void* alloc_view_unique(std::size_t bytes, std::ptrdiff_t view_offset) {
   void* p = dev_alloc(bytes);
   if (!data_taken) return p;
   std::vector<void*> held;  // kept until a free address is found (the allocator would return them again)
-  while (data_taken(reinterpret_cast<std::uintptr_t>(p) + std::uintptr_t(view_offset))) {
-    held.push_back(p);
-    if (held.size() > 64) {
-      for (void* q : held) dev_free(q);
-      throw std::runtime_error("decomposition: no allocation whose view data pointer is not another field's");
+  try {                     // an error (the retry's allocation failing): every allocation of the call freed
+    held.reserve(65);
+    while (data_taken(reinterpret_cast<std::uintptr_t>(p) + std::uintptr_t(view_offset))) {
+      held.push_back(p);  // (reserved: does not throw)
+      p = nullptr;
+      if (held.size() > 64)
+        throw std::runtime_error("decomposition: no allocation whose view data pointer is not another field's");
+      p = dev_alloc(bytes);
     }
-    p = dev_alloc(bytes);
+  } catch (...) {
+    if (p) dev_free(p);
+    for (void* q : held) dev_free(q);
+    throw;
   }
   for (void* q : held) dev_free(q);
   return p;
