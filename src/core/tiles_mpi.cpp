@@ -195,6 +195,8 @@ int library_takes_device_memory() {
 #if defined(CPPWRF_USE_HIP)
 #if defined(MPIX_ROCM_AWARE_SUPPORT) && MPIX_ROCM_AWARE_SUPPORT
   return MPIX_Query_rocm_support() ? 1 : 0;
+#elif defined(OPEN_MPI) && OPEN_MPI && defined(MPIX_ROCM_AWARE_SUPPORT)
+  return 0;  // Open MPI built without ROCm (its mpi-ext.h defines MPIX_ROCM_AWARE_SUPPORT 0)
 #elif defined(MPICH_NUMVERSION) && defined(MPIX_GPU_SUPPORT_HIP)
   int yes = 0;
   return MPIX_GPU_query_support(MPIX_GPU_SUPPORT_HIP, &yes) == MPI_SUCCESS ? (yes ? 1 : 0) : -1;
