@@ -154,20 +154,32 @@ def uncached(ds):
 
 
 def frames(files, opened=None, duplicates=None, empty=None):
-    """Index a stream by Times. Record repeated timestamps when the caller requests a coverage check."""
+    """Index a stream by Times. Record repeated timestamps when the caller requests a coverage check.
+
+    One repeat is WRF's own: the last record of a file and the first of the next file at the same time (a nest of a
+    nest in domain 1's last step: med_last_solve_io's write closed the file at frames_per_outfile, the next
+    med_before_solve_io writes that time again into a new file). The earlier record is kept as TIME + "|prev", so it
+    is compared too and must exist on both sides."""
     import netCDF4
     m = {}
+    last = None  # (stamp, dataset) of the previous file's last record
     for f in sorted(files):
         ds = uncached(raw(netCDF4.Dataset(f)))
         if opened is not None:
             opened.append(ds)
-        if empty is not None and not len(ds["Times"]):
+        n = len(ds["Times"])
+        if empty is not None and not n:
             empty.append(f)
-        for t in range(len(ds["Times"])):
+        for t in range(n):
             stamp = text(ds["Times"], t).decode()
-            if duplicates is not None and stamp in m:
-                duplicates.append(f"{stamp}: {m[stamp][0].filepath()} and {f}")
+            if stamp in m:
+                if t == 0 and last is not None and last[0] == stamp and m[stamp][0] is last[1] and stamp + "|prev" not in m:
+                    m[stamp + "|prev"] = m[stamp]
+                elif duplicates is not None:
+                    duplicates.append(f"{stamp}: {m[stamp][0].filepath()} and {f}")
             m[stamp] = (ds, t)
+        if n:
+            last = (text(ds["Times"], n - 1).decode(), ds)
     return m
 
 

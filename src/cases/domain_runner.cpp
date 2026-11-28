@@ -1526,6 +1526,27 @@ bool DomainRunner::do_diag(long n) {
   return true;
 }
 
+void DomainRunner::last_solve_io(long n) {
+#ifdef CPPWRF_HAVE_NETCDF
+  if (!defer_output_ || n == m_.nsteps || !wrfout_) return;
+  const bool hist = write_wrfout_ && hist_due(n), aux3 = aux3_write_ && aux3_due(n);
+  if (!hist && !aux3) return;
+  wrfout_->set_exact_time(elapsed(n), m_.adapt != nullptr);
+  if (hist) {
+    const auto t = std::chrono::steady_clock::now();
+    wrfout_->write(n, time_s(n));
+    if (wrf_timing_) wrf_timing_line(writing(wrfout_->last_path(), domain_tag_), t);
+  }
+  if (aux3) {
+    const auto t = std::chrono::steady_clock::now();
+    wrfout_->write_auxhist3(n, time_s(n));
+    if (wrf_timing_) wrf_timing_line(writing(wrfout_->last_path(), domain_tag_), t);
+  }
+#else
+  (void)n;
+#endif
+}
+
 void DomainRunner::do_snap(long n) {
   const Grid& g = m_.g;
   dyn::State& st = *m_.st;

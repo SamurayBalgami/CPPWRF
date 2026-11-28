@@ -112,9 +112,13 @@ void RK3::step(State& s, Tendencies& t, const BaseState& b) {
   s.t_1.copy_from(s.t_2); s.ph_1.copy_from(s.ph_2); s.mu_1.copy_from(s.mu_2);
   fill_halo(s.mu_1, g_);  // WRF: MU_1 = MU_2 on the domain, then set_physical_bc2d(mu_1) fills its halo
   for (int n = 0; n < s.n_scalars(); ++n) s.q_1[n].copy_from(s.q_2[n]);  // rk_update_scalar, rk_step 1
-  const double dt = g_.dt, dts = dt / n_sound_;
+  // solve_em's REAL arithmetic: dts = grid%dt / float(num_sound_steps), dt_rk = grid%dt / 3. or 0.5 * grid%dt. In the FP32
+  // build grid%dt is real*4 (a nest's dt = its parent's / parent_time_step_ratio, rounded): dividing the double dt
+  // first would round a non-representable dt (20 / 3 s) differently
+  const real dtr = real(g_.dt);
+  const double dt = double(dtr), dts = double(dtr / real(n_sound_));
   for (int rk = 1; rk <= 3; ++rk) {
-    double dt_rk = rk == 1 ? dt / 3.0 : (rk == 2 ? 0.5 * dt : dt);
+    double dt_rk = rk == 1 ? double(dtr / real(3)) : (rk == 2 ? double(real(0.5) * dtr) : dt);
     double dts_rk = rk == 1 ? dt_rk : dts;
     int ns = rk == 1 ? 1 : (rk == 2 ? n_sound_ / 2 : n_sound_);
     large_.prep(s, b);

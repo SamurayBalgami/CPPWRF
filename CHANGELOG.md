@@ -8,6 +8,18 @@ resumes across versions from WRF's wrfrst files.
 ## Unreleased
 
 ### Fixed
+- FP32 nests whose time step is not a whole number (d01 20 s, ratio 3: 20 / 3 s): solve_em's dt_rk and dts and
+  bdy_interp's rdt are computed from the REAL time step, as WRF real*4 does (the double quotient rounded 1 ulp off and
+  every field of both domains differed from the first nest step). A nest of a nest whose real*4 time step differs
+  from the FP32 build's (d01 20 s, ratios 3, 3) stops unless `cppwrf.allow_unverified = true`.
+- A nest of a nest in domain 1's last step: its ringing history / auxhist3 frame is written after each parent step
+  (med_last_solve_io) and again at the next one (med_before_solve_io). A second write of the same time rewrites the
+  record but counts towards frames_per_outfile, as WRF's netCDF layer does (d03's history every 20 s on N3T: WRF
+  splits wrfout_d03 at 2:40; CPPWRF wrote one file).
+- Moving nests: d01's HT_COARSE in wrfrst is the terrain before each feedback (med_feedback_domain), not after it.
+  A run resumed from a wrfrst file takes HT_COARSE from the file's HGT (med_nest_initial of a restart).
+- Moving nests with observation nudging (WRF disables the nest's movement) or with passive tracers (not
+  interpolated onto the uncovered strip) stop with an error; before, they ran with output that differs from WRF's.
 - Nested runs: only domain 1's restart alarm writes restart files, every domain's at its ring, after the nests'
   feedback and moves (WRF's med_before_solve_io / med_restart_out); each nest's own alarm still rings on its clock
   (restart_flag, its WRF_ALARM_ISRINGING_51 / SECS_TIL_NEXT_RING_51). Before, each nest wrote its own files: before

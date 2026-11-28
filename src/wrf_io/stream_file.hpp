@@ -28,13 +28,18 @@ class StreamFile {
   // appends one record: the values are gathered here; the NetCDF calls (Times, the puts in order, nc_sync) run on
   // the output writer thread when it is on (wrf_io/output_queue.hpp), else here. The file stays open until the last
   // of its records is written and the StreamFile is gone.
+  // A write whose date is the last record's rewrites that record (WRF's netCDF GetTimeIndex: DateStr ==
+  // DH%Times(TimeIndex) keeps the index); writes() counts every write (med_hist_out's nframes, which closes the file at
+  // frames_per_outfile), records() the records in the file.
   void write(const std::string& date, const StreamValueFn& value);
   std::size_t records() const { return rec_; }
+  std::size_t writes() const { return writes_; }
 
  private:
   std::shared_ptr<NcOut> nc_;
   std::vector<OutVar> vars_;
-  std::size_t rec_ = 0;
+  std::size_t rec_ = 0, writes_ = 0;
+  std::string last_date_;
   std::string path_;
 };
 

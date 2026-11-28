@@ -1217,6 +1217,24 @@ void WrfHistory::phy_init_from_restart(const std::string& wrfrst_path) {
     // initial feedback (a two-way parent; TOPOSLPX, SLOPE, CTOPO, ...)
     fed_.erase(name);
   }
+  // med_nest_initial of a restart: parent%ht_coarse = parent%ht, the file's HGT (mediation_integrate.F:908), not the
+  // terrain the initial feedback left (which differs where the run that wrote the file fed back and this one does
+  // not: feedback changed at the restart)
+  if (fed_.count("HT_COARSE")) {
+    int vid, nd, dims[NC_MAX_VAR_DIMS];
+    std::vector<double>& hc = fed_["HT_COARSE"];
+    std::size_t n = 1;
+    if (nc_inq_varid(id, "HGT", &vid) == NC_NOERR && nc_inq_varndims(id, vid, &nd) == NC_NOERR &&
+        nc_inq_vardimid(id, vid, dims) == NC_NOERR) {
+      for (int d = 0; d < nd; ++d) {
+        std::size_t len = 0;
+        nc_inq_dimlen(id, dims[d], &len);
+        n *= len;
+      }
+      std::vector<double> f(n);
+      if (n == hc.size() && nc_get_var_double(id, vid, f.data()) == NC_NOERR) hc = std::move(f);
+    }
+  }
   nc_close(id);
 }
 
@@ -1285,9 +1303,11 @@ void WrfHistory::feedback_from(WrfHistory& child, int ipos, int jpos, int ratio)
   const int spec_zone = std::max(1, wc_->integer("spec_zone"));
   for (std::size_t iv = 0; iv < fc.vars.size(); ++iv) {
     const wrf_io::OutVar& v = fc.vars[iv];
-    if (v.name == "HT_COARSE") {  // med_feedback_domain: parent%ht_coarse = parent%ht
+    if (v.name == "HT_COARSE") {  // med_feedback_domain: parent%ht_coarse = parent%ht (before the feedback)
+      // the terrain after it: the same as before for a stationary nest; a -DMOVE_NESTS build keeps it before the
+      // feedback (the nest driver's keep_ht_coarse)
       std::vector<double> h;
-      if (value("HGT", "ht", v.dimlens, h)) fed_[v.name] = std::move(h);
+      if (!move_build_ && value("HGT", "ht", v.dimlens, h)) fed_[v.name] = std::move(h);
       continue;
     }
     if (!v.var || v.var->nest_up.empty() || v.dimlens.size() < 2) continue;
@@ -1504,7 +1524,7 @@ void WrfHistory::write(long step, double time_sec) {
   time_sec_ = time_sec;
   const std::string date = date_of(time_sec);
   // DT: grid%dt when the file is opened (the netCDF I/O keeps the attributes of a file's first frame)
-  if (!file_ || file_->records() >= std::size_t(frames_per_outfile_)) {
+  if (!file_ || file_->writes() >= std::size_t(frames_per_outfile_)) {
     file_.reset();
     std::filesystem::create_directories(out_dir_);
     const std::string path = out_dir_ + "/" + wrf_io::stream_filename(hist_outname_, std::stoi(domain_tag_.substr(1)), date);
@@ -1539,7 +1559,7 @@ void WrfHistory::write_auxhist3(long step, double time_sec) {
   step_ = step;
   time_sec_ = time_sec;
   const std::string date = date_of(time_sec);
-  if (!aux3_file_ || aux3_file_->records() >= std::size_t(frames_per_aux3_)) {
+  if (!aux3_file_ || aux3_file_->writes() >= std::size_t(frames_per_aux3_)) {
     aux3_file_.reset();
     std::filesystem::create_directories(out_dir_);
     const std::string path = out_dir_ + "/" + wrf_io::stream_filename(aux3_outname_, std::stoi(domain_tag_.substr(1)), date);
