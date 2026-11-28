@@ -7,7 +7,7 @@ auda1_data.tar; N3s (d02 at (40, 30) of d01, ratio 3, the P4 physics) and FD7 (P
   moved at 1 min (+1, 0) and 2 min (0, +1), restart files every minute (WRF dmpar, one rank, preset moves): CPPWRF
   writes wrfrst_d02 after med_nest_move as WRF does (wrfout identical; 206 variables and I_PARENT_START of
   wrfrst_d02 at 1 min differed while it was written before the move), but the restart-only fields of a moved nest
-  still differ (RHO, WW, RUBLTEN / RVBLTEN of the new strip; DEFOR11 / DEFOR22 / DIV at the top; d01's HT_COARSE; the
+  still differ (RHO, WW, RUBLTEN / RVBLTEN of the new strip; DEFOR11 / DEFOR22 / DIV at the top; the
   preset-moves build's XI / XJ / VC_I / VC_J and alarm 55);
 - AU1DT: N3s with dt = 50 s (d02: 50 / 3 s), restart files every 250 s: DTBC of wrfrst_d02 is solve_em's REAL sum
   of the nest's three steps (50), not the time since the parent step in double (250.00000000000003 - 250);

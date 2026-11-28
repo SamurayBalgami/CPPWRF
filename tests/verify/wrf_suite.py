@@ -244,7 +244,9 @@ def reference_stream(w):
     WRF went on to write beside it. med_hist_out (share/mediation_integrate.F:1251-1261) closes a history file after
     frames_per_outfile frames (one value per domain, default 10: Registry/registry.io_boilerplate:28) and open_hist_w
     names the next one by its first frame. A later file belongs to the stream only if its first frame follows the
-    previous file's last one; the chain stops at the first file that does not."""
+    previous file's last one or repeats it (a nest of a nest in domain 1's last step: med_last_solve_io's write of a
+    time closed the file, the next med_before_solve_io writes that time again into a new one); the chain stops at the
+    first file that does not."""
     import netCDF4
     import exact
     name, d = os.path.basename(w), os.path.dirname(w)
@@ -261,7 +263,7 @@ def reference_stream(w):
             with netCDF4.Dataset(p) as ds:
                 n = len(ds["Times"])
                 first = exact.text(ds["Times"], 0).decode() if n else None
-                if last is None or first is None or first <= last or first != os.path.basename(p)[-19:]:
+                if last is None or first is None or first < last or first != os.path.basename(p)[-19:]:
                     break
                 last = exact.text(ds["Times"], n - 1).decode()
             out.append(p)

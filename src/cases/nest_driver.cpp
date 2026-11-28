@@ -1192,7 +1192,7 @@ int run_nested(const io::Config& root_cfg, const std::string& out_dir) {
     }
     // writing wrfrst with prescribed moves: wrfrst_d02 after med_nest_move as WRF's (the moved prognostic and history
     // fields), but not yet the restart-only fields of a moved nest (start_domain's RHO and the new strip's WW,
-    // RUBLTEN / RVBLTEN; DEFOR11 / DEFOR22 / DIV at the top level; the parent's HT_COARSE) nor what a "preset moves"
+    // RUBLTEN / RVBLTEN; DEFOR11 / DEFOR22 / DIV at the top level) nor what a "preset moves"
     // build adds to the restart stream (XI, XJ, VC_I, VC_J = -1, COMPUTE_VORTEX_CENTER_ALARM as alarm 55)
     if (!moves.vortex) {
       const double ri = root_cfg.get_double("restart.interval", root_cfg.get_double("output.restart_interval", 0.0));
@@ -1202,7 +1202,7 @@ int run_nested(const io::Config& root_cfg, const std::string& out_dir) {
           throw std::runtime_error("moving nests (domains.num_moves > 0) with restart files (restart.interval = " +
                                    std::to_string(ri) + " s within the run) are unverified: the moved nest's wrfrst "
                                    "files differ from WRF's in restart-only fields (RHO, WW, RUBLTEN, RVBLTEN, DEFOR, "
-                                   "DIV, HT_COARSE, XI / XJ / VC_I / VC_J, alarm 55); set cppwrf.allow_unverified = true "
+                                   "DIV, XI / XJ / VC_I / VC_J, alarm 55); set cppwrf.allow_unverified = true "
                                    "to write them");
         std::fprintf(stderr, "cppwrf: warning: moving nests with restart files: the moved nest's wrfrst files are "
                              "unverified (restart-only fields differ from WRF's), run because cppwrf.allow_unverified "

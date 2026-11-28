@@ -1524,7 +1524,7 @@ void WrfHistory::write(long step, double time_sec) {
   time_sec_ = time_sec;
   const std::string date = date_of(time_sec);
   // DT: grid%dt when the file is opened (the netCDF I/O keeps the attributes of a file's first frame)
-  if (!file_ || file_->records() >= std::size_t(frames_per_outfile_)) {
+  if (!file_ || file_->writes() >= std::size_t(frames_per_outfile_)) {
     file_.reset();
     std::filesystem::create_directories(out_dir_);
     const std::string path = out_dir_ + "/" + wrf_io::stream_filename(hist_outname_, std::stoi(domain_tag_.substr(1)), date);
@@ -1559,7 +1559,7 @@ void WrfHistory::write_auxhist3(long step, double time_sec) {
   step_ = step;
   time_sec_ = time_sec;
   const std::string date = date_of(time_sec);
-  if (!aux3_file_ || aux3_file_->records() >= std::size_t(frames_per_aux3_)) {
+  if (!aux3_file_ || aux3_file_->writes() >= std::size_t(frames_per_aux3_)) {
     aux3_file_.reset();
     std::filesystem::create_directories(out_dir_);
     const std::string path = out_dir_ + "/" + wrf_io::stream_filename(aux3_outname_, std::stoi(domain_tag_.substr(1)), date);

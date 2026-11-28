@@ -66,6 +66,8 @@ void StreamFile::write(const std::string& date, const StreamValueFn& value) {
   double t_value = 0;
   // the values of every variable first (their chunks compress on the pool meanwhile), then the puts in the same order
   std::shared_ptr<NcOut::Batch> b = nc_->new_batch();
+  const bool same = rec_ > 0 && date == last_date_;  // GetTimeIndex: the last record again
+  const std::size_t rec = same ? rec_ - 1 : rec_;
   std::vector<double> data;
   for (const OutVar& v : vars_) {
     std::size_t n = 1;
@@ -77,12 +79,14 @@ void StreamFile::write(const std::string& date, const StreamValueFn& value) {
     if (given && data.size() != n)
       throw std::runtime_error("wrf_io: " + v.name + " has " + std::to_string(data.size()) + " values, expected " +
                                std::to_string(n));
-    if (v.type == 'i' || v.type == 'l') nc_->stage_int(*b, v.name, std::vector<int>(data.begin(), data.end()), rec_);
-    else if (v.type != 'c') nc_->stage(*b, v.name, data, rec_);
+    if (v.type == 'i' || v.type == 'l') nc_->stage_int(*b, v.name, std::vector<int>(data.begin(), data.end()), rec);
+    else if (v.type != 'c') nc_->stage(*b, v.name, data, rec);
   }
   const auto t1 = clk::now();
   const double download = timed ? deflate::stats().download_s - s0.download_s : 0.0;
-  const std::size_t rec = rec_++;
+  if (!same) ++rec_;
+  ++writes_;
+  last_date_ = date;
   // the record's memory in the queue: its values and about as much in precompressed chunks (their input copies)
   const std::size_t bytes = 2 * NcOut::bytes(*b);
   std::shared_ptr<NcOut> nc = nc_;

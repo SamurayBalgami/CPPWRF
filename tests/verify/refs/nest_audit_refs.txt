@@ -1,0 +1,13 @@
+# WRF v4.8.0 references of the nesting audit (tests/verify/cases/78_nest_audit.py, data auda2_data.tar), made with the
+# wrfref workflow of Xassemblianist/cppwrf-data (branch refs-github, src f4fac29, portable): NAME BASE FLAVOR
+# section.key=value ... Data: fp32id4_data.tar (run_N3_cpu_sp: N3 with WRF real*4's inputs), nest3_data.tar
+# (run_N3T_r8), suite_data.tar.
+#
+# AU2DT (tag auda2f-20261128T100008Z): N3 with d01 dt 20 s (d02 20 / 3 s), 3 min, history every minute, WRF real*4.
+# run_N3_cpu_sp holds no RRTMG tables: the prep links the r4 build's own run/ tables (the r8 run directories' RRTMG_*_DATA
+# are the _DBL files, which real*4 WRF cannot read):
+#   prep: t=/w/data/wrf_runs/run_N3_cpu_sp; s=/w/wrf/WRF-4.8.0-r4/run; cd $t; for g in $s/*; do b=${g##*/};
+#         case $b in wrf*|namelist*|*.exe|README*|*.csh) ;; *) [ -e "$b" ] || ln -s "$g" .;; esac; done
+AU2DT run_N3_cpu_sp r4 domains.time_step=20 time_control.run_seconds=180 time_control.history_interval_s=60,60 time_control.restart_interval=0 run.steps=0
+# AU2N3T (tag auda2g-20261128T100008Z): N3T for 3 min, history every minute on d01 / d02 and every 20 s on d03
+AU2N3T run_N3T_r8 r8 time_control.run_seconds=180 time_control.history_interval_s=60,60,20 time_control.restart_interval=0 run.steps=0
