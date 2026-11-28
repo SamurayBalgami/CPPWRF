@@ -26,8 +26,8 @@ using nreal = ::cppwrf::real;
 template <class T>
 CPPWRF_HD inline T sint_donor(T y1, T y2, T a) {
   const T s = std::copysign(T(1.0), a);
-  const T s1 = s > T(0.0) ? s : T(0.0);  // AMAX1(0., SIGN(1., A))
-  const T s2 = s < T(0.0) ? s : T(0.0);  // AMIN1(0., SIGN(1., A))
+  const T s1 = CPPWRF_SEL_GT(s, T(0.0));  // AMAX1(0., SIGN(1., A))
+  const T s2 = CPPWRF_SEL_LT(s, T(0.0));  // AMIN1(0., SIGN(1., A))
   return (y1 * s1 - y2 * s2) * a;
 }
 

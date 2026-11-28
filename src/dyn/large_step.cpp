@@ -255,13 +255,13 @@ template <bool W> struct KTendUT {
     const real mrdy = m.msfux(i, j) * rdy;
     if (j == 0) {
       const real vw = H * (rv(ip, 0, k) + rv(im, 0, k));
-      const real vb = vw < real(0) ? vw : real(0);
+      const real vb = CPPWRF_SEL_LT(vw, real(0));
       const real dvm = rv(ip, 1, k) - rv(ip, 0, k), dvp = rv(im, 1, k) - rv(im, 0, k);
       return mrdy * (vb * (u(i, 1, k) - u(i, 0, k)) + H * u(i, 0, k) * (dvm + dvp));
     }
     const int je = sp.ny;  // v face of the north boundary
     const real vw = H * (rv(ip, je, k) + rv(im, je, k));
-    const real vb = vw > real(0) ? vw : real(0);
+    const real vb = CPPWRF_SEL_GT(vw, real(0));
     const real dvm = rv(ip, je, k) - rv(ip, je - 1, k), dvp = rv(im, je, k) - rv(im, je - 1, k);
     return mrdy * (vb * (u(i, je - 1, k) - u(i, je - 2, k)) + H * u(i, je - 1, k) * (dvm + dvp));
   }
@@ -273,11 +273,11 @@ template <bool W> struct KTendUT {
       real t;
       if (i == 0) {
         real ub = ru(0, j, k) - real(cst::cb) * (c.c1h(k) * mut(0, j) + c.c2h(k));
-        ub = ub < real(0) ? ub : real(0);
+        ub = CPPWRF_SEL_LT(ub, real(0));
         t = real(0) - rdx * ub * (u(1, j, k) - u(0, j, k));
       } else {
         real ub = ru(i, j, k) + real(cst::cb) * (c.c1h(k) * mut(i - 1, j) + c.c2h(k));
-        ub = ub > real(0) ? ub : real(0);
+        ub = CPPWRF_SEL_GT(ub, real(0));
         t = real(0) - rdx * ub * (u(i, j, k) - u(i - 1, j, k));
       }
       if (!sp.oy) t -= c.rdnw(k) * (fz(i, j, k + 1) - fz(i, j, k));
@@ -387,14 +387,14 @@ template <bool W> struct KTendVT {
     if (i == 0) {
       const real mrdx = m.msfvy(0, j) * rdx;
       const real uw = H * (ru(0, jp, k) + ru(0, jm, k));
-      const real ub = uw < real(0) ? uw : real(0);
+      const real ub = CPPWRF_SEL_LT(uw, real(0));
       const real dup = ru(1, jp, k) - ru(0, jp, k), dum = ru(1, jm, k) - ru(0, jm, k);
       return mrdx * (ub * (v(1, j, k) - v(0, j, k)) + H * v(0, j, k) * (dup + dum));
     }
     const int ie = sp.nx;  // u face of the east boundary
     const real mrdx = m.msfvy(ie - 1, j) * rdx;
     const real uw = H * (ru(ie, jp, k) + ru(ie, jm, k));
-    const real ub = uw > real(0) ? uw : real(0);
+    const real ub = CPPWRF_SEL_GT(uw, real(0));
     const real dup = ru(ie, jp, k) - ru(ie - 1, jp, k), dum = ru(ie, jm, k) - ru(ie - 1, jm, k);
     return mrdx * (ub * (v(ie - 1, j, k) - v(ie - 2, j, k)) + H * v(ie - 1, j, k) * (dup + dum));
   }
@@ -404,11 +404,11 @@ template <bool W> struct KTendVT {
       real t;
       if (j == 0) {
         real vb = rv(i, 0, k) - real(cst::cb) * (c.c1h(k) * mut(i, 0) + c.c2h(k));
-        vb = vb < real(0) ? vb : real(0);
+        vb = CPPWRF_SEL_LT(vb, real(0));
         t = real(0) - rdy * vb * (v(i, 1, k) - v(i, 0, k));
       } else {
         real vb = rv(i, j, k) + real(cst::cb) * (c.c1h(k) * mut(i, j - 1) + c.c2h(k));
-        vb = vb > real(0) ? vb : real(0);
+        vb = CPPWRF_SEL_GT(vb, real(0));
         t = real(0) - rdy * vb * (v(i, j, k) - v(i, j - 1, k));
       }
       if (use_tendf) t += tendf(i, j, k) * m.msfvx_inv(i, j);  // rk_addtend_dry
@@ -521,10 +521,10 @@ template <bool W> struct KTendWT {
       dru = fm * (ru(b, j, nz - 1) - ru(a, j, nz - 1)) - fp * (ru(b, j, nz - 2) - ru(a, j, nz - 2));
     }
     if (i == 0) {
-      const real ub = uw < real(0) ? uw : real(0);
+      const real ub = CPPWRF_SEL_LT(uw, real(0));
       return rdx * (ub * (w(1, j, k) - w(0, j, k)) + w(0, j, k) * dru);
     }
-    const real ub = uw > real(0) ? uw : real(0);
+    const real ub = CPPWRF_SEL_GT(uw, real(0));
     return rdx * (ub * (w(i, j, k) - w(i - 1, j, k)) + w(i, j, k) * dru);
   }
   CPPWRF_HD real open_y_term(int i, int j, int k) const {
@@ -757,10 +757,10 @@ struct KTendPh {
       const real vb = H * (c.fnm(kz) * (v(i, b, kz) + v(i, a, kz)) + c.fnp(kz) * (v(i, b, kz - 1) + v(i, a, kz - 1)));
       const real muf = c.c1f(k) * mut(i, j) + c.c2f(k);
       if (j == 0) {
-        const real vl = vb < real(0) ? vb : real(0);
+        const real vl = CPPWRF_SEL_LT(vb, real(0));
         t = t - rdy * muf * (vl * (ph(i, 1, k) - ph(i, 0, k)));
       } else {
-        const real vr = vb > real(0) ? vb : real(0);
+        const real vr = CPPWRF_SEL_GT(vb, real(0));
         t = t - rdy * muf * (vr * (ph(i, j, k) - ph(i, j - 1, k)));
       }
     }
@@ -770,10 +770,10 @@ struct KTendPh {
       const real ub = H * (c.fnm(kz) * (u(b, j, kz) + u(a, j, kz)) + c.fnp(kz) * (u(b, j, kz - 1) + u(a, j, kz - 1)));
       const real muf = c.c1f(k) * mut(i, j) + c.c2f(k);
       if (i == 0) {
-        const real ul = ub < real(0) ? ub : real(0);
+        const real ul = CPPWRF_SEL_LT(ub, real(0));
         t = t - (msftx(i, j) / msfty(i, j)) * rdx * muf * (ul * (ph(1, j, k) - ph(0, j, k)));
       } else {
-        const real ur = ub > real(0) ? ub : real(0);
+        const real ur = CPPWRF_SEL_GT(ub, real(0));
         t = t - (msftx(i, j) / msfty(i, j)) * rdx * muf * (ur * (ph(i, j, k) - ph(i - 1, j, k)));
       }
     }

@@ -1006,16 +1006,31 @@ struct MorrisonKernel {
         }
         if (PRD < Real(0.)) {
           EPRD = PRD;
+#if !defined(__CUDA_ARCH__)
           PRD = 0;
+#endif
         }
+#if defined(__CUDA_ARCH__)
+        PRD = ::cppwrf::sel_gt(Real(0.), PRD);  // the clamp above as written: PRD < 0 ? 0 : PRD (-0.0 kept)
+#endif
         if (PRDS < Real(0.)) {
           EPRDS = PRDS;
+#if !defined(__CUDA_ARCH__)
           PRDS = 0;
+#endif
         }
+#if defined(__CUDA_ARCH__)
+        PRDS = ::cppwrf::sel_gt(Real(0.), PRDS);  // the clamp above as written: PRDS < 0 ? 0 : PRDS (-0.0 kept)
+#endif
         if (PRDG < Real(0.)) {
           EPRDG = PRDG;
+#if !defined(__CUDA_ARCH__)
           PRDG = 0;
+#endif
         }
+#if defined(__CUDA_ARCH__)
+        PRDG = ::cppwrf::sel_gt(Real(0.), PRDG);  // the clamp above as written: PRDG < 0 ? 0 : PRDG (-0.0 kept)
+#endif
         // conservation of qc, qi, qr, qs (IGRAUP = 0), qg
         DUM = (PRC + PRA + MNUCCC + PSACWS + PSACWI + QMULTS + PSACWG + PGSACW + QMULTG) * DT;
         if (DUM > QC3D && QC3D >= QSMALL) {

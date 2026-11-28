@@ -86,7 +86,7 @@ CPPWRF_HD inline void sf_fogdes(int grav_settling, bool usgs, int ivgtyp, real l
   const real vmax = real(0.5) * dz8w / dtbl;
   vdfg = vmax < vdfg ? vmax : vdfg;
   dfgdp = vdfg * lwc * dtbl;
-  dfgdp = dfgdp > real(0.0) ? dfgdp : real(0.0);
+  dfgdp = CPPWRF_SEL_GT(dfgdp, real(0.0));
 }
 
 // bl_fogdes for one column (0-based k = 0 .. nz - 1 mass levels; qc, dz8w, dqc via accessors)

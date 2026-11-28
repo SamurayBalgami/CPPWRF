@@ -220,7 +220,7 @@ CPPWRF_HD inline Real theta_wetb(Real thetae_K) {
 template <typename Real>
 CPPWRF_HD inline Real compT_fr_The(Real thelcl_K, Real pres_Pa) {
     Real diff_th = thelcl_K - Real(270.0);
-    Real max_diff = (diff_th > Real(0.0)) ? diff_th : Real(0.0);
+    Real max_diff = CPPWRF_SEL_GT(diff_th, Real(0.0));
     Real guess = (thelcl_K - Real(0.5) * libm::pow(max_diff, Real(1.05)))
                * libm::pow(pres_Pa / Real(100000.0), Real(0.2));
     constexpr Real epsilon = Real(0.01);
@@ -1042,7 +1042,7 @@ struct ThompsonKernel {
             rhof2[k] = std::sqrt(rhof[k]);
             qvs[k] = rslf(pres[k], temp[k]);
             Real delq = rslf(pres[k], Real(273.15)) - qv_loc[k];
-            delQvs[k] = (delq > Real(0.0)) ? delq : Real(0.0);
+            delQvs[k] = CPPWRF_SEL_GT(delq, Real(0.0));
             if (tempc <= Real(0.0)) {
                 qvsi[k] = rsif(pres[k], temp[k]);
             } else {

@@ -150,7 +150,7 @@ struct KTkeRhs {
     // 3. tke_dissip (lines 6384-6524)
     // -------------------------------------------------------------------------
     real ce1 = (c_k / real(0.10)) * real(0.19);
-    real ce2 = (real(0.93) - ce1) > real(0.0) ? (real(0.93) - ce1) : real(0.0);
+    real ce2 = CPPWRF_SEL_GT((real(0.93) - ce1), real(0.0));
     real l_scale[kLScaleLevels];
     calc_l_scale_col(i, j, nz, dx, dy, msftx, msfty, tke, bn2, rdzw, l_scale);
 
@@ -166,7 +166,7 @@ struct KTkeRhs {
     // 4. Lower limit on TKE tendency (lines 6221-6227)
     // -------------------------------------------------------------------------
     for (int k = 0; k < nz; ++k) {
-      real tke_pos = tke(i, j, k) > real(0.0) ? tke(i, j, k) : real(0.0);
+      real tke_pos = CPPWRF_SEL_GT(tke(i, j, k), real(0.0));
       real lim     = -(c1(k) * mu(i, j) + c2(k)) * tke_pos / dt;
       if (tendency(i, j, k) < lim) tendency(i, j, k) = lim;
     }

@@ -276,13 +276,14 @@ struct KScalePD {
     const real ph_low = ((c.c1h(k) * mub(i, j) + c.c2h(k)) + c.c1h(k) * mu_old(i, j)) * f.qo(i, j, k) -
                         f.dt * (mxy * hlow + f.msfty(i, j) * c.rdnw(k) * (a.loz(i, j, k + 1) - a.loz(i, j, k)));
     const real fxp = a.dhx(i + 1, j, k), fxm = a.dhx(i, j, k);
-    real hout = f.rdx * ((fxp > 0 ? fxp : real(0)) - (fxm < 0 ? fxm : real(0)));
+    real hout = f.rdx * ((CPPWRF_SEL_GT(fxp, real(0))) - (CPPWRF_SEL_LT(fxm, real(0))));
     if (f.do_y) {
       const real fyp = a.dhy(i, j + 1, k), fym = a.dhy(i, j, k);
-      hout += f.rdy * ((fyp > 0 ? fyp : real(0)) - (fym < 0 ? fym : real(0)));
+      hout += f.rdy * ((CPPWRF_SEL_GT(fyp, real(0))) - (CPPWRF_SEL_LT(fym, real(0))));
     }
     const real fzp = a.dhz(i, j, k + 1), fzm = a.dhz(i, j, k);
-    const real out = mxy * hout + f.msfty(i, j) * c.rdnw(k) * ((fzp < 0 ? fzp : real(0)) - (fzm > 0 ? fzm : real(0)));
+    const real out =
+        mxy * hout + f.msfty(i, j) * c.rdnw(k) * ((CPPWRF_SEL_LT(fzp, real(0))) - (CPPWRF_SEL_GT(fzm, real(0))));
     const real flux_out = f.dt * out;
     real s = 1;
     if (flux_out > ph_low) {

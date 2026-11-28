@@ -938,8 +938,8 @@ struct KSstSkin {
       constexpr real an = real(.3), z1 = real(3.), zk = real(.4), znuw = real(1.e-6), zkw = real(1.4e-7);
       constexpr real an1an = real(0x1.1555555555556p+2);       // (an + 1.) / an
       constexpr real an1 = real(0x1.4cccccccccccdp+0);         // an + 1.
-      auto mx = [](real a, real b) { return a > b ? a : b; };  // maxsd / minsd with a as the destination
-      auto mn = [](real a, real b) { return a < b ? a : b; };
+      auto mx = [](real a, real b) { return CPPWRF_SEL_GT(a, b); };  // maxsd / minsd with a as the destination
+      auto mn = [](real a, real b) { return CPPWRF_SEL_LT(a, b); };
       const real s = sstsk(i, j);
       const real s2 = s * s;
       const real qo = glw(i, j) - emiss(i, j) * stbolt * (s2 * s2) - real(2.5e6) * qfx(i, j) - hfx(i, j);
