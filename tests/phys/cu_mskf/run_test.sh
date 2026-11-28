@@ -18,7 +18,7 @@ mkdir -p "${OUT_DIR}"
 cd "${OUT_DIR}"
 wrf_fortran "${OUT_DIR}/driver_mskf_fortran" "${SCRIPT_DIR}/driver_mskf.f90"
 S="${REPO_ROOT}/src"
-"${HEAVY}" --light g++ -std=c++20 -DCPPWRF_DOUBLE -O3 ${CPPWRF_TEST_MARCH:--march=native} -ffp-contract=off -fopenmp \
+"${HEAVY}" --light g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -DCPPWRF_DOUBLE -O3 ${CPPWRF_TEST_MARCH:--march=native} -ffp-contract=off -fopenmp \
   -I"${S}" "${SCRIPT_DIR}/driver_mskf.cpp" "${S}/phys/cu_mskf/mskf.cpp" "${S}/phys/cu_kf/kf_tables.cpp" \
   "${S}/core/backend.cpp" "${S}/core/column_work.cpp" -lmvec -lm -o driver_mskf_cpu
 # columns, levels, kfeta_trigger, species, DX, seed

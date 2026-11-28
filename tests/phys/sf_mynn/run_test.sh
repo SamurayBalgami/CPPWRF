@@ -11,7 +11,7 @@ wrf_need r8d8
 OUT_DIR="${1:-${PWD}/test_sf_mynn}"
 mkdir -p "$OUT_DIR"; cd "$OUT_DIR"; OUT_DIR=$(pwd)
 wrf_fortran "$OUT_DIR/driver_sf_mynn_fortran" "$SCRIPT_DIR/driver_sf_mynn.f90"
-g++ -std=c++20 -DCPPWRF_DOUBLE -O3 -march=native -ffp-contract=off -I"$REPO_ROOT/src" \
+g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -DCPPWRF_DOUBLE -O3 -march=native -ffp-contract=off -I"$REPO_ROOT/src" \
   "$SCRIPT_DIR/driver_sf_mynn.cpp" "$REPO_ROOT/src/core/backend.cpp" -lmvec -lm -o driver_sf_mynn_cpu_fp64
 fail=0
 for cfg in "1 1 1" "2 1 1" "2 5 1" "2 3 0"; do

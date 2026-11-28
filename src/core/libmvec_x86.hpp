@@ -39,7 +39,21 @@
 #define CPPWRF_MV inline
 #endif
 
+// The vendor's functions and tables in an inline namespace of their own in AMD mode (Intel mode: no namespace, the
+// names as before): an object compiled for the other vendor (a test driver built without the flag) linked into the
+// same program then has other symbols, never a COMDAT of another size or code (one definition rule)
+#if !defined(CPPWRF_MV_VENDOR_BEGIN)
+#if defined(CPPWRF_LIBMVEC_AMD)
+#define CPPWRF_MV_VENDOR_BEGIN inline namespace amd {
+#define CPPWRF_MV_VENDOR_END }
+#else
+#define CPPWRF_MV_VENDOR_BEGIN
+#define CPPWRF_MV_VENDOR_END
+#endif
+#endif
+
 namespace cppwrf::mvec {
+CPPWRF_MV_VENDOR_BEGIN
 // the CPU vendor whose rcpps (and rsqrtps) the vector functions reproduce: "intel" or "amd"
 #if defined(CPPWRF_LIBMVEC_AMD)
 inline constexpr const char* kVendor = "amd";
@@ -211,4 +225,5 @@ CPPWRF_MV double log10(double x) {
   const double l = d(CPPWRF_MVT(kLog10LA, kLog10LADev)[int(rcp) - 512]) + p11;
   return e + l;
 }
+CPPWRF_MV_VENDOR_END
 }  // namespace cppwrf::mvec

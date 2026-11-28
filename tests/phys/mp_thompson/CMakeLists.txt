@@ -105,4 +105,6 @@ add_test(
   COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/run_test.sh ${CMAKE_CURRENT_BINARY_DIR}
   WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 )
-set_tests_properties(test_phys_mp_thompson PROPERTIES LABELS diff SKIP_RETURN_CODE 77)
+# CPPWRF_LIBMVEC_VENDOR: WRF's side links the vector functions of the same vendor (tests/phys/wrf_fortran.sh)
+set_tests_properties(test_phys_mp_thompson PROPERTIES LABELS diff SKIP_RETURN_CODE 77
+                     ENVIRONMENT "CPPWRF_LIBMVEC_VENDOR=${CPPWRF_LIBMVEC_VENDOR}")

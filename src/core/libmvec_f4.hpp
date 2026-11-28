@@ -26,12 +26,17 @@
 #endif
 
 #if defined(CPPWRF_GPUCC)
-namespace cppwrf::mvec::detail {
+namespace cppwrf::mvec {
+CPPWRF_MV_VENDOR_BEGIN
+namespace detail {
 static __device__ const DevTable<std::uint64_t, 2048> kPowfTDev = dev_table(::cppwrf::mvec_tables::kPowfT);
-}  // namespace cppwrf::mvec::detail
+}  // namespace detail
+CPPWRF_MV_VENDOR_END
+}  // namespace cppwrf::mvec
 #endif
 
 namespace cppwrf::mvec4 {
+CPPWRF_MV_VENDOR_BEGIN
 namespace detail {
 CPPWRF_MV float f(std::uint32_t b) {
 #if defined(CPPWRF_DEVICE_CODE)
@@ -225,4 +230,5 @@ CPPWRF_MV float atanf(float x) {
   pp = pp + f(0x3f800000u);                // PC0
   return c + s * pp;
 }
+CPPWRF_MV_VENDOR_END
 }  // namespace cppwrf::mvec4

@@ -76,6 +76,13 @@ elseif(NOT CPPWRF_LIBMVEC_VENDOR STREQUAL "intel")
   message(FATAL_ERROR "CPPWRF_LIBMVEC_VENDOR must be intel or amd, not '${CPPWRF_LIBMVEC_VENDOR}'")
 endif()
 message(STATUS "libmvec vendor: ${CPPWRF_LIBMVEC_VENDOR} (portable libmvec ${CPPWRF_PORTABLE_LIBMVEC})")
+if(NOT CPPWRF_PORTABLE_LIBMVEC)
+  # OFF replaces only the CPU's double log / log10 (vm::log, vm::log10, cppwrf_real) by the running CPU's libmvec;
+  # the FP32 powf, the GPU's functions and the differential tests' WRF side keep the vendor's tables
+  message(WARNING "CPPWRF_PORTABLE_LIBMVEC=OFF: the CPU double log / log10 come from the running CPU's libmvec, the "
+                  "other vector functions (FP32 powf, GPU, ctest -L diff) from the ${CPPWRF_LIBMVEC_VENDOR} tables; "
+                  "the build is consistent only on a ${CPPWRF_LIBMVEC_VENDOR} CPU")
+endif()
 option(CPPWRF_NATIVE "Tune for the build machine's CPU (-march=native); OFF for portable binaries" ON)
 if(CPPWRF_NATIVE)
   set(CMAKE_CXX_FLAGS_RELEASE "-O3 -march=native")

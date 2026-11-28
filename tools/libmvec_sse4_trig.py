@@ -530,7 +530,21 @@ def main():
         '#include "core/libmvec_tables_amd.hpp"',
         "#endif",
         "",
+        "// The vendor's functions and tables in an inline namespace of their own in AMD mode (Intel mode: no namespace, the",
+        "// names as before): an object compiled for the other vendor (a test driver built without the flag) linked into the",
+        "// same program then has other symbols, never a COMDAT of another size or code (one definition rule)",
+        "#if !defined(CPPWRF_MV_VENDOR_BEGIN)",
+        "#if defined(CPPWRF_LIBMVEC_AMD)",
+        "#define CPPWRF_MV_VENDOR_BEGIN inline namespace amd {",
+        "#define CPPWRF_MV_VENDOR_END }",
+        "#else",
+        "#define CPPWRF_MV_VENDOR_BEGIN",
+        "#define CPPWRF_MV_VENDOR_END",
+        "#endif",
+        "#endif",
+        "",
         "namespace cppwrf::mvec_sse4 {",
+        "CPPWRF_MV_VENDOR_BEGIN",
         "",
         "// Intel rcpps of the floats [1, 2) by their top 11 mantissa bits (result bit patterns)",
         "inline constexpr std::uint32_t kIntelRcp[2048] = {",
@@ -546,7 +560,7 @@ def main():
     for name, f, vt, scalar in ROUTINES:
         out.append("")
         out += Translator(name, f"{glibc}/{MULTIARCH}/{f}", vt, scalar).emit()
-    out += ["", "}  // namespace cppwrf::mvec_sse4", ""]
+    out += ["CPPWRF_MV_VENDOR_END", "}  // namespace cppwrf::mvec_sse4", ""]
     sys.stdout.write("\n".join(out))
 
 

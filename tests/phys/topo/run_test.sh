@@ -15,7 +15,7 @@ cd "${WORK_DIR}"
 FORT_BIN="${WORK_DIR}/driver_topo_fortran"
 CPP_BIN="${WORK_DIR}/driver_topo_cpu"
 wrf_fortran "${FORT_BIN}" "${SCRIPT_DIR}/driver_topo.f90"
-g++ -std=c++20 -O2 -ffp-contract=off -DCPPWRF_DOUBLE -I"${REPO_ROOT}/src" "${SCRIPT_DIR}/driver_topo.cpp" \
+g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -O2 -ffp-contract=off -DCPPWRF_DOUBLE -I"${REPO_ROOT}/src" "${SCRIPT_DIR}/driver_topo.cpp" \
   "${REPO_ROOT}/src/core/backend.cpp" -o "${CPP_BIN}" -fopenmp
 for cfg in "1 15000 25000 39 0.2" "2 15000 100000 39 -0.3" "3 3000 25000 -35 2.0" "4 1000 8000 62 -2.5"; do
   set -- $cfg

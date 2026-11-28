@@ -24,7 +24,7 @@ wrf_fortran "${OUT_DIR}/driver_g3_fortran" "${SCRIPT_DIR}/driver_g3.f90"
 
 for prec in fp64 fp32; do
   def=; [ "$prec" = fp64 ] && def=-DCPPWRF_DOUBLE
-  "${HEAVY}" --light g++ -std=c++20 ${def} -O3 ${CPPWRF_TEST_MARCH:-} -ffp-contract=off -I"${REPO_ROOT}/src" \
+  "${HEAVY}" --light g++ ${CPPWRF_VENDOR_DEF} -std=c++20 ${def} -O3 ${CPPWRF_TEST_MARCH:-} -ffp-contract=off -I"${REPO_ROOT}/src" \
     "${SCRIPT_DIR}/driver_g3.cpp" "${REPO_ROOT}/src/core/backend.cpp" -lmvec -lm -o "driver_g3_cpu_${prec}"
 done
 

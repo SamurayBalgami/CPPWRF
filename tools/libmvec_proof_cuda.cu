@@ -133,6 +133,15 @@ int main() {
     px.push_back(float(1e-3 + double(sm() >> 11) * 0x1p-53 * 1e6));
     py.push_back(float((double(sm() >> 11) * 0x1p-53 - 0.5) * 8.0));
   }
+  // pairs whose powf differs between Intel's and AMD's rcpps (tests/unit/test_libmvec_f4.cpp): the device must
+  // follow the host's table there too
+  const float vp[8][2] = {{0x1.c83b2ep-116f, -1.f}, {0x1.2d884ep+67f, -1.f}, {0x1.c1470ap-32f, -1.f},
+                          {0x1.c79feap-21f, 2.f},   {0x1.c9d93p-23f, 2.f},   {0x1.3fe9fcp-62f, 1.5f},
+                          {0x1.03bd44p+61f, 1.5f},  {0x1.b2662p+95f, 0.5f}};
+  for (const auto& v : vp) {
+    px.push_back(v[0]);
+    py.push_back(v[1]);
+  }
   const long long m = (long long)px.size();
   std::vector<float> dr(px.size());
   float *fx, *fy, *fr;
@@ -143,6 +152,11 @@ int main() {
   cudaMemcpy(fy, py.data(), m * 4, cudaMemcpyHostToDevice);
   kpow<<<unsigned((m + 255) / 256), 256>>>(fx, fy, fr, m);
   cudaMemcpy(dr.data(), fr, m * 4, cudaMemcpyDeviceToHost);
+  if (cudaGetLastError() != cudaSuccess) {  // (an allocation or the kernel failed: not a difference)
+    std::printf("CUDA error (powf)\n");
+    return 1;
+  }
+  for (void* q : {(void*)gx, (void*)gl, (void*)gl10, (void*)fx, (void*)fy, (void*)fr}) cudaFree(q);
   long dpow = 0;
   for (long long i = 0; i < m; ++i) {
     const float h = cppwrf::mvec4::powf(px[i], py[i]);

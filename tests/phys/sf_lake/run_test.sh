@@ -18,7 +18,7 @@ cd "${WORK_DIR}"
 FORT_BIN="${WORK_DIR}/driver_lake_fortran"
 CPP_BIN="${WORK_DIR}/driver_lake_cpu"
 wrf_fortran "${FORT_BIN}" "${SCRIPT_DIR}/driver_lake.f90"
-g++ -std=c++20 -O3 ${CPPWRF_TEST_MARCH--march=native} -ffp-contract=off -DCPPWRF_DOUBLE -I"${REPO_ROOT}/src" \
+g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -O3 ${CPPWRF_TEST_MARCH--march=native} -ffp-contract=off -DCPPWRF_DOUBLE -I"${REPO_ROOT}/src" \
   "${SCRIPT_DIR}/driver_lake.cpp" "${REPO_ROOT}/src/core/backend.cpp" -o "${CPP_BIN}" -fopenmp -lmvec
 
 for cfg in "A 1" "A 2" "B 3" "C 4"; do  # configuration, seed

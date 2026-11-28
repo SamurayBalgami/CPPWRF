@@ -7,7 +7,8 @@
 //              the edges of the range masks; four different arguments per vector call (lanes independent);
 //  powf:       x over every 4099th positive bit pattern and the edges, each with 8 exponents y (0, +-1, +-0.5,
 //              WRF's rcp = 2/7, cvpm, cpovcv), and 2^22 random (x, y) pairs with x in [1e-3, 1e6) and |y| < 4;
-//              special x / y (0, negatives, denormals, Inf, NaN) with random partners.
+//              special x / y (0, negatives, denormals, Inf, NaN) with random partners; and 8 pairs whose powf differs
+//              between Intel's and AMD's rcpps, checked against the build vendor's bits on any CPU.
 // sinf / cosf also every 97th bit pattern with |x| <= 2 pi. expf, logf, sinf, cosf and atanf use IEEE operations only
 // (any x86-64 CPU); powf's results equal libmvec's only on Intel (rcpps; on AMD in a CPPWRF_LIBMVEC_VENDOR=amd
 // build): elsewhere the powf differences are reported, not failed. The ports are glibc 2.41's, and their out-of-range lanes
@@ -20,6 +21,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <vector>
 
 #include "core/backend.hpp"
@@ -156,6 +158,33 @@ int main(int argc, char** argv) {
     px.push_back(float(1.0 + double(sm() >> 11) * 0x1p-53 * 1e3));
     py.push_back(float((double(sm() >> 11) * 0x1p-53 - 0.5) * 60.0));
   }
+  // pairs whose powf differs between Intel's and AMD's rcpps (y*log(x) near a float rounding boundary, about one in
+  // 10^7 random pairs; the sets above have none): the port must give the build's vendor's bits on any CPU. Intel's
+  // bits are the glibc 2.41 _ZGVbN4vv_powf of an Intel Xeon (cppbox, 2026-11-28); AMD's those of the AMD tables,
+  // whose rcpps equals Zen 3 ... Zen 5 hardware over all 2^32 inputs (tools/rcpps_fingerprint.cpp)
+  struct VendorPair { float x, y; std::uint32_t amd, intel; };
+  const VendorPair vp[] = {{0x1.c83b2ep-116f, -1.f, 0x790fa57fu, 0x790fa580u},
+                           {0x1.2d884ep+67f, -1.f, 0x1dd957d6u, 0x1dd957d7u},
+                           {0x1.c1470ap-32f, -1.f, 0x4f11dea8u, 0x4f11dea9u},
+                           {0x1.c79feap-21f, 2.f, 0x2b4aba76u, 0x2b4aba75u},
+                           {0x1.c9d93p-23f, 2.f, 0x294cb64au, 0x294cb649u},
+                           {0x1.3fe9fcp-62f, 1.5f, 0x1132d037u, 0x1132d036u},
+                           {0x1.03bd44p+61f, 1.5f, 0x6d38fffbu, 0x6d38fffcu},
+                           {0x1.b2662p+95f, 0.5f, 0x576bcd93u, 0x576bcd92u}};
+  const bool amd_build = std::strcmp(cppwrf::mvec::kVendor, "amd") == 0;
+  int dvendor = 0;
+  for (const VendorPair& v : vp) {
+    const std::uint32_t want = amd_build ? v.amd : v.intel, got = fbits(cppwrf::mvec4::powf(v.x, v.y));
+    if (got != want) {
+      std::printf("  powf(%a, %a): port %08x, %s's libmvec %08x\n", double(v.x), double(v.y), got,
+                  cppwrf::mvec::kVendor, want);
+      ++dvendor;
+    }
+    for (int l = 0; l < 4; ++l) { px.push_back(v.x); py.push_back(v.y); }  // and against this CPU's libmvec
+  }
+  std::printf("powf: %d of %zu vendor-sensitive pairs differ from %s's libmvec\n", dvendor, std::size(vp),
+              cppwrf::mvec::kVendor);
+  fails += dvendor;  // any CPU, any glibc: the port's own bits
   long dpow = 0;
   for (std::size_t n = 0; n + 4 <= px.size(); n += 4) {
     alignas(16) float y[4];
@@ -170,7 +199,7 @@ int main(int argc, char** argv) {
   std::printf("powf: %zu inputs, %ld differ (%s%s CPU)\n", px.size() / 4 * 4, dpow, intel ? "" : "non-",
               cppwrf::mvec::kVendor);
   if (intel) fails += dpow;
-  if (!strict) fails = 0;  // (another glibc: reported above)
+  if (!strict) fails = dvendor;  // (another glibc: reported above; the vendor pairs are the port's own bits)
   // the vm:: lanes: iterations 0 ... 4*(n/4)-1 vector, the rest scalar
   for (int n = 0; n < 12; ++n)
     for (int i = 0; i < n; ++i)

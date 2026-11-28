@@ -18,7 +18,7 @@ for t in URBPARM.TBL URBPARM_LCZ.TBL; do cp -L "${W}/run/${t}" .; done
 FORT_BIN="${WORK_DIR}/driver_urban_fortran"
 CPP_BIN="${WORK_DIR}/driver_urban_cpu"
 wrf_fortran "${FORT_BIN}" "${SCRIPT_DIR}/driver_urban.f90"
-g++ -std=c++20 -O3 -march=native -ffp-contract=off -DCPPWRF_DOUBLE -I"${REPO_ROOT}/src" \
+g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -O3 -march=native -ffp-contract=off -DCPPWRF_DOUBLE -I"${REPO_ROOT}/src" \
   "${SCRIPT_DIR}/driver_urban.cpp" "${REPO_ROOT}/src/phys/sf_urban/urban_tables.cpp" \
   "${REPO_ROOT}/src/core/backend.cpp" -o "${CPP_BIN}" -fopenmp
 

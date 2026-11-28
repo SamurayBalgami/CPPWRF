@@ -93,7 +93,9 @@ WRF's results depend on the exact rounding of its math functions. Three options 
 - **`CPPWRF_LIBMVEC_VENDOR`** (`intel` by default, or `amd`). This picks the vendor whose approximate-reciprocal
   results the portable functions use. The choice applies on every CPU and on the GPU. `amd` matches plain WRF run on
   an AMD CPU (Zen 3, Zen 4, Zen 5) with no preload. Intel and AMD CPUs of those generations have one table each.
-  Older generations were not tested.
+  Older generations were not tested. With `CPPWRF_PORTABLE_LIBMVEC=OFF` only the CPU's double `log` / `log10` follow the
+  running CPU instead; the FP32 `powf`, the GPU and `ctest -L diff` keep the vendor's tables, so use OFF only on a
+  CPU of the chosen vendor (CMake warns).
 - **`CPPWRF_CUDA_GLIBC_MATH`** (CUDA FP64 builds only). `ON` runs ports of glibc's `exp`, `log`, `pow` and the other
   math functions on the GPU instead of CUDA's math library. That is what makes `gpu-fp64` bit-identical to WRF.
   With the rest of the FP64 bit-identity changes it moved the FP64 stepping time by -4 to +7 % (docs/STATUS.md);

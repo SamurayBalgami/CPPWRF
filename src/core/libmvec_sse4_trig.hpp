@@ -19,7 +19,21 @@
 #include "core/libmvec_tables_amd.hpp"
 #endif
 
+// The vendor's functions and tables in an inline namespace of their own in AMD mode (Intel mode: no namespace, the
+// names as before): an object compiled for the other vendor (a test driver built without the flag) linked into the
+// same program then has other symbols, never a COMDAT of another size or code (one definition rule)
+#if !defined(CPPWRF_MV_VENDOR_BEGIN)
+#if defined(CPPWRF_LIBMVEC_AMD)
+#define CPPWRF_MV_VENDOR_BEGIN inline namespace amd {
+#define CPPWRF_MV_VENDOR_END }
+#else
+#define CPPWRF_MV_VENDOR_BEGIN
+#define CPPWRF_MV_VENDOR_END
+#endif
+#endif
+
 namespace cppwrf::mvec_sse4 {
+CPPWRF_MV_VENDOR_BEGIN
 
 // Intel rcpps of the floats [1, 2) by their top 11 mantissa bits (result bit patterns)
 inline constexpr std::uint32_t kIntelRcp[2048] = {
@@ -4708,4 +4722,5 @@ L_AUX_BRANCH:;
   goto L_AUX_BRANCH_RETURN;  // 913: jmp L(AUX_BRANCH_RETURN)
 }
 
+CPPWRF_MV_VENDOR_END
 }  // namespace cppwrf::mvec_sse4

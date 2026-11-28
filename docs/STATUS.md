@@ -525,13 +525,15 @@ the same tables, the same code path and the same unit-test hashes. What was chec
   monotonically from 1024 to 512. tools/rcpps_fingerprint.cpp hashes the emulation (src/core/libmvec_sse4_trig.hpp,
   AMD tables) over all 2^32 inputs. It gives rcpps 87e0266d8c70ca83 and rsqrtps 1ed48778d4ae93ba, the fingerprint
   measured on Zen 3, Zen 4 and Zen 5 hardware. The Intel tables give the Intel fingerprint.
-- Unit tests: test_libmvec, test_libmvec_f4, test_libmvec_trig and test_libm_special choose the vendor's expected
-  hashes and compare against the CPU's own libmvec on a CPU of that vendor. On an AMD EPYC 7763 (Zen 3; the tables
+- Unit tests: test_libmvec and test_libmvec_trig choose the vendor's expected hashes; test_libmvec_f4 checks 8 powf
+  pairs whose result differs between Intel's and AMD's rcpps against the vendor's bits (any CPU); all of them and
+  test_libm_special compare against the CPU's own libmvec on a CPU of that vendor. On an AMD EPYC 7763 (Zen 3; the tables
   were dumped on Zen 5), the AMD mode equals that CPU's glibc libmvec bit for bit, and the hashes are the tests'
   AMD constants. The checks:
   - log and log10 on test_libmvec's 329747 inputs;
   - the rcpps table for the 2^23 + 1 inputs of the log;
-  - powf on 8.4e6 pairs;
+  - powf on 8.4e6 pairs (none of them differs between the vendors' tables: the 8 vendor pairs, added after that
+    run, are what tells the tables apart);
   - acos, asin and tan on 2.7e6 inputs;
   - acosf, asinf and tanf on all 2^32 inputs;
   - rcpps and rsqrtps emulated for all 2^32 inputs.

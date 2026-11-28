@@ -22,7 +22,7 @@ cp -L "${W}/run/NoahmpTable.TBL" "${OUT_DIR}/NoahmpTable.TBL"
 echo "=== Building Fortran & C++ Noah-MP Differential Drivers (linking ${W}/main/libwrflib.a) ==="
 wrf_fortran "${OUT_DIR}/driver_noahmp_fortran" "${SCRIPT_DIR}/driver_noahmp.f90"
 
-"${HEAVY}" --light g++ -std=c++20 -DCPPWRF_DOUBLE -O3 -march=native -ffp-contract=off -fopenmp \
+"${HEAVY}" --light g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -DCPPWRF_DOUBLE -O3 -march=native -ffp-contract=off -fopenmp \
   -I"${REPO_ROOT}/src" \
   "${SCRIPT_DIR}/driver_noahmp.cpp" \
   "${REPO_ROOT}/src/phys/lsm_noahmp/noahmp.cpp" \
@@ -30,7 +30,7 @@ wrf_fortran "${OUT_DIR}/driver_noahmp_fortran" "${SCRIPT_DIR}/driver_noahmp.f90"
   "${REPO_ROOT}/src/core/backend.cpp" \
   -lmvec -lm -o driver_noahmp_cpu_fp64
 
-"${HEAVY}" --light g++ -std=c++20 -O3 -march=native -ffp-contract=off -fopenmp \
+"${HEAVY}" --light g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -O3 -march=native -ffp-contract=off -fopenmp \
   -I"${REPO_ROOT}/src" \
   "${SCRIPT_DIR}/driver_noahmp.cpp" \
   "${REPO_ROOT}/src/phys/lsm_noahmp/noahmp.cpp" \

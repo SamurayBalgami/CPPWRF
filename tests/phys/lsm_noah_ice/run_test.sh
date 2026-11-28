@@ -19,7 +19,7 @@ cd "${OUT_DIR}"
 echo "=== Building Fortran & C++ Differential Drivers (linking ${W}/main/libwrflib.a) ==="
 wrf_fortran "${OUT_DIR}/driver_noah_ice_fortran" "${SCRIPT_DIR}/driver_noah_ice.f90"
 
-"${HEAVY}" --light g++ -std=c++20 -DCPPWRF_DOUBLE -O3 -march=native -ffp-contract=off -fopenmp \
+"${HEAVY}" --light g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -DCPPWRF_DOUBLE -O3 -march=native -ffp-contract=off -fopenmp \
   -I"${REPO_ROOT}/src" \
   "${SCRIPT_DIR}/driver_noah_ice.cpp" \
   "${REPO_ROOT}/src/phys/lsm_noah/noah.cpp" \
