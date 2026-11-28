@@ -35,6 +35,7 @@ ported, what differs, and how to check CPPWRF against your own WRF runs.
 
 | WRF | CPPWRF |
 |---|---|
+| `./real.exe` and then `mpirun -np N ./wrf.exe` | `cppwrf run` (the real step only when `wrfinput_d01` is missing) |
 | `./real.exe` (or `mpirun -np N ./real.exe`) | `cppwrf-realexe` |
 | `mpirun -np N ./wrf.exe` | `cppwrf-wrf --mode cpu-fp64 --threads N`, or `cppwrf-wrf --mode gpu-fp32` / `gpu-fp64` |
 | `grep SUCCESS rsl.out.0000` | the same |
@@ -47,6 +48,26 @@ In a batch script, the change is one line:
 #SBATCH --gres=gpu:1
 cd $RUNDIR
 cppwrf-wrf --mode gpu-fp32 || exit 1      # was: srun ./wrf.exe
+```
+
+`cppwrf run [DIR | DIR/namelist.input]` (also installed as `cppwrf-run`, and the default command of the Docker and
+Apptainer images) does both steps in one command:
+- **Inputs.** With `wrfinput_d01` (and `wrfbdy_d01` for a real case) in the directory, it runs the model. With only
+  the `met_em.d0N.<date>.nc` files of metgrid.exe (or `--met-dir DIR`), it first makes `wrfinput` / `wrfbdy`
+  (`wrflowinp` with `sst_update`, `wrffdda` with `grid_fdda`) as `cppwrf-realexe` does. `--real always` remakes them.
+  The real step's logs are kept as `cppwrf_work/real.rsl.*`.
+- **Build.** Without `--mode` it takes a GPU build when `nvidia-smi -L` (or `rocm-smi`) lists a GPU: `gpu-fp32`,
+  WRF real*4's numbers, else `gpu-fp64`. Without a GPU it takes `cpu-fp64`, WRF real*8's numbers, else `cpu-fp32`.
+  The real step writes double files for an FP64 build and float files for an FP32 build, as WRF's -r8 and default
+  builds do. It prints the chosen build and the reason.
+- **Errors.** An option CPPWRF does not port stops it before anything runs, with the option's name, its value and a
+  suggestion (the same list as `cppwrf-check namelist.input`). Missing inputs are named, e.g.
+  `neither wrfinput_d01 and wrfbdy_d01 (real.exe's output) nor met_em.d01.2026-10-12_00:00:00.nc (metgrid.exe's
+  output) is there`.
+
+```bash
+cd /path/to/my/wrf/run && cppwrf run                       # met_em files or wrfinput / wrfbdy, namelist.input
+docker run --rm --gpus all -u $(id -u):$(id -g) -v "$PWD:/work" ghcr.io/xassemblianist/cppwrf:latest-cuda
 ```
 
 CPPWRF's own files go to `cppwrf_work/` in the run directory: the translated configuration `run.ini`, `run.json` and

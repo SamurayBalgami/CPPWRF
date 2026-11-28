@@ -34,6 +34,21 @@ The details are in [docs/STATUS.md](docs/STATUS.md).
 
 ## Install, quick start, migrating from WRF
 
+**Try it on your own WRF case.** In a WRF run directory (`namelist.input` with `wrfinput_d0N` / `wrfbdy_d01`, or only
+metgrid.exe's `met_em` files), one command runs it and writes WRF's `wrfout` files and `rsl` logs there:
+
+```bash
+cppwrf run                       # installed CPPWRF, or build-cpu/cppwrf run from a source build; same: cppwrf-run
+docker run --rm -u $(id -u):$(id -g) -v "$PWD:/work" ghcr.io/xassemblianist/cppwrf:latest-cpu
+docker run --rm --gpus all -u $(id -u):$(id -g) -v "$PWD:/work" ghcr.io/xassemblianist/cppwrf:latest-cuda
+```
+
+`cppwrf run` makes `wrfinput` / `wrfbdy` from the `met_em` files when they are missing (as real.exe), picks a GPU
+build when a GPU is visible and the CPU build otherwise (`--mode` chooses), and stops before running, with the
+option's name, if `namelist.input` uses an option CPPWRF does not port. `cppwrf run --dry-run` only says what it
+would do. The build sets the precision: `cpu-fp64` / `gpu-fp64` give WRF real*8's numbers, `gpu-fp32` / `cpu-fp32`
+WRF real*4's (docs/MIGRATING_FROM_WRF.md).
+
 - **Docker:** [Run a GFS forecast and generate a map in one command](docs/QUICKSTART.md#docker-one-command) with the CPU or CUDA image.
 - **Install:** [docs/INSTALL.md](docs/INSTALL.md) (builds, `cmake --install`, release tarballs, containers, the
   self-test). Turkish: [docs/tr/KURULUM.md](docs/tr/KURULUM.md).

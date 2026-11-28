@@ -33,4 +33,4 @@ ENV PATH=/opt/cppwrf/bin:$PATH \
     CPPWRF_QUICKSTART_MODE=cpu-fp64
 WORKDIR /work
 ENTRYPOINT ["cppwrf-quickstart"]
-CMD ["cppwrf-wrf"]
+CMD ["cppwrf-run"]

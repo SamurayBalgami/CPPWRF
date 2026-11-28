@@ -35,4 +35,4 @@ ENV PATH=/opt/cppwrf/bin:$PATH \
 WORKDIR /work
 # Keep NVIDIA's runtime entrypoint for explicit commands and GPU diagnostics.
 ENTRYPOINT ["/opt/nvidia/nvidia_entrypoint.sh", "cppwrf-quickstart"]
-CMD ["cppwrf-wrf", "--mode", "gpu-fp32"]
+CMD ["cppwrf-run"]

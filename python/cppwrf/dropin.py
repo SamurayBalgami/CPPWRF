@@ -446,6 +446,9 @@ def run_main(argv: Optional[Sequence[str]] = None) -> int:
                          "default), always (remake wrfinput / wrfbdy from the met_em files), never")
     ap.add_argument("--set", action="append", default=[], metavar="SECTION.KEY=VALUE",
                     help="an extra CPPWRF configuration key for the model (advanced; repeatable)")
+    ap.add_argument("--dir", help="the run directory (as cppwrf-wrf --dir; the same as PATH)")
+    ap.add_argument("--native-restart", action="store_true", help="as cppwrf-wrf --native-restart")
+    ap.add_argument("--vortex-following", action="store_true", help="as cppwrf-wrf --vortex-following")
     ap.add_argument("--echo", action="store_true", help="also print the logs on the terminal")
     ap.add_argument("--dry-run", action="store_true", help="say what would run, run nothing")
     ap.add_argument("--version", action="version", version=f"cppwrf-run {__version__}")
@@ -455,7 +458,9 @@ def run_main(argv: Optional[Sequence[str]] = None) -> int:
         sys.stderr.write(f"cppwrf-run: {msg}\n")
         return status
 
-    path = os.path.abspath(a.path)
+    if a.dir and a.path != ".":
+        return fail("give the run directory once: PATH or --dir", 2)
+    path = os.path.abspath(a.dir or a.path)
     if os.path.isfile(path):
         if os.path.basename(path) != "namelist.input":
             return fail(f"{path}: give the run directory or its namelist.input (WRF reads namelist.input; copy or "
@@ -517,7 +522,8 @@ def run_main(argv: Optional[Sequence[str]] = None) -> int:
                 os.replace(src, os.path.join(path, WORK, "real." + f))
     t0 = datetime.datetime.now().timestamp()
     wargs = ["--dir", path] + (["--exe", os.path.abspath(a.exe)] if a.exe else ["--mode", mode]) + (["--threads", str(a.threads)] if a.threads else []) + \
-        sum((["--set", s] for s in a.set), []) + (["--echo"] if a.echo else [])
+        sum((["--set", s] for s in a.set), []) + (["--echo"] if a.echo else []) + \
+        (["--native-restart"] if a.native_restart else []) + (["--vortex-following"] if a.vortex_following else [])
     rc = wrf_main(wargs)
     if rc != 0:
         return fail(f"the model failed (exit {rc}); see {os.path.join(path, 'rsl.error.0000')}", rc)
