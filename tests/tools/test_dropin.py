@@ -202,8 +202,9 @@ class OneCommand(unittest.TestCase):
     def test_auto_mode_without_gpu(self):
         # no GPU visible: the CPU build of the directory the binary is in, with the reason
         d = make_dir("run_auto")
+        # (no CPPWRF_EXE: it comes before the GPU check)
         r = run_env(RUN, d, "--dry-run", env_extra={"CUDA_VISIBLE_DEVICES": "", "HIP_VISIBLE_DEVICES": "",
-                                                     "CPPWRF_BIN_DIR": os.path.dirname(BIN), "CPPWRF_EXE": BIN})
+                                                     "CPPWRF_BIN_DIR": os.path.dirname(BIN), "CPPWRF_EXE": ""})
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertRegex(r.stdout, r"build: cpu-fp(64|32) \(no GPU is visible\)")
         self.assertIn("steps: model", r.stdout)

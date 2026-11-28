@@ -544,9 +544,11 @@ def run_main(argv: Optional[Sequence[str]] = None) -> int:
                 raise Fatal(f"{a.exe} is not a cppwrf binary")
             if a.mode and a.mode != mode:
                 raise Fatal(f"--exe {a.exe} is a {mode} build, not --mode {a.mode}")
-            # cppwrf_real next to it (the cppwrf launcher may have set CPPWRF_BIN_DIR to its own directory)
-            if os.path.isfile(os.path.join(os.path.dirname(exe), "cppwrf_real")):
-                os.environ["CPPWRF_BIN_DIR"] = os.path.dirname(exe)
+            # cppwrf_real next to it or in its build tree (the cppwrf launcher may have set CPPWRF_BIN_DIR to its own
+            # directory)
+            d = os.path.dirname(exe)
+            if any(os.path.isfile(os.path.join(d, *r)) for r in (("cppwrf_real",), ("src", "init_real", "cppwrf_real"))):
+                os.environ["CPPWRF_BIN_DIR"] = d
         elif a.mode:
             mode, why = a.mode, "--mode"
             exe = _locate.model_binary(mode)
