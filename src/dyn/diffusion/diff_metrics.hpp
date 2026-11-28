@@ -127,8 +127,8 @@ inline void compute_diff_metrics(const DiffusionParams& p,
   // zx at U points: i = 0..nx, j = 0..ny-1, k = 0..nz
   parallel_for(Range3D{0, nx + 1, 0, ny, 0, nz + 1},
                KDiffMetricsZX{ph, phb, zx, rdx, nx, p.wrap_x(), physical_bc && (p.specified || p.open_xe), ktop_x});
-  // zy at V points: i = 0..nx-1, j = 0..ny, k = 0..nz
-  parallel_for(Range3D{0, nx, 0, ny + 1, 0, nz + 1},
+  // zy at V points: i = 0..nx-1, j = 0..ny, k = 0..nz (2-D: row 0 once, row 1 is row 0)
+  parallel_for(Range3D{0, nx, 0, p.two_d ? ny : ny + 1, 0, nz + 1},
                KDiffMetricsZY{ph, phb, zy, rdy, ny, p.wrap_y(), physical_bc && (p.specified || p.open_ye), ktop_y});
 }
 

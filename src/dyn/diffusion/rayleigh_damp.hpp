@@ -249,9 +249,10 @@ inline void rk_rayleigh_damp(const DiffusionParams& p,
              KRayleighDampU{u, ph, phb, muu, c1h, c2h, u_base, z_base,
                             ru_tendf, p.dampcoef, p.zdamp, pii, nx, nz, p.wrap_x()});
 
-  column_for(Range2D{0, nx, 0, ny + 1},
-             KRayleighDampV{v, ph, phb, muv, c1h, c2h, v_base, z_base,
-                            rv_tendf, p.dampcoef, p.zdamp, pii, ny, nz, p.wrap_y()});
+  if (!p.two_d)  // 2-D: v is not advanced (and rows 0 and 1 are one row)
+    column_for(Range2D{0, nx, 0, ny + 1},
+               KRayleighDampV{v, ph, phb, muv, c1h, c2h, v_base, z_base,
+                              rv_tendf, p.dampcoef, p.zdamp, pii, ny, nz, p.wrap_y()});
 
   column_for(Range2D{0, nx, 0, ny},
              KRayleighDampWT{w, t, ph, phb, mut, c1h, c2h, c1f, c2f, t_base, z_base,

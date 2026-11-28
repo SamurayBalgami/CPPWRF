@@ -278,7 +278,9 @@ inline void cal_deform_and_div(const DiffusionParams& p,
   int i12_s = bxs ? 1 : 0;
   int i12_e = bxe ? nx : nx + 1;
   int j12_s = bys ? 1 : 0;
-  int j12_e = bye ? ny : ny + 1;
+  // 2-D (p.two_d): row 1 is row 0, the v rows are row 0 once (nyv)
+  const int nyv = p.two_d ? ny : ny + 1;
+  int j12_e = bye ? ny : nyv;
 
   column_for(Range2D{i12_s, i12_e, j12_s, j12_e},
              KDeform12{u, v, zx, zy, rdzw, msfux, msfvy,
@@ -289,12 +291,12 @@ inline void cal_deform_and_div(const DiffusionParams& p,
   // the positions they own (tile::edge_rows / edge_cols); a periodic copy from the other side of the domain comes
   // from the worker that owns it (tile::wrap_line) when there are several patches along the direction.
   if (p.periodic_x) {
-    if (!tile::wrap_line(defor12.p, 0, nx, 0, 0, ny + 1))
-      column_for_whole(tile::edge_rows(tile::Edge::East, 0, ny + 1), [=] CPPWRF_HD (int, int j) {
+    if (!tile::wrap_line(defor12.p, 0, nx, 0, 0, nyv))
+      column_for_whole(tile::edge_rows(tile::Edge::East, 0, nyv), [=] CPPWRF_HD (int, int j) {
         for (int k = 0; k < nz; ++k) defor12(nx, j, k) = defor12(0, j, k);
       });
   } else if (bxs) {
-    column_for_whole(tile::edge_rows(tile::Edge::West, 0, ny + 1), [=] CPPWRF_HD (int, int j) {
+    column_for_whole(tile::edge_rows(tile::Edge::West, 0, nyv), [=] CPPWRF_HD (int, int j) {
       for (int k = 0; k < nz; ++k) defor12(0, j, k) = defor12(1, j, k);
     });
   }
@@ -311,7 +313,7 @@ inline void cal_deform_and_div(const DiffusionParams& p,
   }
 
   if (bxe) {
-    column_for_whole(tile::edge_rows(tile::Edge::East, 0, ny + 1), [=] CPPWRF_HD (int, int j) {
+    column_for_whole(tile::edge_rows(tile::Edge::East, 0, nyv), [=] CPPWRF_HD (int, int j) {
       for (int k = 0; k < nz; ++k) defor12(nx, j, k) = defor12(nx - 1, j, k);
     });
   }
@@ -342,7 +344,7 @@ inline void cal_deform_and_div(const DiffusionParams& p,
   const int i23_s = bxs ? 1 : 0;
   const int i23_e = nx;
   const int j23_s = bys ? 1 : 0;
-  const int j23_e = p.periodic_y ? ny + 1 : ny;
+  const int j23_e = p.periodic_y ? nyv : ny;
 
   column_for(Range2D{i23_s, i23_e, j23_s, j23_e},
              KDeform23{v, w, zy, rdz, msfvx, msfvy, msftx, v_base, defor23, rdy, ny, nz, p.wrap_y(), p.mix_full_fields});
@@ -357,7 +359,7 @@ inline void cal_deform_and_div(const DiffusionParams& p,
   // from the next ones, in the order xs, ys, xe, ye
   const bool exe = !p.periodic_x, eye = !p.periodic_y;
   if (bxs)
-    column_for_whole(tile::edge_rows(tile::Edge::West, 0, ny + 1), [=] CPPWRF_HD (int, int j) {
+    column_for_whole(tile::edge_rows(tile::Edge::West, 0, nyv), [=] CPPWRF_HD (int, int j) {
       for (int k = 0; k <= nz; ++k) {
         defor13(0, j, k) = defor13(1, j, k);
         defor23(0, j, k) = defor23(1, j, k);
@@ -371,7 +373,7 @@ inline void cal_deform_and_div(const DiffusionParams& p,
       }
     });
   if (exe)
-    column_for_whole(tile::edge_rows(tile::Edge::East, 0, ny + 1), [=] CPPWRF_HD (int, int j) {
+    column_for_whole(tile::edge_rows(tile::Edge::East, 0, nyv), [=] CPPWRF_HD (int, int j) {
       for (int k = 0; k <= nz; ++k) {
         defor13(nx, j, k) = defor13(nx - 1, j, k);
         defor23(nx, j, k) = defor23(nx - 1, j, k);

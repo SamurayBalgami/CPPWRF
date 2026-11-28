@@ -596,7 +596,10 @@ inline void horizontal_diffusion_2(const DiffusionParams& p,
   // ite / jte: the halo point beyond a periodic or symmetric side (read by the wall faces' tendencies there),
   // unused next to a specified / open side (and not computed there: a field without halo may be passed)
   const int xs = (p.periodic_x || !bdy_xs) ? -1 : 0, xe = (p.periodic_x || !bdy_xe) ? nx + 1 : nx;
-  const int ys = (p.periodic_y || !bdy_ys) ? -1 : 0, ye = (p.periodic_y || !bdy_ye) ? ny + 1 : ny;
+  // 2-D (p.two_d): rows -1 and 1 are row 0
+  const int ys = p.two_d ? 0 : (p.periodic_y || !bdy_ys) ? -1 : 0;
+  const int ye = p.two_d ? ny : (p.periodic_y || !bdy_ye) ? ny + 1 : ny;
+  const int nyv = p.two_d ? ny : ny + 1;  // the v rows' end (2-D: row 0 once)
   parallel_for(Range3D{xs, xe, 0, ny, 0, nz}, KCalTitauDiag{rho, xkmh, defor11, titau11});
   parallel_for(Range3D{0, nx, ys, ye, 0, nz}, KCalTitauDiag{rho, xkmh, defor22, titau22});
   parallel_for(Range3D{0, nx, 0, ny, 0, nz}, KCalTitauDiag{rho, xkmh, defor33, titau33});
@@ -604,7 +607,7 @@ inline void horizontal_diffusion_2(const DiffusionParams& p,
   int i12_s = (!p.periodic_x && bdy_xs) ? 1 : 0;
   int i12_e = (!p.periodic_x && bdy_xe) ? nx : nx + 1;
   int j12_s = bdy_ys ? 1 : 0;
-  int j12_e = bdy_ye ? ny : ny + 1;
+  int j12_e = bdy_ye ? ny : nyv;
   parallel_for(Range3D{i12_s, i12_e, j12_s, j12_e, 0, nz},
                KCalTitau12{rho, xkmh, defor12, titau12});
 
@@ -618,7 +621,7 @@ inline void horizontal_diffusion_2(const DiffusionParams& p,
   int i23_s = (!p.periodic_x && bdy_xs) ? 1 : 0;
   int i23_e = (!p.periodic_x && bdy_xe) ? nx - 1 : nx;
   int j23_s = bdy_ys ? 1 : 0;
-  int j23_e = bdy_ye ? ny : ny + 1;
+  int j23_e = bdy_ye ? ny : nyv;
   parallel_for(Range3D{i23_s, i23_e, j23_s, j23_e, 0, nz + 1},
                KCalTitau23{rho, xkmv, defor23, fnm, fnp, titau23, nz});
   // tiles: the stresses the neighbours computed (the tendencies below read them around each point)
@@ -640,11 +643,12 @@ inline void horizontal_diffusion_2(const DiffusionParams& p,
   int iv_e = (!p.periodic_x && bdy_xe) ? nx - 1 : nx;
   int jv_s = bdy_ys ? 1 : 0;
   int jv_e = bdy_ye ? ny : ny + 1;
-  column_for(Range2D{iv_s, iv_e, jv_s, jv_e},
-             KHorizDiffV2{View3<const real>{titau12.p, titau12.sj, titau12.sk},
-                          View3<const real>{titau22.p, titau22.sj, titau22.sk},
-                          zx, zy, rdzw, msfvx, msfvy, fnm, fnp, dnw,
-                          rv_tendf, rdx, rdy, nz});
+  if (!p.two_d)  // 2-D: v is not advanced
+    column_for(Range2D{iv_s, iv_e, jv_s, jv_e},
+               KHorizDiffV2{View3<const real>{titau12.p, titau12.sj, titau12.sk},
+                            View3<const real>{titau22.p, titau22.sj, titau22.sk},
+                            zx, zy, rdzw, msfvx, msfvy, fnm, fnp, dnw,
+                            rv_tendf, rdx, rdy, nz});
 
   // 4. Horizontal diffusion of W
   int iw_s = (!p.periodic_x && bdy_xs) ? 1 : 0;
@@ -707,7 +711,7 @@ inline void cal_titau_vert(View3<const real> rho,
   int i23_s = (!p.periodic_x && bdy_xs) ? 1 : 0;
   int i23_e = (!p.periodic_x && bdy_xe) ? nx - 1 : nx;
   int j23_s = bdy_ys ? 1 : 0;
-  int j23_e = bdy_ye ? ny : ny + 1;
+  int j23_e = bdy_ye ? ny : (p.two_d ? ny : ny + 1);  // 2-D: row 0 once
   parallel_for(Range3D{i23_s, i23_e, j23_s, j23_e, 0, nz + 1},
                KCalTitau23{rho, xkmv, defor23, fnm, fnp, titau23, nz});
   tile::exchange_ptrs({titau33.p, titau13.p, titau23.p});  // tiles: the neighbours' stresses
@@ -768,8 +772,9 @@ inline void vertical_diffusion_2(const DiffusionParams& p,
   int iv_e = (!p.periodic_x && bdy_xe) ? nx - 1 : nx;
   int jv_s = bdy_ys ? 1 : 0;
   int jv_e = bdy_ye ? ny : ny + 1;
-  column_for(Range2D{iv_s, iv_e, jv_s, jv_e},
-             KVertDiffV2{titau23, dnw, rv_tendf, nz});
+  if (!p.two_d)  // 2-D: v is not advanced
+    column_for(Range2D{iv_s, iv_e, jv_s, jv_e},
+               KVertDiffV2{titau23, dnw, rv_tendf, nz});
 
   // 3. Vertical diffusion of W
   int iw_s = (!p.periodic_x && bdy_xs) ? 1 : 0;
@@ -784,9 +789,10 @@ inline void vertical_diffusion_2(const DiffusionParams& p,
     column_for(Range2D{0, nx + 1, 0, ny},
                KVertDiffSfcFluxU2{u_2, v_2, rho, ust, dnw, has_ust, p.wrap_x(),
                                   p.isfflx, nx, p.tke_drag_coefficient, ru_tendf});
-    column_for(Range2D{0, nx, 0, ny + 1},
-               KVertDiffSfcFluxV2{u_2, v_2, rho, ust, dnw, has_ust, p.wrap_y(),
-                                  p.isfflx, ny, p.tke_drag_coefficient, rv_tendf});
+    if (!p.two_d)  // 2-D: v is not advanced
+      column_for(Range2D{0, nx, 0, ny + 1},
+                 KVertDiffSfcFluxV2{u_2, v_2, rho, ust, dnw, has_ust, p.wrap_y(),
+                                    p.isfflx, ny, p.tke_drag_coefficient, rv_tendf});
   }
 
   // 4. Vertical diffusion of scalars (theta, TKE, and moisture)

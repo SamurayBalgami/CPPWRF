@@ -31,6 +31,10 @@ struct DiffusionParams {
   // a decomposed run with several patches along a periodic direction (docs/MPI.md): kernels that read the points
   // across the boundary by their own indices (nx - 1 from 0, 0 from nx) read the halo instead
   bool halo_x = false, halo_y = false;
+  // a 2-D (x-z) domain (ny == 1): the j stride is 0, so every row index is row 0. The launches over the v rows
+  // (0 <= j <= ny) take j = 0 only (j = 1 would write the same points again: a race, and v tendencies added twice),
+  // and the v tendencies are not computed (the dycore does not advance v in 2-D)
+  bool two_d = false;
   int wrap_x() const { return periodic_x ? (halo_x ? 2 : 1) : 0; }
   int wrap_y() const { return periodic_y ? (halo_y ? 2 : 1) : 0; }
   bool specified = false;        // real-data lateral boundary conditions
