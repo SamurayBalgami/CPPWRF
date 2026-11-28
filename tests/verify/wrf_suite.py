@@ -411,10 +411,45 @@ def _exact_case(refs, out, t, sets, after, ignore_atts, cfg, required_times, spl
             if not n:
                 dif.setdefault("(times)", "no auxhist3 frame in common")
             bad += [f"{d}.auxhist3.{k}: {v}" for k, v in dif.items()]
+        # tslist: the time series files WRF wrote next to the reference wrfout (PREFIX.dNN.TS and its profiles), byte
+        # for byte against the case's (output.tslist; the first leg's output directory)
+        if not resumed and time_series_check(sets):
+            bad += time_series_compare(os.path.dirname(w), first, d)
     what = exact.summary(stats, [(noise, "WRF leaves them uninitialised")])
     if no_nl:
         what += f" (no namelist.input next to the {', '.join(no_nl)} reference: global attributes not compared)"
     return bad, what
+
+
+TS_ENDINGS = ("TS", "UU", "VV", "WW", "PH", "TH", "QV", "PR")
+
+
+def time_series_check(sets):
+    """A case with the tslist time series (output.tslist in its --set list)."""
+    return any(x.startswith("output.tslist=") for x in sets)
+
+
+def time_series_compare(refdir, outdir, dom):
+    """The tslist files of domain dom (PREFIX.dom.{TS,UU,...}) of WRF's run directory against the case's, byte for
+    byte: the problems (none: identical)."""
+    bad = []
+    ref = sorted(f for e in TS_ENDINGS for f in glob.glob(os.path.join(refdir, f"*.{dom}.{e}")))
+    mine = sorted(f for e in TS_ENDINGS for f in glob.glob(os.path.join(outdir, f"*.{dom}.{e}")))
+    rn, mn = {os.path.basename(f) for f in ref}, {os.path.basename(f) for f in mine}
+    if not ref:
+        bad.append(f"{dom}.tslist: no WRF time series files in {refdir}")
+    for n in sorted(rn - mn):
+        bad.append(f"{dom}.tslist: {n} missing")
+    for n in sorted(mn - rn):
+        bad.append(f"{dom}.tslist: {n} not written by WRF")
+    for n in sorted(rn & mn):
+        ra, rb = open(os.path.join(refdir, n), "rb").read(), open(os.path.join(outdir, n), "rb").read()
+        a, b = ra.splitlines(), rb.splitlines()
+        if ra != rb:
+            line = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+            bad.append(f"{dom}.tslist.{n}: line {line + 1} differs ({len(a)} / {len(b)} lines; "
+                       f"{a[line][:60] if line < len(a) else b''!r} vs {b[line][:60] if line < len(b) else b''!r})")
+    return bad
 
 
 def wrfrst_check(sets):
