@@ -150,6 +150,17 @@ REAL_NAMELIST = """&time_control
 """
 
 
+def stand_in(bin_dir, name, backend, precision):
+    """A shell script that answers --version as a cppwrf binary of this backend and precision does."""
+    os.makedirs(bin_dir, exist_ok=True)
+    p = os.path.join(bin_dir, name)
+    with open(p, "w") as f:
+        f.write(f'#!/bin/sh\n[ "$1" = --version ] && echo "cppwrf 0.0 commit stand-in backend {backend} precision '
+                f'{precision}" && exit 0\nexit 3\n')
+    os.chmod(p, 0o755)
+    return p
+
+
 class OneCommand(unittest.TestCase):
     """cppwrf-run's checks that need no model binary."""
 
@@ -171,8 +182,10 @@ class OneCommand(unittest.TestCase):
 
     def test_no_inputs(self):
         d = self.real_dir("run_noinput")
-        exe = BIN if BIN and os.path.exists(BIN) else None
-        r = run_env(RUN, d, *(["--exe", exe] if exe else ["--mode", "cpu-fp64"]))
+        # (without a binary a stand-in that answers --version; --mode is checked against the installed builds)
+        exe = BIN if BIN and os.path.exists(BIN) else stand_in(os.path.join(WORK, "stand_in"), "cppwrf-cpu-fp64",
+                                                                 "cpu", "float64")
+        r = run_env(RUN, d, "--exe", exe)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("no model input", r.stderr)
         self.assertIn("wrfinput_d01 and wrfbdy_d01", r.stderr)
@@ -189,8 +202,9 @@ class OneCommand(unittest.TestCase):
     def test_auto_mode_without_gpu(self):
         # no GPU visible: the CPU build of the directory the binary is in, with the reason
         d = make_dir("run_auto")
+        # (no CPPWRF_EXE: it comes before the GPU check)
         r = run_env(RUN, d, "--dry-run", env_extra={"CUDA_VISIBLE_DEVICES": "", "HIP_VISIBLE_DEVICES": "",
-                                                     "CPPWRF_BIN_DIR": os.path.dirname(BIN), "CPPWRF_EXE": BIN})
+                                                     "CPPWRF_BIN_DIR": os.path.dirname(BIN), "CPPWRF_EXE": ""})
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertRegex(r.stdout, r"build: cpu-fp(64|32) \(no GPU is visible\)")
         self.assertIn("steps: model", r.stdout)
@@ -343,8 +357,6 @@ class RealExe(unittest.TestCase):
             self.assertNotIn("met_em", r.stderr, opt)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class VortexFollowing(unittest.TestCase):
@@ -365,3 +377,135 @@ class VortexFollowing(unittest.TestCase):
         self.assertEqual(tr.sections["domains"].get("vortex_following"), True, tr.errors)
         self.assertEqual(tr.sections["d02"].get("vortex_interval"), 5)
         self.assertTrue(any("--vortex-following" in e for e in nlm.translate(p).errors))
+
+
+VORTEX_NAMELIST = """&time_control
+ run_hours = 1, start_year = 2026, 2026, start_month = 10, 10, start_day = 12, 12, start_hour = 00, 00,
+ end_year = 2026, 2026, end_month = 10, 10, end_day = 12, 12, end_hour = 01, 01, interval_seconds = 21600,
+ input_from_file = .true., .true., history_interval = 60, 60, frames_per_outfile = 1, 1, io_form_history = 2,
+ io_form_input = 2,
+/
+&domains
+ time_step = 60, max_dom = 2, e_we = 60, 31, e_sn = 60, 31, e_vert = 30, 30, dx = 12000, dy = 12000,
+ num_metgrid_levels = 34, p_top_requested = 5000, parent_id = 0, 1, i_parent_start = 1, 20,
+ j_parent_start = 1, 20, parent_grid_ratio = 1, 3, parent_time_step_ratio = 1, 3, vortex_interval = 15, 5,
+/
+&physics
+ mp_physics = 6, 6, ra_lw_physics = 0, 0, ra_sw_physics = 0, 0, sf_sfclay_physics = 1, 1,
+ sf_surface_physics = 2, 2, bl_pbl_physics = 1, 1, cu_physics = 0, 0,
+/
+&dynamics
+ diff_opt = 1, km_opt = 4,
+/
+&bdy_control
+ specified = .true., .false., nested = .false., .true.,
+/
+"""
+
+
+class OneCommandBuilds(unittest.TestCase):
+    """cppwrf-run's build choice and input checks with stand-in binaries (shell scripts that answer --version as
+    cppwrf does) and a stand-in nvidia-smi: CPPWRF_EXE, --exe against --mode, a GPU hidden by CUDA_VISIBLE_DEVICES,
+    a HIP build on an NVIDIA machine, the nest's wrfinput, --vortex-following, --real always on a restart, and a run
+    directory whose path would change run.ini."""
+
+    def setUp(self):
+        self.bin = os.path.join(WORK, "fake_bin")
+        shutil.rmtree(self.bin, ignore_errors=True)
+        os.makedirs(self.bin)
+
+    def fake(self, name, backend, precision):
+        return stand_in(self.bin, name, backend, precision)
+
+    def nvidia_smi(self):
+        p = os.path.join(self.bin, "nvidia-smi")
+        with open(p, "w") as f:
+            f.write('#!/bin/sh\necho "GPU 0: Stand-in GPU (UUID: GPU-0)"\n')
+        os.chmod(p, 0o755)
+
+    def case(self, name, namelist=REAL_NAMELIST.format(mp=1), files=("wrfinput_d01", "wrfbdy_d01")):
+        d = os.path.join(WORK, name)
+        shutil.rmtree(d, ignore_errors=True)
+        os.makedirs(d)
+        with open(os.path.join(d, "namelist.input"), "w") as f:
+            f.write(namelist)
+        for n in files:
+            open(os.path.join(d, n), "w").close()
+        return d
+
+    def run_tool(self, d, *args, env=None, tool=RUN):
+        e = {"PATH": self.bin + os.pathsep + "/usr/bin:/bin", "CPPWRF_BIN_DIR": self.bin, "CPPWRF_EXE": ""}
+        for k in ("CUDA_VISIBLE_DEVICES", "HIP_VISIBLE_DEVICES", "ROCR_VISIBLE_DEVICES"):
+            os.environ.pop(k, None)
+        e.update(env or {})
+        return run_env(tool, d, *args, env_extra=e)
+
+    def test_cppwrf_exe(self):
+        self.fake("cppwrf-cpu-fp64", "cpu", "float64")
+        exe = self.fake("other", "cpu", "float32")
+        r = self.run_tool(self.case("b_exe"), "--dry-run", env={"CPPWRF_EXE": exe})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("build: cpu-fp32 (CPPWRF_EXE)", r.stdout)
+
+    def test_exe_against_mode(self):
+        exe = self.fake("cppwrf-cpu-fp64", "cpu", "float64")
+        r = self.run_tool(self.case("b_exemode"), "--exe", exe, "--mode", "gpu-fp64", "--dry-run")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("is a cpu-fp64 build, not --mode gpu-fp64", r.stderr)
+        r = self.run_tool(self.case("b_mode"), "--mode", "gpu-fp64", "--dry-run")  # no such build installed
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("mode gpu-fp64 was not found", r.stderr)
+
+    def test_hidden_gpu(self):
+        self.nvidia_smi()
+        self.fake("cppwrf-gpu-fp32", "cuda", "float32")
+        self.fake("cppwrf-cpu-fp64", "cpu", "float64")
+        d = self.case("b_gpu")
+        r = self.run_tool(d, "--dry-run")
+        self.assertIn("build: gpu-fp32 (a CUDA GPU is visible)", r.stdout, r.stderr)
+        for v in ("NoDevFiles", "-1", ""):  # Slurm's value in a job without GPUs, and the usual ways to hide them
+            r = self.run_tool(d, "--dry-run", env={"CUDA_VISIBLE_DEVICES": v})
+            self.assertIn("build: cpu-fp64 (no GPU is visible)", r.stdout, (v, r.stderr))
+
+    def test_hip_build_on_nvidia(self):
+        self.nvidia_smi()
+        self.fake("cppwrf-hip-fp32", "hip", "float32")
+        self.fake("cppwrf-cpu-fp64", "cpu", "float64")
+        r = self.run_tool(self.case("b_hip"), "--dry-run")
+        self.assertIn("build: cpu-fp64 (a GPU is visible but no build for it is installed)", r.stdout, r.stderr)
+
+    def test_nest_input(self):
+        self.fake("cppwrf-cpu-fp64", "cpu", "float64")
+        d = self.case("b_nest", VORTEX_NAMELIST)
+        r = self.run_tool(d, "--dry-run", "--vortex-following")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("wrfinput_d02 missing", r.stderr)
+        open(os.path.join(d, "wrfinput_d02"), "w").close()
+        r = self.run_tool(d, "--dry-run", "--vortex-following")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)  # the vortex options pass the check
+        r = self.run_tool(d, "--dry-run")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("--vortex-following", r.stderr)
+
+    def test_restart_real_always(self):
+        self.fake("cppwrf-cpu-fp64", "cpu", "float64")
+        nml = REAL_NAMELIST.format(mp=1).replace("io_form_input = 2,", "io_form_input = 2, restart = .true.,")
+        d = self.case("b_rst", nml, files=("wrfbdy_d01", "met_em.d01.2026-10-12_00:00:00.nc"))
+        r = self.run_tool(d, "--dry-run", "--real", "always")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("--real always with restart", r.stderr)
+        r = self.run_tool(d, "--dry-run")  # no wrfinput_d01 needed, and real does not run
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("real (", r.stdout)
+
+    def test_run_dir_path(self):
+        exe = self.fake("cppwrf-cpu-fp64", "cpu", "float64")
+        for name in ("b_semi;x", "b_env${HOME}"):
+            d = self.case(name)
+            r = self.run_tool(d, "--exe", exe, "--dry-run", tool=WRF)
+            self.assertEqual(r.returncode, 1, (name, r.stdout + r.stderr))
+            self.assertIn("which a CPPWRF configuration value cannot hold", r.stdout + r.stderr, name)
+
+
+if __name__ == "__main__":
+    unittest.main()

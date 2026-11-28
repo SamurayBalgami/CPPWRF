@@ -195,13 +195,14 @@ def _suggestion(t, group: str, key: str, message: str) -> str:
 
 
 def check(path: str, real_dir: Optional[str] = None, table_dir: Optional[str] = None,
-          dropin: bool = True) -> CheckResult:
+          dropin: bool = True, vortex_following: bool = False) -> CheckResult:
     """What CPPWRF does with every option of a namelist.input, without running anything. dropin: as cppwrf-wrf
-    runs it (restart = .true. resumes from the wrfrst files)."""
+    runs it (restart = .true. resumes from the wrfrst files); vortex_following: as --vortex-following runs it."""
     t = translator()
     nml = read(path)
     nml_t, restart = without_restart(nml) if dropin else (nml, False)
-    tr = translate(nml_t, namelist_path=path, output_format="wrfout", real_dir=real_dir, table_dir=table_dir)
+    tr = translate(nml_t, namelist_path=path, output_format="wrfout", real_dir=real_dir, table_dir=table_dir,
+                   vortex_following=vortex_following)
     if restart:
         tr.errors.extend(restart_errors(nml))
     blamed = set()

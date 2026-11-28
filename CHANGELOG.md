@@ -8,6 +8,12 @@ resumes across versions from WRF's wrfrst files.
 ## Unreleased
 
 ### Added
+- `cppwrf-run DIR` (also `cppwrf run DIR`, or `cppwrf DIR/namelist.input`) runs a WRF run directory in one command:
+  real (cppwrf-realexe) when the model's inputs (wrfinput, wrfbdy, ...) are missing and metgrid.exe's met_em files
+  are there (`--real auto|always|never`), then the model (cppwrf-wrf). The build is `--exe`, else `--mode`, else `CPPWRF_EXE`, else the
+  GPU build of the visible GPU's backend (CUDA or HIP; CUDA_VISIBLE_DEVICES / HIP_VISIBLE_DEVICES /
+  ROCR_VISIBLE_DEVICES hide the devices) or the CPU FP64 build; the namelist's unported options are named before
+  anything runs. Bash completion for cppwrf-run.
 - AMD mode: CMake `CPPWRF_LIBMVEC_VENDOR=amd` (default `intel`) computes glibc libmvec's vector log / log10, float powf
   and SSE4 acos / asin / tan with AMD's rcpps / rsqrtps (src/core/libmvec_tables_amd.hpp, `tools/libmvec_tables.py
   --amd`; one table for Zen 3, Zen 4 and Zen 5), on the CPU and on the GPU, to reproduce plain WRF as it runs on AMD
@@ -62,10 +68,30 @@ resumes across versions from WRF's wrfrst files.
 - HIP builds with an Open MPI built without ROCm: run.gpu_aware_mpi = on is refused at the start, as with CUDA (the
   halo exchanges handed device buffers to a host-only transport).
 
+- cppwrf-run: `--vortex-following` passes the namelist check (the check translated without it and refused
+  vortex_interval and the other vortex options); `--exe` with `--mode` of another build stops; `--mode` and the
+  cppwrf_real binary are checked before real runs; a restart run does not run real (`--real always` with restart
+  stops); the inputs checked before the run include wrfinput_dNN of input_from_file nests, wrflowinp_dNN with
+  sst_update and wrffdda_dNN with grid_fdda; a broken symbolic link among the inputs is reported, not a crash.
+- cppwrf-wrf / cppwrf-run: a run directory whose path holds a line break, '#', ';' or `${` stops with an error (it
+  would have changed run.ini or been expanded as an environment variable); tools/wrf2cppwrf.py refuses line breaks in
+  values as it does '#' and ';'.
+- MPI builds: `cppwrf --version` answers with CPPWRF_RANKS set; a one-process world checks run.ranks / CPPWRF_RANKS
+  once, strictly (CPPWRF_RANKS=2 was reported as "the only MPI rank", not as a PxQ error).
+- Nests: a `[dNN] dt` equal to the parent's dt / parent_time_step_ratio within rounding keeps the exact quotient (it
+  replaced it, and a deeper nest of an FP64 build stopped with the FP32 build's time-step error, now only checked in
+  the FP32 build).
+- tests/phys/mp_thompson configured on its own takes `CPPWRF_LIBMVEC_VENDOR` (amd compiled the drivers with the Intel
+  tables).
+
 ### Changed
+- Docker and Apptainer images run `cppwrf-run` in the current (mounted) directory by default; flags alone after the
+  image name (`docker run IMAGE --mode gpu-fp64`) go to cppwrf-run, `quickstart` runs the bundled GFS forecast.
+- The CMake project enables C as well as C++ (CMake 3.25's FindHDF5 compiles a C test; Debian 12); compiled outputs
+  are byte-identical. The Apptainer recipes name gcc-14 as the C compiler.
 - Moving nests (prescribed moves) with restart files within the run need cppwrf.allow_unverified: the moved nest's
   wrfrst files are written after the move, but restart-only fields of a moved nest still differ from WRF's (RHO, WW,
-  RUBLTEN / RVBLTEN of the new strip, DEFOR11 / DEFOR22 / DIV at the top, the parent's HT_COARSE, and the preset-moves
+  RUBLTEN / RVBLTEN of the new strip, DEFOR11 / DEFOR22 / DIV at the top, and the preset-moves
   build's XI / XJ / VC_I / VC_J and COMPUTE_VORTEX_CENTER_ALARM); the history is identical.
 
 ## 1.6.0 (2026-11-27)
