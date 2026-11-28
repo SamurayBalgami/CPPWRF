@@ -749,7 +749,9 @@ struct MYJPBLKernel {
     // 5. Surface preparations and boundary conditions (module_bl_myjpbl.F:474-585)
     // In WRF's module_bl_myjpbl.o, the THSK loop (lines 474-479) is vectorized with VF=4
     // (because LOWLYR is 32-bit int and THSK is 64-bit real*8), calling _ZGVbN2vv_pow
-    // for the first (nx & ~3) columns and scalar pow for the remaining (nx & 3) columns.
+    // for the first (nx & ~3) columns and scalar pow for the remaining (nx & 3) columns. The real*4 build calls the
+    // scalar powf for every column (its module_bl_myjpbl.o has no vector powf): the float vm::pow takes n = 2 / 1 as
+    // a loop of fewer than 4 trips, scalar (real_p9_fp32_cpu_1h, MYJ, identical to WRF real*4).
     real psfc = pint(i, j, lowlyr_val - 1);
     int ii = i - i0;
     real thsk_val = tsk(i, j) * cppwrf::vm::pow(real(1.e5) / psfc, CAPA, ii, (ii < (nx & ~3)) ? 2 : 1);

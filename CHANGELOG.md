@@ -28,6 +28,18 @@ resumes across versions from WRF's wrfrst files.
   way round) instead of converting its fields.
 - tools/cppwrf-wrf: a resumed run's run.run_time with every digit (`:g` rounded 1036815 s to 1036820 s).
 - tools/wrf2cppwrf.py: restart_interval_d / _h / _s as WRF's set_timekeeping adds them (they were refused).
+- 2-D (x-z) runs with diff_opt 2 or damp_opt 2: the launches over the v rows run over row 0 once (with the j stride
+  0, rows 0 and 1 are the same points: two iterations wrote them, a race in threaded and GPU builds) and the v
+  tendencies are not computed (v is not advanced in 2-D; they were added twice). Outputs unchanged.
+- Decomposed runs (tiles, MPI ranks): no two live fields share a view data pointer (element (0, 0, 0), outside the
+  allocation of a patch away from the origin). A field whose pointer another field had takes another allocation;
+  before, the exchanges by view (diff_opt 2's deformations and stresses) could find the other field.
+- tile::max_each (Noah's land-ice RC, Tiedtke's row flag across patches): every worker folds the values in worker
+  order, so all keep the same bits (a NaN of one worker, +0 and -0 included).
+- run.ranks / CPPWRF_RANKS asking for several MPI ranks in a process that is the only one (a build without
+  CPPWRF_MPI, or an mpirun of another MPI library) stops with an error instead of running the whole case.
+- HIP builds with an Open MPI built without ROCm: run.gpu_aware_mpi = on is refused at the start, as with CUDA (the
+  halo exchanges handed device buffers to a host-only transport).
 
 ### Changed
 - Moving nests (prescribed moves) with restart files within the run need cppwrf.allow_unverified: the moved nest's
