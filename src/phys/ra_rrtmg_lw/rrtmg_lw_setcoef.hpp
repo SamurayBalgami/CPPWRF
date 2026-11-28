@@ -162,18 +162,18 @@ CPPWRF_HD inline bool rrtmg_lw_setcoef_layer(
 
     forfac[lay] = scalefac / (rb(1.0) + water);
     rb factor = (rb(332.0) - tavel[lay]) / rb(36.0);
-    indfor[lay] = std::min(2, std::max(1, static_cast<int>(factor)));
+    indfor[lay] = ::cppwrf::std_min(2, ::cppwrf::std_max(1, static_cast<int>(factor)));
     forfrac[lay] = factor - static_cast<rb>(indfor[lay]);
 
     selffac[lay] = water * forfac[lay];
     factor = (tavel[lay] - rb(188.0)) / rb(7.2);
-    indself[lay] = std::min(9, std::max(1, static_cast<int>(factor) - 7));
+    indself[lay] = ::cppwrf::std_min(9, ::cppwrf::std_max(1, static_cast<int>(factor) - 7));
     selffrac[lay] = factor - static_cast<rb>(indself[lay] + 7);
 
     scaleminor[lay] = pavel[lay] / tavel[lay];
     scaleminorn2[lay] = (pavel[lay] / tavel[lay]) * (wbroad[lay] / (coldry[lay] + wkl[0][lay]));
     factor = (tavel[lay] - rb(180.8)) / rb(7.2);
-    indminor[lay] = std::min(18, std::max(1, static_cast<int>(factor)));
+    indminor[lay] = ::cppwrf::std_min(18, ::cppwrf::std_max(1, static_cast<int>(factor)));
     minorfrac[lay] = factor - static_cast<rb>(indminor[lay]);
 
     rat_h2oco2[lay] = get_chi_mls(tables, 1, jp[lay]) / get_chi_mls(tables, 2, jp[lay]);
@@ -216,7 +216,7 @@ CPPWRF_HD inline bool rrtmg_lw_setcoef_layer(
     scaleminor[lay] = pavel[lay] / tavel[lay];
     scaleminorn2[lay] = (pavel[lay] / tavel[lay]) * (wbroad[lay] / (coldry[lay] + wkl[0][lay]));
     factor = (tavel[lay] - rb(180.8)) / rb(7.2);
-    indminor[lay] = std::min(18, std::max(1, static_cast<int>(factor)));
+    indminor[lay] = ::cppwrf::std_min(18, ::cppwrf::std_max(1, static_cast<int>(factor)));
     minorfrac[lay] = factor - static_cast<rb>(indminor[lay]);
 
     rat_h2oco2[lay] = get_chi_mls(tables, 1, jp[lay]) / get_chi_mls(tables, 2, jp[lay]);

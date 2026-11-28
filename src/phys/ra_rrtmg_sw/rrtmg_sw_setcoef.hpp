@@ -72,12 +72,12 @@ CPPWRF_HD inline bool setcoef_sw_layer(
 
     forfac[lay] = scalefac / (rb(1.0) + water);
     rb factor = (rb(332.0) - tavel[lay]) / rb(36.0);
-    indfor[lay] = std::min(2, std::max(1, static_cast<int>(factor)));
+    indfor[lay] = ::cppwrf::std_min(2, ::cppwrf::std_max(1, static_cast<int>(factor)));
     forfrac[lay] = factor - static_cast<rb>(indfor[lay]);
 
     selffac[lay] = water * forfac[lay];
     factor = (tavel[lay] - rb(188.0)) / rb(7.2);
-    indself[lay] = std::min(9, std::max(1, static_cast<int>(factor) - 7));
+    indself[lay] = ::cppwrf::std_min(9, ::cppwrf::std_max(1, static_cast<int>(factor) - 7));
     selffrac[lay] = factor - static_cast<rb>(indself[lay] + 7);
   } else {
     // Upper atmosphere

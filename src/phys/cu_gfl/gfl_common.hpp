@@ -8,8 +8,8 @@
 using std::abs;
 using std::exp;
 using std::log;
-using std::max;
-using std::min;
+using ::cppwrf::minmax_std::max;
+using ::cppwrf::minmax_std::min;
 using std::pow;
 using std::sin;
 using std::sqrt;

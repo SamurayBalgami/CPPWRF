@@ -74,7 +74,7 @@ inline void w_damp(
     return abs(ww(i, j, k) / c1c2 * rdnw(k) * dt);
   });
   max_horiz_cfl = red.max(Range3D{0, nx, 0, ny, 1, nz}, [=] CPPWRF_HD (int i, int j, int k) -> double {
-    using std::abs; using std::max; using std::min;
+    using std::abs; using ::cppwrf::minmax_std::max; using ::cppwrf::minmax_std::min;
     real msfuxt = params.polar ? min(msfux(i, j), msfxffl) : msfux(i, j);
     return max(abs(u(i, j, k) * rdx * msfuxt * dt),
                abs(v(i, j, k) * rdy * msfvy(i, j) * dt));

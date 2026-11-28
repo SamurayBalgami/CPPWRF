@@ -43,18 +43,18 @@ CPPWRF_HD inline rb dudhia_swpara(int nz, CSD t, CSD p, CSD dz, CSD qv, CSD qc, 
     const int m = nz - K;  // NK
     const rb T = t[m], P = p[m], DZ = dz[m];
     // SWRAD: max(0, q) of the species present; ice and snow from cloud and rain without F_QI
-    rb QV = qv.p ? std::max(rb(0.), qv[m]) : rb(0.), QC = qc.p ? std::max(rb(0.), qc[m]) : rb(0.);
-    rb QR = qr.p ? std::max(rb(0.), qr[m]) : rb(0.), QI = rb(0.), QS = rb(0.), QG = rb(0.);
+    rb QV = qv.p ? ::cppwrf::std_max(rb(0.), qv[m]) : rb(0.), QC = qc.p ? ::cppwrf::std_max(rb(0.), qc[m]) : rb(0.);
+    rb QR = qr.p ? ::cppwrf::std_max(rb(0.), qr[m]) : rb(0.), QI = rb(0.), QS = rb(0.), QG = rb(0.);
     if (qi.p) {
-      QI = std::max(rb(0.), qi[m]);
+      QI = ::cppwrf::std_max(rb(0.), qi[m]);
     } else if (!warm_rain && T < rb(273.15)) {
       QI = QC;
       QC = rb(0.);
       QS = QR;
       QR = rb(0.);
     }
-    if (qs.p) QS = std::max(rb(0.), qs[m]);
-    if (qg.p) QG = std::max(rb(0.), qg[m]);
+    if (qs.p) QS = ::cppwrf::std_max(rb(0.), qs[m]);
+    if (qg.p) QG = ::cppwrf::std_max(rb(0.), qg[m]);
     const rb RO = P / (R * T);
     const rb XWVP = RO * QV * DZ * rb(1000.);
     const rb XATP = RO * DZ;
@@ -110,7 +110,7 @@ CPPWRF_HD inline rb dudhia_swpara(int nz, CSD t, CSD p, CSD dz, CSD qv, CSD qc, 
       XSCA = XSCA * FF;
       TRANS0 = rb(1.);
     }
-    const rb SDOWN_NEXT = std::max(rb(1.E-9), SDOWN * TRANS0 * rb(0.01));
+    const rb SDOWN_NEXT = ::cppwrf::std_max(rb(1.E-9), SDOWN * TRANS0 * rb(0.01));
     tten[m] = SDOWN * (XABSC + XABS * rb(100.) + XABSA * rb(100.)) * rb(0.01) / (RO * CP * DZ);
     SDOWN = SDOWN_NEXT;
   }
@@ -125,10 +125,10 @@ CPPWRF_HD inline bool sw_diffuse_backup(rb coszen, rb swdown, rb solcon, rb ht, 
                                         rb& swddir) {
   if (!(coszen > rb(1e-3))) return false;
   const rb ioh = solcon * coszen;
-  rb kt = swdown / std::max(ioh, rb(1e-3));
+  rb kt = swdown / ::cppwrf::std_max(ioh, rb(1e-3));
   const rb airmass =
       libm::exp(-ht / rb(8434.5)) / (coszen + rb(0.50572) * libm::pow(libm::asin(coszen) * rb(57.295779513082323) + rb(6.07995), -rb(1.6364)));
-  kt = kt / (rb(0.1) + rb(1.031) * libm::exp(-rb(1.4) / (rb(0.9) + (rb(9.4) / std::max(airmass, rb(1e-3))))));
+  kt = kt / (rb(0.1) + rb(1.031) * libm::exp(-rb(1.4) / (rb(0.9) + (rb(9.4) / ::cppwrf::std_max(airmass, rb(1e-3))))));
   const rb kd = rb(0.952) - rb(1.041) * libm::exp(-libm::exp(rb(2.300) - rb(4.702) * kt));
   swddif = kd * swdown;
   swddir = (rb(1.) - kd) * swdown;

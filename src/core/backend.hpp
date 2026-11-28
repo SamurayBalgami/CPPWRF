@@ -7,6 +7,7 @@
 //   Reducer::max/sum(Range3D, f): f(i,j,k)->double; deterministic (per-k partials,
 //                                 combined on the host in fixed order).
 // Ranges are half-open. Kernels are trivially-copyable structs, no virtuals/exceptions.
+#include <algorithm>
 #include <climits>
 #include <cstddef>
 #include <cstdint>
@@ -120,48 +121,148 @@ CPPWRF_HD inline long lround_x86(float x) {
   return std::lround(x);
 #endif
 }
+// a < b ? a : b and a > b ? a : b: the comparison and the selection as written, the value the CPU build's minsd /
+// maxsd (or compare and blend) gives, on the host and the device alike: b when a == b (+0.0 against -0.0) and when
+// either operand is a NaN. On the CUDA device the C++ conditional is not kept as written: nvcc folds a comparison
+// with a constant into PTX min / max (nvcc 12.4 and 13.0, -O3 --fmad=false: `x < 0.0 ? x : 0.0` is
+// `min.f64 %fd2, %fd1, 0d0000000000000000`, std::min(0.0, x) likewise), and min / max order -0.0 below +0.0 and
+// return the non-NaN operand: c_min(-0.0, 0.0) would be -0.0 on the device and +0.0 on the CPU. There the selection
+// is written in PTX (setp + selp), which nvcc and ptxas leave as it is (FSETP / DSETP + FSEL in SASS, no FMNMX /
+// DSETP.MIN). Other types and the host: the conditional itself (the host's code unchanged).
+// tests/unit/test_device_minmax.cpp checks them on +-0, NaN and ordinary operands.
+namespace cppwrf {
+template <class T>
+CPPWRF_HD inline T sel_lt(T a, T b) {
+#if defined(__CUDA_ARCH__)
+  if constexpr (std::is_same_v<T, double>) {
+    double r;
+    asm("{\n\t.reg .pred p;\n\tsetp.lt.f64 p, %1, %2;\n\tselp.f64 %0, %1, %2, p;\n\t}" : "=d"(r) : "d"(a), "d"(b));
+    return r;
+  } else if constexpr (std::is_same_v<T, float>) {
+    float r;
+    asm("{\n\t.reg .pred p;\n\tsetp.lt.f32 p, %1, %2;\n\tselp.f32 %0, %1, %2, p;\n\t}" : "=f"(r) : "f"(a), "f"(b));
+    return r;
+  } else {
+    return (a < b) ? a : b;
+  }
+#else
+  return (a < b) ? a : b;
+#endif
+}
+template <class T>
+CPPWRF_HD inline T sel_gt(T a, T b) {
+#if defined(__CUDA_ARCH__)
+  if constexpr (std::is_same_v<T, double>) {
+    double r;
+    asm("{\n\t.reg .pred p;\n\tsetp.gt.f64 p, %1, %2;\n\tselp.f64 %0, %1, %2, p;\n\t}" : "=d"(r) : "d"(a), "d"(b));
+    return r;
+  } else if constexpr (std::is_same_v<T, float>) {
+    float r;
+    asm("{\n\t.reg .pred p;\n\tsetp.gt.f32 p, %1, %2;\n\tselp.f32 %0, %1, %2, p;\n\t}" : "=f"(r) : "f"(a), "f"(b));
+    return r;
+  } else {
+    return (a > b) ? a : b;
+  }
+#else
+  return (a > b) ? a : b;
+#endif
+}
+// std::min(a, b) and std::max(a, b) as libstdc++ writes them (b < a ? b : a, a < b ? b : a: a on a tie and when either
+// is a NaN), for device code: the host keeps std::min / std::max themselves
+template <class T>
+CPPWRF_HD inline T std_min(T a, T b) {
+#if defined(__CUDA_ARCH__)
+  return sel_lt(b, a);
+#else
+  return std::min(a, b);
+#endif
+}
+template <class T>
+CPPWRF_HD inline T std_max(T a, T b) {
+#if defined(__CUDA_ARCH__)
+  return sel_gt(b, a);
+#else
+  return std::max(a, b);
+#endif
+}
+// std::min({a, b, c}) (std::min_element: c < (b < a ? b : a) ? c : (b < a ? b : a)), for device code
+template <class T>
+CPPWRF_HD inline T std_min(T a, T b, T c) {
+#if defined(__CUDA_ARCH__)
+  return sel_lt(c, sel_lt(b, a));
+#else
+  return std::min({a, b, c});
+#endif
+}
+// min / max for code that says `using std::min; using std::max;` and calls them unqualified
+namespace minmax_std {
+template <class T>
+CPPWRF_HD inline T min(T a, T b) { return ::cppwrf::std_min(a, b); }
+template <class T>
+CPPWRF_HD inline T max(T a, T b) { return ::cppwrf::std_max(a, b); }
+}  // namespace minmax_std
+}  // namespace cppwrf
+
 // fmax / fmin as x86-64 computes them: glibc 2.41's fmax / fmin (sysdeps/x86_64/fpu/s_fmax.S, s_fmin.S), which the
 // CPU build calls, are SSE's maxsd / minsd with x as the destination: x when x > y (fmin: x < y), else y, so two
 // zeros of opposite sign give y (fmax(-0, +0) = +0, fmax(+0, -0) = -0); a quiet NaN gives the other operand, a
 // signaling NaN or two NaNs x + y. g++ passes a constant as the second argument whatever the source order, so
 // MAX(k, x) with a constant k first keeps k on a tie, as gfortran's maxsd / minsd do: fmax_x86_k(k, x).
-// CPU and CUDA builds: fmax_x86 is v1.5.0's std::fmax (a macro: the same tokens, the same code), glibc's on the host
-// and PTX max / min on the CUDA device (+0 for fmax and -0 for fmin of two opposite zeros, the other operand for any
-// NaN). HIP builds, host pass and device: the comparisons written out (ROCm's fmax is v_max_f64, which can return
+// CPU builds and the CUDA host pass: fmax_x86 is v1.5.0's std::fmax (a macro: the same tokens, the same code),
+// glibc's. The CUDA device and HIP builds (host pass and device): the comparisons written out, in the source's
+// operand order, with the selection as sel_gt / sel_lt (CUDA's fmax / fmin are PTX max / min: +0 for fmax and -0 for
+// fmin of two opposite zeros, where the CPU build's glibc call gives y; ROCm's fmax is v_max_f64, which can return
 // either zero, and clang's host pass inlines std::fmax as a maxsd of its own operand order);
 // tests/unit/test_device_ieee.cpp checks them.
-#if defined(CPPWRF_USE_HIP) || defined(__HIP__)
+#if defined(CPPWRF_USE_HIP) || defined(__HIP__) || defined(__CUDA_ARCH__)
 namespace cppwrf::detail {
+#if defined(__CUDA_ARCH__)
+__device__ inline bool snan_x86(double v) {
+  return v != v && !((static_cast<unsigned long long>(__double_as_longlong(v)) >> 51) & 1u);
+}
+__device__ inline bool snan_x86(float v) { return v != v && !((__float_as_uint(v) >> 22) & 1u); }
+#else
 CPPWRF_HD inline bool snan_x86(double v) {
   return v != v && !((__builtin_bit_cast(unsigned long long, v) >> 51) & 1u);
 }
 CPPWRF_HD inline bool snan_x86(float v) { return v != v && !((__builtin_bit_cast(unsigned, v) >> 22) & 1u); }
+#endif
 template <class T>
 CPPWRF_HD inline T fmax_glibc(T x, T y) {
-  if (x == x && y == y) return x > y ? x : y;  // maxsd
+  if (x == x && y == y) return ::cppwrf::sel_gt(x, y);  // maxsd
   if (y != y && x == x) return snan_x86(y) ? x + y : x;
   if (x != x && y == y) return snan_x86(x) ? x + y : y;
   return x + y;
 }
 template <class T>
 CPPWRF_HD inline T fmin_glibc(T x, T y) {
-  if (x == x && y == y) return x < y ? x : y;  // minsd
+  if (x == x && y == y) return ::cppwrf::sel_lt(x, y);  // minsd
   if (y != y && x == x) return snan_x86(y) ? x + y : x;
   if (x != x && y == y) return snan_x86(x) ? x + y : y;
   return x + y;
 }
+CPPWRF_HD inline double fmax_x86(double x, double y) { return fmax_glibc(x, y); }
+CPPWRF_HD inline double fmin_x86(double x, double y) { return fmin_glibc(x, y); }
+CPPWRF_HD inline float fmax_x86(float x, float y) { return fmax_glibc(x, y); }
+CPPWRF_HD inline float fmin_x86(float x, float y) { return fmin_glibc(x, y); }
 }  // namespace cppwrf::detail
-CPPWRF_HD inline double fmax_x86(double x, double y) { return ::cppwrf::detail::fmax_glibc(x, y); }
-CPPWRF_HD inline double fmin_x86(double x, double y) { return ::cppwrf::detail::fmin_glibc(x, y); }
-CPPWRF_HD inline float fmax_x86(float x, float y) { return ::cppwrf::detail::fmax_glibc(x, y); }
-CPPWRF_HD inline float fmin_x86(float x, float y) { return ::cppwrf::detail::fmin_glibc(x, y); }
+#endif
+#if defined(CPPWRF_USE_HIP) || defined(__HIP__)
+using ::cppwrf::detail::fmax_x86;
+using ::cppwrf::detail::fmin_x86;
 // MAX(k, x) / MIN(k, x) with a constant k first in the Fortran: the constant on a tie, as the CPU build's call
 #define fmax_x86_k(k, x) fmax_x86((x), (k))
 #define fmin_x86_k(k, x) fmin_x86((x), (k))
+#elif defined(__CUDA_ARCH__)
+// CUDA device pass: glibc's fmax / fmin in the CPU build's operand order (the constant second)
+#define fmax_x86 ::cppwrf::detail::fmax_x86
+#define fmin_x86 ::cppwrf::detail::fmin_x86
+#define fmax_x86_k(k, x) ::cppwrf::detail::fmax_x86((x), (k))
+#define fmin_x86_k(k, x) ::cppwrf::detail::fmin_x86((x), (k))
 #else
-// CPU and CUDA builds: the very calls of v1.5.0 (std::fmax / std::fmin: glibc's on the host, CUDA's on the device),
-// token for token, so that g++'s operand order at every call site, and with it the code, stays the same (g++ passes
-// a constant second: fmax_x86_k(k, x) is glibc's fmax(x, k))
+// CPU builds and the CUDA host pass: the very calls of v1.5.0 (std::fmax / std::fmin: glibc's), token for token, so
+// that g++'s operand order at every call site, and with it the code, stays the same (g++ passes a constant second:
+// fmax_x86_k(k, x) is glibc's fmax(x, k))
 #define fmax_x86 std::fmax
 #define fmin_x86 std::fmin
 #define fmax_x86_k(k, x) std::fmax(k, x)
@@ -200,9 +301,9 @@ CPPWRF_HD inline double rexp(double a) {
 // order, two variables versus a variable and a constant) can pick the other operand for a NaN or a signed zero at a
 // given site, so a NaN reaching a clamp may differ from a particular WRF binary
 template <class T>
-CPPWRF_HD inline T c_min(T a, T b) { return (a < b) ? a : b; }
+CPPWRF_HD inline T c_min(T a, T b) { return ::cppwrf::sel_lt(a, b); }  // (a < b) ? a : b
 template <class T>
-CPPWRF_HD inline T c_max(T a, T b) { return (a > b) ? a : b; }
+CPPWRF_HD inline T c_max(T a, T b) { return ::cppwrf::sel_gt(a, b); }  // (a > b) ? a : b
 
 // ---- WRF's vectorised libm ----
 // WRF (gfortran -O2 -ftree-vectorize on x86-64) computes exp/log/pow/sin/... inside vectorised loops

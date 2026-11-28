@@ -389,8 +389,8 @@ struct KFaceMonoZ {
   }
 };
 
-CPPWRF_HD inline real max0(real a) { return a > real(0) ? a : real(0); }  // max(0., a)
-CPPWRF_HD inline real min0(real a) { return a < real(0) ? a : real(0); }  // min(0., a)
+CPPWRF_HD inline real max0(real a) { return ::cppwrf::sel_gt(a, real(0)); }  // max(0., a): a > 0 ? a : 0
+CPPWRF_HD inline real min0(real a) { return ::cppwrf::sel_lt(a, real(0)); }  // min(0., a): a < 0 ? a : 0
 
 // the limiter: scale_in, scale_out of each cell. WRF limits the cells i_start..i_end, j_start..j_end, which are all
 // cells but the outermost row of a degraded (specified, nested or open) direction; every other cell keeps 1. qmin /

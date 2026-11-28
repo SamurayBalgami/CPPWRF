@@ -106,10 +106,10 @@ inline void bdy_interp1(
 
   const double rdt = 1.0 / cdt;
   int ioff = 0, joff = 0;
-  if (xstag) ioff = std::max((nri - 1) / 2, 1);
-  if (ystag) joff = std::max((nrj - 1) / 2, 1);
+  if (xstag) ioff = ::cppwrf::std_max((nri - 1) / 2, 1);
+  if (ystag) joff = ::cppwrf::std_max((nrj - 1) / 2, 1);
 
-  const int sz = std::min(std::max(spec_zone, relax_zone + 1), spec_bdy_width);
+  const int sz = ::cppwrf::std_min(::cppwrf::std_max(spec_zone, relax_zone + 1), spec_bdy_width);
   const int nfx = nri * nrj;
 
   const int c_ni = cime - cims + 1;
@@ -164,7 +164,7 @@ inline void bdy_interp1(
           psca1.data(), psca.data(),
           cims, cime, cjms, cjme, dummy_mask.data(),
           n2ci(nits) - 1, n2ci(nite) + 1,
-          n2cj(std::max(njts, njds)), n2cj(std::min(njte, njds + sz + joff)),
+          n2cj(::cppwrf::std_max(njts, njds)), n2cj(::cppwrf::std_min(njte, njds + sz + joff)),
           nfx, xstag, ystag);
     }
     // North BDY
@@ -173,7 +173,7 @@ inline void bdy_interp1(
           psca1.data(), psca.data(),
           cims, cime, cjms, cjme, dummy_mask.data(),
           n2ci(nits) - 1, n2ci(nite) + 1,
-          n2cj(std::max(njts, njde - sz - joff)), n2cj(std::min(njte, njde - 1 + joff)),
+          n2cj(::cppwrf::std_max(njts, njde - sz - joff)), n2cj(::cppwrf::std_min(njte, njde - 1 + joff)),
           nfx, xstag, ystag);
     }
     // West BDY
@@ -181,7 +181,7 @@ inline void bdy_interp1(
       sintb_fortran_layout(
           psca1.data(), psca.data(),
           cims, cime, cjms, cjme, dummy_mask.data(),
-          n2ci(std::max(nits, nids)), n2ci(std::min(nite, nids + sz + ioff)),
+          n2ci(::cppwrf::std_max(nits, nids)), n2ci(::cppwrf::std_min(nite, nids + sz + ioff)),
           n2cj(njts) - 1, n2cj(njte) + 1,
           nfx, xstag, ystag);
     }
@@ -190,16 +190,16 @@ inline void bdy_interp1(
       sintb_fortran_layout(
           psca1.data(), psca.data(),
           cims, cime, cjms, cjme, dummy_mask.data(),
-          n2ci(std::max(nits, nide - sz - ioff)), n2ci(std::min(nite, nide - 1 + ioff)),
+          n2ci(::cppwrf::std_max(nits, nide - sz - ioff)), n2ci(::cppwrf::std_min(nite, nide - 1 + ioff)),
           n2cj(njts) - 1, n2cj(njte) + 1,
           nfx, xstag, ystag);
     }
 
     // Unpack interpolated boundary values and tendencies
-    for (int nj1 = std::max(njds, njts - 1); nj1 <= std::min(njde + joff, njte + joff + 1); ++nj1) {
+    for (int nj1 = ::cppwrf::std_max(njds, njts - 1); nj1 <= ::cppwrf::std_min(njde + joff, njte + joff + 1); ++nj1) {
       int cj = jpos + (nj1 - 1) / nrj;
       int jp = (nj1 - 1) % nrj;
-      for (int ni1 = std::max(nids, nits - 1); ni1 <= std::min(nide + ioff, nite + ioff + 1); ++ni1) {
+      for (int ni1 = ::cppwrf::std_max(nids, nits - 1); ni1 <= ::cppwrf::std_min(nide + ioff, nite + ioff + 1); ++ni1) {
         int ci = ipos + (ni1 - 1) / nri;
         int ip = (ni1 - 1) % nri;
         int ni = ni1 - ioff;
@@ -577,7 +577,7 @@ inline void force_nest_bdy_field3(
   const bool ystag = (v == dyn::LateralBC::V);
   const int nk = lbc.slab_nk(v);
   const int width = lbc.width();
-  const int sz = std::min(std::max(spec_zone, relax_zone + 1), width);
+  const int sz = ::cppwrf::std_min(::cppwrf::std_max(spec_zone, relax_zone + 1), width);
 
   // the nest field of a decomposed run is the worker's own (its patch and halo): only those entries
   const Layout& NL = nfld.layout();
@@ -611,7 +611,7 @@ inline void force_nest_bdy_field2(
     int spec_zone = 1, int relax_zone = 4) {
 
   const int width = lbc.width();
-  const int sz = std::min(std::max(spec_zone, relax_zone + 1), width);
+  const int sz = ::cppwrf::std_min(::cppwrf::std_max(spec_zone, relax_zone + 1), width);
 
   // the nest field of a decomposed run is the worker's own (its patch and halo): only those entries
   const Layout& NL = nfld.layout();
@@ -644,7 +644,7 @@ inline void force_nest_bdy_scalar_field3(
     int spec_zone = 1, int relax_zone = 4) {
 
   const int width = lbc.width();
-  const int sz = std::min(std::max(spec_zone, relax_zone + 1), width);
+  const int sz = ::cppwrf::std_min(::cppwrf::std_max(spec_zone, relax_zone + 1), width);
 
   // the nest field of a decomposed run is the worker's own (its patch and halo): only those entries
   const Layout& NL = nfld.layout();

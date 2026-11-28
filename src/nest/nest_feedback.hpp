@@ -55,10 +55,10 @@ inline void copy_fcn(
   const int istag = xstag ? 0 : 1;
   const int jstag = ystag ? 0 : 1;
 
-  const int cj_start = std::max(jpos + spec_zone, cjts);
-  const int cj_end   = std::min(jpos + (njde - njds) / nrj - jstag - spec_zone, cjte);
-  const int ci_start = std::max(ipos + spec_zone, cits);
-  const int ci_end   = std::min(ipos + (nide - nids) / nri - istag - spec_zone, cite);
+  const int cj_start = ::cppwrf::std_max(jpos + spec_zone, cjts);
+  const int cj_end   = ::cppwrf::std_min(jpos + (njde - njds) / nrj - jstag - spec_zone, cjte);
+  const int ci_start = ::cppwrf::std_max(ipos + spec_zone, cits);
+  const int ci_end   = ::cppwrf::std_min(ipos + (nide - nids) / nri - istag - spec_zone, cite);
 
   if (!xstag && !ystag) {
     // Unstaggered (Mass / T / PH / W / scalars): nri x nrj cell average
@@ -607,17 +607,17 @@ inline void sm121(
   const int istag = xstag ? 0 : 1;
   const int jstag = ystag ? 0 : 1;
 
-  const int i_min = std::max(ipos + 2, cits - 2);
-  const int i_max = std::min(ipos + (nide - nids) / nri - 2 - istag, cite + 2);
-  const int j_min = std::max(jpos + 2, cjts - 2);
-  const int j_max = std::min(jpos + (njde - njds) / nrj - 2 - jstag, cjte + 2);
+  const int i_min = ::cppwrf::std_max(ipos + 2, cits - 2);
+  const int i_max = ::cppwrf::std_min(ipos + (nide - nids) / nri - 2 - istag, cite + 2);
+  const int j_min = ::cppwrf::std_max(jpos + 2, cjts - 2);
+  const int j_max = ::cppwrf::std_min(jpos + (njde - njds) / nrj - 2 - jstag, cjte + 2);
 
   std::vector<double> cfldnew(static_cast<std::size_t>(c_ni * c_nj), 0.0);
 
   for (int k = ckts; k <= ckte; ++k) {
     // Initialize cfldnew from cfld
-    for (int i = std::max(ipos, cits - 3); i <= std::min(ipos + (nide - nids) / nri, cite + 3); ++i) {
-      for (int j = std::max(jpos, cjts - 3); j <= std::min(jpos + (njde - njds) / nrj, cjte + 3); ++j) {
+    for (int i = ::cppwrf::std_max(ipos, cits - 3); i <= ::cppwrf::std_min(ipos + (nide - nids) / nri, cite + 3); ++i) {
+      for (int j = ::cppwrf::std_max(jpos, cjts - 3); j <= ::cppwrf::std_min(jpos + (njde - njds) / nrj, cjte + 3); ++j) {
         cfldnew[new_idx(i, j)] = cfld[c_idx(i, k, j)];
       }
     }
@@ -667,10 +667,10 @@ inline void smdsm(
   const int istag = xstag ? 0 : 1;
   const int jstag = ystag ? 0 : 1;
 
-  const int i_min = std::max(ipos + 2, cits - 2);
-  const int i_max = std::min(ipos + (nide - nids) / nri - 2 - istag, cite + 2);
-  const int j_min = std::max(jpos + 2, cjts - 2);
-  const int j_max = std::min(jpos + (njde - njds) / nrj - 2 - jstag, cjte + 2);
+  const int i_min = ::cppwrf::std_max(ipos + 2, cits - 2);
+  const int i_max = ::cppwrf::std_min(ipos + (nide - nids) / nri - 2 - istag, cite + 2);
+  const int j_min = ::cppwrf::std_max(jpos + 2, cjts - 2);
+  const int j_max = ::cppwrf::std_min(jpos + (njde - njds) / nrj - 2 - jstag, cjte + 2);
 
   const double xnu[2] = {0.50, -0.52};
   std::vector<double> cfldnew(static_cast<std::size_t>(c_ni * c_nj), 0.0);

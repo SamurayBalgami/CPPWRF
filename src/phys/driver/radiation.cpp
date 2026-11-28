@@ -141,7 +141,7 @@ struct KRadColumn {
         const rb cu = rb(cfdp(i, j, k) + cfsh(i, j, k));  // cldfra_cu
         cf[q] = (rb(1.) - cu) * cf[q];
         cf[q] = cf[q] + cu;
-        cf[q] = std::min(rb(1.0), cf[q]);
+        cf[q] = ::cppwrf::std_min(rb(1.0), cf[q]);
         if (qcw) qcw[q] = qcw[q] + rb(qccu(i, j, k)) * cu;
         if (qiw) qiw[q] = qiw[q] + rb(qicu(i, j, k)) * cu;
       }
@@ -249,7 +249,7 @@ struct KRadOut {
         swsfc[7](i, j) = dirc;
         swsfc[8](i, j) = real(day ? rb(dirc) / cz[col] : rb(0.0));
         const real dif = swsfc[6](i, j), sd = swdown_out(i, j);
-        swsfc[9](i, j) = rb(sd) > rb(0.001) ? real(std::min(rb(dif) / rb(sd), rb(1.0))) : real(0);
+        swsfc[9](i, j) = rb(sd) > rb(0.001) ? real(::cppwrf::std_min(rb(dif) / rb(sd), rb(1.0))) : real(0);
       }
       if (dudhia && swsfc[0].p) {  // radiation_driver's direct / diffuse split (0 where coszen <= 1e-3)
         const real czr = real(cz[col]), sd = swdown_out(i, j);
@@ -260,10 +260,10 @@ struct KRadOut {
         if (sw_diffuse_backup(rb(czr), rb(sd), solcon, ht[col], dif, dir)) {
           swsfc[6](i, j) = real(dif);
           swsfc[4](i, j) = real(dir);
-          swsfc[5](i, j) = real(rb(swsfc[4](i, j)) / std::max(rb(czr), rb(1e-4)));
+          swsfc[5](i, j) = real(rb(swsfc[4](i, j)) / ::cppwrf::std_max(rb(czr), rb(1e-4)));
         }
         const real dsw = swsfc[6](i, j);
-        swsfc[9](i, j) = rb(sd) > rb(0.001) ? real(std::min(rb(dsw) / rb(sd), rb(1.0))) : real(0);
+        swsfc[9](i, j) = rb(sd) > rb(0.001) ? real(::cppwrf::std_min(rb(dsw) / rb(sd), rb(1.0))) : real(0);
       }
     }
   }
@@ -325,7 +325,7 @@ RadiationDriver::RadiationDriver(const Grid& g, const RadiationOptions& o, const
       throw std::runtime_error("radiation: RRTMG LW layers (nz + nint(p_top/400 Pa)) exceed " +
                                std::to_string(RRTMG_LW_SWEEP_MAX));
   }
-  stepra_ = o.radt == 0 ? 1 : std::max(1, int(std::lround(rb(o.radt) * rb(60.) / rb(g.dt))));
+  stepra_ = o.radt == 0 ? 1 : ::cppwrf::std_max(1, int(std::lround(rb(o.radt) * rb(60.) / rb(g.dt))));
   if (rrtmg_lw) p_->lw = std::make_unique<RrtmgLwTables>();
   const bool rrtmg_sw = o.ra_sw_physics == 4;
   if (rrtmg_sw) p_->sw = std::make_unique<RrtmgSwTables>();
@@ -712,8 +712,8 @@ bool RadiationDriver::run(long itimestep, rb xtime, rb julian, int yr, const Rad
       for (int k = 0; k < nz; ++k) {
         sqc[k] = cqc[k]; sqi[k] = cqi[k]; sqs[k] = cqs[k];
         if (split3 && ct[k] < rb(273.15)) {
-          sqi[k] = std::max(rb(0.0), cqc[k]);
-          sqs[k] = std::max(rb(0.0), cqr[k]);
+          sqi[k] = ::cppwrf::std_max(rb(0.0), cqc[k]);
+          sqs[k] = ::cppwrf::std_max(rb(0.0), cqr[k]);
           sqc[k] = rb(0.0);
         }
       }
@@ -750,7 +750,7 @@ bool RadiationDriver::run(long itimestep, rb xtime, rb julian, int yr, const Rad
           const rb cu = rb(real(cfdp[q] + cfsh[q]));
           ccf[k] = (rb(1.) - cu) * ccf[k];
           ccf[k] = ccf[k] + cu;
-          ccf[k] = std::min(rb(1.0), ccf[k]);
+          ccf[k] = ::cppwrf::std_min(rb(1.0), ccf[k]);
           if (!qc.empty()) cqc[k] = cqc[k] + qccu[q] * cu;
           if (!qi.empty()) cqi[k] = cqi[k] + qicu[q] * cu;
         }
@@ -876,12 +876,12 @@ bool RadiationDriver::run(long itimestep, rb xtime, rb julian, int yr, const Rad
                               dif, dir)) {
           swsfc[6][o2i] = real(dif);
           swsfc[4][o2i] = real(dir);
-          swsfc[5][o2i] = real(rb(swsfc[4][o2i]) / std::max(rb(czr), rb(1e-4)));
+          swsfc[5][o2i] = real(rb(swsfc[4][o2i]) / ::cppwrf::std_max(rb(czr), rb(1e-4)));
         }
       }
       if (!swsfc.empty()) {  // DIFFUSE_FRAC (radiation_driver, after the schemes)
         const real dif = swsfc[6][o2i], sd = swdown[o2i];
-        swsfc[9][o2i] = rb(sd) > rb(0.001) ? real(std::min(rb(dif) / rb(sd), rb(1.0))) : real(0);
+        swsfc[9][o2i] = rb(sd) > rb(0.001) ? real(::cppwrf::std_min(rb(dif) / rb(sd), rb(1.0))) : real(0);
       }
       for (int k = 0; k < nz; ++k) {
         rb r = rlw[k];  // RTHRATEN = LW, then RTHRATEN = RTHRATEN + RTHRATENSW (daytime; Dudhia: always)

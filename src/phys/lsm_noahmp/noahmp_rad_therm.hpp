@@ -103,10 +103,10 @@ CPPWRF_HD inline void SnowCoverGroundAR25(NoahmpType& noahmp) {
   if (water.state.SnowDepth > real(0.0)) {
     real SnowMeltFac =
         water.param.SnowCoverM1AR25 +
-        libm::tanh(water.param.SnowCoverM2AR25 * std::min((std::max(domain.GridSize, real(500.0)) / real(1000.0)), real(36.0)));
+        libm::tanh(water.param.SnowCoverM2AR25 * ::cppwrf::std_min((::cppwrf::std_max(domain.GridSize, real(500.0)) / real(1000.0)), real(36.0)));
     real SnowCoverFac =
         water.param.SnowCoverFac1AR25 *
-            libm::sinh(water.param.SnowCoverFac2AR25 * std::min((std::max(domain.GridSize, real(500.0)) / real(1000.0)), real(36.0))) +
+            libm::sinh(water.param.SnowCoverFac2AR25 * ::cppwrf::std_min((::cppwrf::std_max(domain.GridSize, real(500.0)) / real(1000.0)), real(36.0))) +
         water.param.SnowCoverFac2AR25;
     real SnowDensBulk = water.state.SnowWaterEquiv / water.state.SnowDepth;
     real MeltFac = rpow(SnowDensBulk / real(100.0), SnowMeltFac);
@@ -176,15 +176,15 @@ CPPWRF_HD inline void SnowAgingBats(NoahmpType& noahmp) {
     real SnowGrowVapExp =
         energy.param.SnowGrowVapFacBats * (real(1.0) / ConstFreezePoint - real(1.0) / energy.state.TemperatureGrd);
     real SnowAgeVapEff = rexp(SnowGrowVapExp);
-    real SnowAgeFrzEff = rexp(std::min(real(0.0), energy.param.SnowGrowFrzFacBats * SnowGrowVapExp));
+    real SnowAgeFrzEff = rexp(::cppwrf::std_min(real(0.0), energy.param.SnowGrowFrzFacBats * SnowGrowVapExp));
     real SnowAgeSootEff = energy.param.SnowSootFacBats;
     real SnowAgeFacTot = SnowAgeVapEff + SnowAgeFrzEff + SnowAgeSootEff;
     real SnowAgeChg = SnowAgeTimeFac * SnowAgeFacTot;
     real SnowFreshFac =
-        std::max(real(0.0), water.state.SnowWaterEquiv - water.state.SnowWaterEquivPrev) /
+        ::cppwrf::std_max(real(0.0), water.state.SnowWaterEquiv - water.state.SnowWaterEquivPrev) /
         water.param.SnowMassFullCoverOld;
     real SnowAgeTmp = (energy.state.SnowAgeNondim + SnowAgeChg) * (real(1.0) - SnowFreshFac);
-    energy.state.SnowAgeNondim = std::max(real(0.0), SnowAgeTmp);
+    energy.state.SnowAgeNondim = ::cppwrf::std_max(real(0.0), SnowAgeTmp);
   }
 
   energy.state.SnowAgeFac = energy.state.SnowAgeNondim / (energy.state.SnowAgeNondim + real(1.0));
@@ -207,7 +207,7 @@ CPPWRF_HD inline void SnowAlbedoBats(NoahmpType& noahmp) {
   real SolarAngleFac2 = real(2.0) * SolarAngleFac;
   real ZenithAngFacTmp =
       (real(1.0) + SolarAngleFac1) / (real(1.0) + SolarAngleFac2 * domain.CosSolarZenithAngle) - SolarAngleFac1;
-  real ZenithAngFac = std::max(ZenithAngFacTmp, real(0.0));
+  real ZenithAngFac = ::cppwrf::std_max(ZenithAngFacTmp, real(0.0));
   energy.state.AlbedoSnowDif(1) =
       energy.param.FreshSnoAlbVisBats * (real(1.0) - energy.param.SnoAgeFacDifVisBats * energy.state.SnowAgeFac);
   energy.state.AlbedoSnowDif(2) =
@@ -240,7 +240,7 @@ CPPWRF_HD inline void SnowAlbedoClass(NoahmpType& noahmp) {
 
   if (water.flux.SnowfallGround > real(0.0)) {
     SnowAlbedoTmp = SnowAlbedoTmp +
-                    std::min(water.flux.SnowfallGround, water.param.SnowMassFullCoverOld / domain.MainTimeStep) *
+                    ::cppwrf::std_min(water.flux.SnowfallGround, water.param.SnowMassFullCoverOld / domain.MainTimeStep) *
                         (energy.param.SnowAlbFreshClass - SnowAlbedoTmp) /
                         (water.param.SnowMassFullCoverOld / domain.MainTimeStep);
   }
@@ -262,15 +262,15 @@ CPPWRF_HD inline void GroundAlbedo(NoahmpType& noahmp) {
   auto& energy = noahmp.energy;
 
   for (int IndSwBnd = 1; IndSwBnd <= domain.NumSwRadBand; ++IndSwBnd) {
-    real AlbedoSoilAdjWet = std::max(real(0.11) - real(0.40) * water.state.SoilMoisture(1), real(0.0));
+    real AlbedoSoilAdjWet = ::cppwrf::std_max(real(0.11) - real(0.40) * water.state.SoilMoisture(1), real(0.0));
 
     if (domain.SurfaceType == 1) {  // soil
       energy.state.AlbedoSoilDir(IndSwBnd) =
-          std::min(energy.param.AlbedoSoilSat(IndSwBnd) + AlbedoSoilAdjWet, energy.param.AlbedoSoilDry(IndSwBnd));
+          ::cppwrf::std_min(energy.param.AlbedoSoilSat(IndSwBnd) + AlbedoSoilAdjWet, energy.param.AlbedoSoilDry(IndSwBnd));
       energy.state.AlbedoSoilDif(IndSwBnd) = energy.state.AlbedoSoilDir(IndSwBnd);
     } else if (energy.state.TemperatureGrd > ConstFreezePoint) {  // unfrozen lake, wetland
       energy.state.AlbedoSoilDir(IndSwBnd) =
-          real(0.06) / (rpow(std::max(real(0.01), domain.CosSolarZenithAngle), real(1.7)) + real(0.15));
+          real(0.06) / (rpow(::cppwrf::std_max(real(0.01), domain.CosSolarZenithAngle), real(1.7)) + real(0.15));
       energy.state.AlbedoSoilDif(IndSwBnd) = real(0.06);
     } else {  // frozen lake, wetland
       energy.state.AlbedoSoilDir(IndSwBnd) = energy.param.AlbedoLakeFrz(IndSwBnd);
@@ -301,7 +301,7 @@ CPPWRF_HD inline void CanopyRadiationTwoStream(NoahmpType& noahmp, int IndSwBnd,
   } else {
     if (nml.OptCanopyRadiationTransfer == 1) {
       real VegDensity =
-          -rlog(std::max(real(1.0) - energy.state.VegFrac, real(0.01))) /
+          -rlog(::cppwrf::std_max(real(1.0) - energy.state.VegFrac, real(0.01))) /
           (ConstPI * (energy.param.TreeCrownRadius * energy.param.TreeCrownRadius));
       real CrownDepth = energy.param.HeightCanopyTop - energy.param.HeightCanopyBot;
       real CrownRadiusVert = real(0.5) * CrownDepth;
@@ -309,7 +309,7 @@ CPPWRF_HD inline void CanopyRadiationTwoStream(NoahmpType& noahmp, int IndSwBnd,
       // threshold from build_sinatan_real = 0x1.fffffffffffffp+511) into the form below; WRF's object
       // calls neither atan nor cos here.
       real TanArg = CrownRadiusVert / energy.param.TreeCrownRadius *
-                    libm::tan(libm::acos(std::max(real(0.01), domain.CosSolarZenithAngle)));
+                    libm::tan(libm::acos(::cppwrf::std_max(real(0.01), domain.CosSolarZenithAngle)));
       // gfortran's cos(atan(x)) = 1/sqrt(x*x+1) below sqrt(HUGE(x)): 0x1.fffffep+63 for a REAL in WRF real*4
       real CosSolarAngle = (std::abs(TanArg) < (sizeof(real) == 4 ? real(0x1.fffffep+63f) : real(0x1.fffffffffffffp+511)))
                                ? real(1.0) / std::sqrt(TanArg * TanArg + real(1.0))
@@ -325,7 +325,7 @@ CPPWRF_HD inline void CanopyRadiationTwoStream(NoahmpType& noahmp, int IndSwBnd,
       energy.state.GapInCanopy =
           (real(1.0) - energy.state.GapBtwCanopy) * rexp(real(-0.5) * VegAreaIndTmp / domain.CosSolarZenithAngle);
       energy.state.GapCanopyDir =
-          std::min(real(1.0) - energy.state.VegFrac, energy.state.GapBtwCanopy + energy.state.GapInCanopy);
+          ::cppwrf::std_min(real(1.0) - energy.state.VegFrac, energy.state.GapBtwCanopy + energy.state.GapInCanopy);
       energy.state.GapCanopyDif = real(0.05);
     }
     if (nml.OptCanopyRadiationTransfer == 2) {
@@ -338,8 +338,8 @@ CPPWRF_HD inline void CanopyRadiationTwoStream(NoahmpType& noahmp, int IndSwBnd,
     }
   }
 
-  real CosSolarZenithAngleTmp = std::max(real(0.001), domain.CosSolarZenithAngle);
-  real LeafOrientIndex = std::min(std::max(energy.param.CanopyOrientIndex, real(-0.4)), real(0.6));
+  real CosSolarZenithAngleTmp = ::cppwrf::std_max(real(0.001), domain.CosSolarZenithAngle);
+  real LeafOrientIndex = ::cppwrf::std_min(::cppwrf::std_max(energy.param.CanopyOrientIndex, real(-0.4)), real(0.6));
   if (std::abs(LeafOrientIndex) <= real(0.01)) LeafOrientIndex = real(0.01);
   real Phi1 = real(0.5) - real(0.633) * LeafOrientIndex - real(0.330) * LeafOrientIndex * LeafOrientIndex;
   real Phi2 = real(0.877) * (real(1.0) - real(2.0) * Phi1);
@@ -521,15 +521,15 @@ CPPWRF_HD inline void SurfaceAlbedo(NoahmpType& noahmp) {
   if (nml.OptSnowAlbedo == 1) SnowAgingBats(noahmp);
 
   if (domain.CosSolarZenithAngle > real(0.0)) {
-    real LeafWgt = energy.state.LeafAreaIndEff / std::max(energy.state.VegAreaIndEff, MinThr);
-    real StemWgt = energy.state.StemAreaIndEff / std::max(energy.state.VegAreaIndEff, MinThr);
+    real LeafWgt = energy.state.LeafAreaIndEff / ::cppwrf::std_max(energy.state.VegAreaIndEff, MinThr);
+    real StemWgt = energy.state.StemAreaIndEff / ::cppwrf::std_max(energy.state.VegAreaIndEff, MinThr);
     for (int IndBand = 1; IndBand <= domain.NumSwRadBand; ++IndBand) {
       energy.state.ReflectanceVeg(IndBand) =
-          std::max(energy.param.ReflectanceLeaf(IndBand) * LeafWgt +
+          ::cppwrf::std_max(energy.param.ReflectanceLeaf(IndBand) * LeafWgt +
                        energy.param.ReflectanceStem(IndBand) * StemWgt,
                    MinThr);
       energy.state.TransmittanceVeg(IndBand) =
-          std::max(energy.param.TransmittanceLeaf(IndBand) * LeafWgt +
+          ::cppwrf::std_max(energy.param.TransmittanceLeaf(IndBand) * LeafWgt +
                        energy.param.TransmittanceStem(IndBand) * StemWgt,
                    MinThr);
     }
@@ -551,7 +551,7 @@ CPPWRF_HD inline void SurfaceAlbedo(NoahmpType& noahmp) {
         std::sqrt(real(1.0) - energy.state.ReflectanceVeg(1) - energy.state.TransmittanceVeg(1));
     energy.state.CanopySunlitFrac =
         (real(1.0) - rexp(-LightExtDir * energy.state.VegAreaIndEff)) /
-        std::max(LightExtDir * energy.state.VegAreaIndEff, MinThr);
+        ::cppwrf::std_max(LightExtDir * energy.state.VegAreaIndEff, MinThr);
     LightExtDir = energy.state.CanopySunlitFrac;
     if (LightExtDir < real(0.01)) {
       LeafWgt = real(0.0);
@@ -604,19 +604,19 @@ CPPWRF_HD inline void SurfaceRadiation(NoahmpType& noahmp) {
     energy.flux.RadSwAbsSfc = energy.flux.RadSwAbsSfc + RadSwAbsGrdTmp;
   }
 
-  real LeafAreaIndFrac = energy.state.LeafAreaIndEff / std::max(energy.state.VegAreaIndEff, MinThr);
+  real LeafAreaIndFrac = energy.state.LeafAreaIndEff / ::cppwrf::std_max(energy.state.VegAreaIndEff, MinThr);
   if (energy.state.CanopySunlitFrac > real(0.0)) {
     energy.flux.RadPhotoActAbsSunlit =
         (RadSwAbsCanDir(1) + energy.state.CanopySunlitFrac * RadSwAbsCanDif(1)) *
-        LeafAreaIndFrac / std::max(energy.state.LeafAreaIndSunlit, MinThr);
+        LeafAreaIndFrac / ::cppwrf::std_max(energy.state.LeafAreaIndSunlit, MinThr);
     energy.flux.RadPhotoActAbsShade =
         (energy.state.CanopyShadeFrac * RadSwAbsCanDif(1)) *
-        LeafAreaIndFrac / std::max(energy.state.LeafAreaIndShade, MinThr);
+        LeafAreaIndFrac / ::cppwrf::std_max(energy.state.LeafAreaIndShade, MinThr);
   } else {
     energy.flux.RadPhotoActAbsSunlit = real(0.0);
     energy.flux.RadPhotoActAbsShade =
         (RadSwAbsCanDir(1) + RadSwAbsCanDif(1)) *
-        LeafAreaIndFrac / std::max(energy.state.LeafAreaIndShade, MinThr);
+        LeafAreaIndFrac / ::cppwrf::std_max(energy.state.LeafAreaIndShade, MinThr);
   }
 
   real RadSwReflSfcVis =
@@ -710,11 +710,11 @@ CPPWRF_HD inline void SnowThermalProperty(NoahmpType& noahmp) {
 
   for (int LoopInd = domain.NumSnowLayerNeg + 1; LoopInd <= 0; ++LoopInd) {
     water.state.SnowIceVol(LoopInd) =
-        std::min(real(1.0),
+        ::cppwrf::std_min(real(1.0),
                  water.state.SnowIce(LoopInd) / (domain.ThicknessSnowSoilLayer(LoopInd) * ConstDensityIce));
     water.state.SnowEffPorosity(LoopInd) = real(1.0) - water.state.SnowIceVol(LoopInd);
     water.state.SnowLiqWaterVol(LoopInd) =
-        std::min(water.state.SnowEffPorosity(LoopInd),
+        ::cppwrf::std_min(water.state.SnowEffPorosity(LoopInd),
                  water.state.SnowLiqWater(LoopInd) / (domain.ThicknessSnowSoilLayer(LoopInd) * ConstDensityWater));
   }
 
@@ -878,9 +878,9 @@ CPPWRF_HD inline void SoilWaterTranspiration(NoahmpType& noahmp) {
       }
       if (nml.OptSoilWaterTranspiration == 2) {
         water.state.SoilMatPotential(IndSoil) =
-            std::max(water.param.SoilMatPotentialWilt,
+            ::cppwrf::std_max(water.param.SoilMatPotentialWilt,
                      -water.param.SoilMatPotentialSat(IndSoil) *
-                         rpow(std::max(real(0.01), water.state.SoilLiqWater(IndSoil)) /
+                         rpow(::cppwrf::std_max(real(0.01), water.state.SoilLiqWater(IndSoil)) /
                                   water.param.SoilMoistureSat(IndSoil),
                               -water.param.SoilExpCoeffB(IndSoil)));
         SoilWetFac = (real(1.0) - water.state.SoilMatPotential(IndSoil) / water.param.SoilMatPotentialWilt) /
@@ -888,24 +888,24 @@ CPPWRF_HD inline void SoilWaterTranspiration(NoahmpType& noahmp) {
       }
       if (nml.OptSoilWaterTranspiration == 3) {
         water.state.SoilMatPotential(IndSoil) =
-            std::max(water.param.SoilMatPotentialWilt,
+            ::cppwrf::std_max(water.param.SoilMatPotentialWilt,
                      -water.param.SoilMatPotentialSat(IndSoil) *
-                         rpow(std::max(real(0.01), water.state.SoilLiqWater(IndSoil)) /
+                         rpow(::cppwrf::std_max(real(0.01), water.state.SoilLiqWater(IndSoil)) /
                                   water.param.SoilMoistureSat(IndSoil),
                               -water.param.SoilExpCoeffB(IndSoil)));
         SoilWetFac = real(1.0) -
                      rexp(real(-5.8) * rlog(water.param.SoilMatPotentialWilt / water.state.SoilMatPotential(IndSoil)));
       }
-      SoilWetFac = std::min(real(1.0), std::max(real(0.0), SoilWetFac));
+      SoilWetFac = ::cppwrf::std_min(real(1.0), ::cppwrf::std_max(real(0.0), SoilWetFac));
 
       water.state.SoilTranspFac(IndSoil) =
-          std::max(MinThr,
+          ::cppwrf::std_max(MinThr,
                    domain.ThicknessSnowSoilLayer(IndSoil) /
                        (-domain.DepthSoilLayer(water.param.NumSoilLayerRoot)) * SoilWetFac);
       water.state.SoilTranspFacAcc = water.state.SoilTranspFacAcc + water.state.SoilTranspFac(IndSoil);
     }
 
-    water.state.SoilTranspFacAcc = std::max(MinThr, water.state.SoilTranspFacAcc);
+    water.state.SoilTranspFacAcc = ::cppwrf::std_max(MinThr, water.state.SoilTranspFacAcc);
     for (int IndSoil = 1; IndSoil <= water.param.NumSoilLayerRoot; ++IndSoil) {
       water.state.SoilTranspFac(IndSoil) = water.state.SoilTranspFac(IndSoil) / water.state.SoilTranspFacAcc;
     }
@@ -921,7 +921,7 @@ CPPWRF_HD inline void ResistanceGroundEvaporation(NoahmpType& noahmp) {
   auto& water = noahmp.water;
   auto& energy = noahmp.energy;
 
-  real SoilEvapFac = std::max(real(0.0), water.state.SoilLiqWater(1) / water.param.SoilMoistureSat(1));
+  real SoilEvapFac = ::cppwrf::std_max(real(0.0), water.state.SoilLiqWater(1) / water.param.SoilMoistureSat(1));
 
   if (domain.SurfaceType == 2) {  // lake point
     energy.state.ResistanceGrdEvap = real(1.0);
@@ -930,7 +930,7 @@ CPPWRF_HD inline void ResistanceGroundEvaporation(NoahmpType& noahmp) {
     if (nml.OptGroundResistanceEvap == 1 || nml.OptGroundResistanceEvap == 4) {
       real DrySoilThickness =
           (-domain.DepthSoilLayer(1)) *
-          (rexp(rpow(real(1.0) - std::min(real(1.0), water.state.SoilLiqWater(1) / water.param.SoilMoistureSat(1)),
+          (rexp(rpow(real(1.0) - ::cppwrf::std_min(real(1.0), water.state.SoilLiqWater(1) / water.param.SoilMoistureSat(1)),
                      energy.param.ResistanceSoilExp)) -
            real(1.0)) /
           (real(2.71828) - real(1.0));
@@ -953,7 +953,7 @@ CPPWRF_HD inline void ResistanceGroundEvaporation(NoahmpType& noahmp) {
       energy.state.ResistanceGrdEvap =
           real(1.0) / (water.state.SnowCoverFrac * (real(1.0) / energy.param.ResistanceSnowSfc) +
                        (real(1.0) - water.state.SnowCoverFrac) *
-                           (real(1.0) / std::max(energy.state.ResistanceGrdEvap, real(0.001))));
+                           (real(1.0) / ::cppwrf::std_max(energy.state.ResistanceGrdEvap, real(0.001))));
     }
     if (water.state.SoilLiqWater(1) < real(0.01) && water.state.SnowDepth == real(0.0)) {
       energy.state.ResistanceGrdEvap = real(1.0e6);
@@ -961,7 +961,7 @@ CPPWRF_HD inline void ResistanceGroundEvaporation(NoahmpType& noahmp) {
 
     real SoilMatPotentialSfc =
         -water.param.SoilMatPotentialSat(1) *
-        rpow(std::max(real(0.01), water.state.SoilLiqWater(1)) / water.param.SoilMoistureSat(1),
+        rpow(::cppwrf::std_max(real(0.01), water.state.SoilLiqWater(1)) / water.param.SoilMoistureSat(1),
              -water.param.SoilExpCoeffB(1));
     energy.state.RelHumidityGrd =
         water.state.SnowCoverFrac +
@@ -994,7 +994,7 @@ CPPWRF_HD inline void ResistanceLeafToGround(NoahmpType& noahmp,
     energy.state.MoLengthUndCan =
         real(-1.0) * (energy.state.FrictionVelVeg * energy.state.FrictionVelVeg * energy.state.FrictionVelVeg) / TMP1;
     energy.state.MoStabParaUndCan =
-        std::min((energy.state.ZeroPlaneDispSfc - energy.state.RoughLenMomGrd) / energy.state.MoLengthUndCan,
+        ::cppwrf::std_min((energy.state.ZeroPlaneDispSfc - energy.state.RoughLenMomGrd) / energy.state.MoLengthUndCan,
                  real(1.0));
   }
   real FHGNEW = real(0.0);
@@ -1019,7 +1019,7 @@ CPPWRF_HD inline void ResistanceLeafToGround(NoahmpType& noahmp,
       energy.state.CanopyHeight * rexp(energy.state.WindExtCoeffCanopy) / energy.state.WindExtCoeffCanopy *
       (TMP1 - TMP2);
 
-  real KH = std::max(ConstVonKarman * energy.state.FrictionVelVeg *
+  real KH = ::cppwrf::std_max(ConstVonKarman * energy.state.FrictionVelVeg *
                          (energy.state.CanopyHeight - energy.state.ZeroPlaneDispSfc),
                      MPE);
   energy.state.ResistanceMomUndCan = real(0.0);
@@ -1031,7 +1031,7 @@ CPPWRF_HD inline void ResistanceLeafToGround(NoahmpType& noahmp,
   energy.state.ResistanceLeafBoundary =
       TMPRB * std::sqrt(energy.param.LeafDimLength / energy.state.WindSpdCanopyTop);
   energy.state.ResistanceLeafBoundary =
-      std::min(std::max(energy.state.ResistanceLeafBoundary, real(5.0)), real(50.0));
+      ::cppwrf::std_min(::cppwrf::std_max(energy.state.ResistanceLeafBoundary, real(5.0)), real(50.0));
 }
 
 }  // namespace cppwrf::phys::noahmp
