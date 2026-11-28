@@ -94,6 +94,16 @@ for _sn in ("SN4A", "SN4B", "SN4C"):
          f"{WR}/run_{_sn}/wrfout_d01_{_D}", 3600, _SNT),
     ]
 
+# SN5A / SN5B / SN5C: the same three configurations against WRF's dmpar real*4 build on one rank (wrfref v17sn5dm,
+# flavor r4dmmove), which filters q as u, v, t and ph: CPPWRF's default (no fdda.spnudging_serial_q)
+for _sn in ("SN5A", "SN5B", "SN5C"):
+    CASES += [
+        (f"real_{_sn.lower()}_r4dm_fp32_cpu", "cpu_sp", f"dropin:{WR}/run_{_sn}/steps", [],
+         f"{WR}/run_{_sn}/steps/wrfout_d01_{_D}", 180, _SNT),
+        (f"real_{_sn.lower()}_r4dm_fp32_cpu_1h", "cpu_sp", f"dropin:{WR}/run_{_sn}", [],
+         f"{WR}/run_{_sn}/wrfout_d01_{_D}", 3600, _SNT),
+    ]
+
 # the rows of docs/STATUS.md's table of the CPU FP64 cases (wrf_suite.py --status-table): case, configuration,
 # duration
 STATUS = [
@@ -109,4 +119,4 @@ STATUS = [
 # derives them from the tars' file lists; tools/colab/colab_suite.sh --cases fetches only these)
 DATA = {c[0]: 'port_b03n_data.tar' if c[0].startswith('real_fdn') else 'port_b03_data.tar' for c in CASES}
 # the spectral nudging runs (wrfref v17sn4, portable: their inputs and tables with them): to be staged as this tar
-DATA.update({c[0]: 'port_v17sn_data.tar' for c in CASES if c[0].startswith('real_sn4')})
+DATA.update({c[0]: 'port_v17sn_data.tar' for c in CASES if c[0].startswith(('real_sn4', 'real_sn5'))})
