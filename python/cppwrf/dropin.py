@@ -176,6 +176,12 @@ class WrfRun:
         """Translate namelist.input and write cppwrf_work/run.ini; the command line. Raises Fatal."""
         if not os.path.isfile(self.nml_path):
             raise Fatal(f"namelist.input not found in {self.run_dir} (cppwrf-wrf runs in a WRF run directory)")
+        # the run directory goes into run.ini and --set values: the INI reader ends a line at a line break, cuts a value
+        # at '#' / ';' and expands ${...}
+        bad = [c for c in ("\n", "\r", "#", ";", "${") if c in self.run_dir]
+        if bad:
+            raise Fatal(f"the run directory's path {self.run_dir!r} contains {' and '.join(map(repr, bad))}, which a "
+                        "CPPWRF configuration value cannot hold: run it from a directory without them")
         try:
             self.exe = _locate.model_binary(self.mode, self.exe_arg)
         except (_locate.NotFound, ValueError) as e:
@@ -194,7 +200,7 @@ class WrfRun:
             tr.errors.extend(nlm.restart_errors(nml))
         self.translation = tr
         if tr.errors:
-            res = nlm.check(self.nml_path)
+            res = nlm.check(self.nml_path, vortex_following=self.vortex_following)
             bad = nlm.format_check(res, errors_only=True).splitlines()
             raise Fatal("CPPWRF does not port these options of namelist.input:\n" + "\n".join(bad)
                         + "\n(cppwrf-check namelist.input lists every option)")
@@ -362,25 +368,41 @@ def realexe_main(argv: Optional[Sequence[str]] = None) -> int:
 # -----------------------------------------------------------------------------------------------------------------
 # cppwrf-run: one command for a WRF run directory (real.exe when only met_em files are there, then wrf.exe)
 
+# CUDA_VISIBLE_DEVICES / HIP_VISIBLE_DEVICES / ROCR_VISIBLE_DEVICES values that hide every GPU (Slurm sets
+# NoDevFiles in a job without GPUs on a GPU node; nvidia-smi and rocm-smi still list the node's GPUs)
+HIDDEN = ("", "-1", "nodevfiles", "none", "void")
+
+
+def _hidden(var: str) -> bool:
+    v = os.environ.get(var)
+    return v is not None and v.strip().lower() in HIDDEN
+
+
+def gpu_backends() -> "set[str]":
+    """The GPU backends this process can use: 'cuda' when nvidia-smi -L lists a GPU (and CUDA_VISIBLE_DEVICES does
+    not hide them), 'hip' when rocm-smi lists one with /dev/kfd there (and HIP_VISIBLE_DEVICES /
+    ROCR_VISIBLE_DEVICES do not hide them)."""
+    out = set()
+    if not _hidden("CUDA_VISIBLE_DEVICES"):
+        try:
+            r = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, timeout=20)
+            if r.returncode == 0 and any(ln.startswith("GPU ") for ln in r.stdout.splitlines()):
+                out.add("cuda")
+        except (OSError, subprocess.SubprocessError):
+            pass
+    if not _hidden("HIP_VISIBLE_DEVICES") and not _hidden("ROCR_VISIBLE_DEVICES") and os.path.exists("/dev/kfd"):
+        try:
+            r = subprocess.run(["rocm-smi", "--showid"], capture_output=True, text=True, timeout=20)
+            if r.returncode == 0 and "GPU[" in r.stdout:
+                out.add("hip")
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return out
+
+
 def gpu_visible() -> bool:
-    """A CUDA or ROCm GPU this process can use: nvidia-smi -L / rocm-smi lists one (CUDA_VISIBLE_DEVICES='' or -1
-    and HIP_VISIBLE_DEVICES='' or -1 hide them, as they do for the model)."""
-    hidden = ("", "-1")
-    if os.environ.get("CUDA_VISIBLE_DEVICES", "x") not in hidden:
-        try:
-            out = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, timeout=20).stdout
-            if any(ln.startswith("GPU ") for ln in out.splitlines()):
-                return True
-        except (OSError, subprocess.SubprocessError):
-            pass
-    if os.environ.get("HIP_VISIBLE_DEVICES", "x") not in hidden and os.path.exists("/dev/kfd"):
-        try:
-            out = subprocess.run(["rocm-smi", "--showid"], capture_output=True, text=True, timeout=20).stdout
-            if "GPU[" in out:
-                return True
-        except (OSError, subprocess.SubprocessError):
-            pass
-    return False
+    """A CUDA or ROCm GPU this process can use (gpu_backends)."""
+    return bool(gpu_backends())
 
 
 # the order cppwrf-run picks a build in: on a GPU the WRF real*4 build (CPPWRF's FP32 identity build) first, as the
@@ -389,28 +411,37 @@ GPU_ORDER = ("gpu-fp32", "gpu-fp64")
 CPU_ORDER = ("cpu-fp64", "cpu-fp32")
 
 
-def auto_mode() -> "tuple[str, str]":
-    """(mode, why) for cppwrf-run without --mode. Raises Fatal when no usable build is installed."""
-    found = {}
+def auto_mode() -> "tuple[str, str, str]":
+    """(mode, why, binary) for cppwrf-run without --mode / --exe / CPPWRF_EXE. A GPU build runs only on its own
+    backend's GPU (a CUDA build on an NVIDIA GPU, a HIP build on an AMD GPU). Raises Fatal when no usable build is
+    installed."""
+    found = {}  # mode -> {backend: binary}
     for b in _locate.model_binaries():
         m = _locate.mode_of(b)
-        if m and m not in found:
-            found[m] = b
+        if not m:
+            continue
+        d = _locate.describe(b) or {}
+        found.setdefault(m, {}).setdefault(d.get("backend", "cpu"), b)
     if not found:
         raise Fatal("no cppwrf binary found (build CPPWRF, install it, or set CPPWRF_EXE)")
-    gpu = gpu_visible()
-    order = (GPU_ORDER + CPU_ORDER) if gpu else CPU_ORDER
-    for m in order:
+    gpus = gpu_backends()
+    for m in GPU_ORDER:
+        for be in ("cuda", "hip"):
+            if be in gpus and be in found.get(m, {}):
+                return m, f"a {'CUDA' if be == 'cuda' else 'ROCm'} GPU is visible", found[m][be]
+    for m in CPU_ORDER:
         if m in found:
-            why = "a GPU is visible" if gpu and m in GPU_ORDER else (
-                "no GPU is visible" if not gpu else "a GPU is visible but no GPU build is installed")
-            return m, why
-    raise Fatal("only GPU builds are installed (" + ", ".join(sorted(found)) + ") and no GPU is visible "
-                "(nvidia-smi -L lists none); run on a GPU machine (docker: --gpus all) or install a CPU build")
+            why = "no GPU is visible" if not gpus else "a GPU is visible but no build for it is installed"
+            return m, why, next(iter(found[m].values()))
+    have = ", ".join(sorted(f"{m} ({'/'.join(sorted(v))})" for m, v in found.items()))
+    raise Fatal("only GPU builds are installed (" + have + ") and no GPU of their backend is visible "
+                "(nvidia-smi -L / rocm-smi list none); run on a GPU machine (docker: --gpus all) or install a CPU "
+                "build")
 
 
 def inputs_of(run_dir: str, met_dir: str) -> "tuple[bool, bool, str, str]":
-    """(model inputs there, met_em files there, the first wrfinput name, the first met_em name)."""
+    """(model inputs there, met_em files there, the missing model inputs (all of them when none is), the first met_em
+    name)."""
     nml = nlm.read(os.path.join(run_dir, "namelist.input"))
     start = nlm.start_date(nml)
     wrfinput = os.path.join(run_dir, "wrfinput_d01")
@@ -419,11 +450,31 @@ def inputs_of(run_dir: str, met_dir: str) -> "tuple[bool, bool, str, str]":
     if (ideal_case is not None and int(ideal_case) != 0) or (ideal_case is None and not specified):
         # an idealized case: CPPWRF runs WRF's ideal.exe itself (input_sounding), no real.exe step
         return True, False, "wrfinput_d01", nlm.stream_filename("met_em.d<domain>.<date>.nc", 1, start)
-    wrfbdy = os.path.join(run_dir, "wrfbdy_d01")
-    model_ready = os.path.exists(wrfinput) and (os.path.exists(wrfbdy) or not specified)
+    def entry(group: str, key: str, d: int, default):  # domain d's entry (an absent one: WRF's default)
+        vals = nml.get(group, {}).get(key, [])
+        return vals[d] if d < len(vals) else default
+    # every file real.exe writes that wrf.exe will read: wrfinput of d01 and of each nest read from a file
+    # (input_from_file), wrfbdy_d01 (specified), wrflowinp of every domain with sst_update = 1, wrffdda of each domain
+    # with grid_fdda
+    restart = bool(nlm.get(nml, "time_control", "restart", False))  # (a restart reads the wrfrst files instead)
+    need = ([] if restart else ["wrfinput_d01"]) + (["wrfbdy_d01"] if specified else [])
+    max_dom = int(nlm.get(nml, "domains", "max_dom", 1))
+    for d in range(1, max_dom):
+        if entry("time_control", "input_from_file", d, True) and not restart:
+            need.append(f"wrfinput_d{d + 1:02d}")
+    if int(nlm.get(nml, "physics", "sst_update", 0)) == 1:
+        pat = nlm.get(nml, "time_control", "auxinput4_inname", "wrflowinp_d<domain>")
+        need += [nlm.stream_filename(pat, d + 1, nlm.start_date(nml, d)) for d in range(max_dom)]
+    for d in range(max_dom):
+        if int(entry("fdda", "grid_fdda", d, 0)) != 0:
+            pat = nlm.get(nml, "fdda", "gfdda_inname", "wrffdda_d<domain>")
+            need.append(nlm.stream_filename(pat, d + 1, nlm.start_date(nml, d)))
+    missing = [f for f in need if not os.path.exists(os.path.join(run_dir, f))]
+    model_ready = not missing
     met = nlm.stream_filename("met_em.d<domain>.<date>.nc", 1, start)
-    return model_ready, os.path.exists(os.path.join(met_dir, met)), "wrfinput_d01" + (
-        " and wrfbdy_d01" if specified else ""), met
+    names = missing or need
+    listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1] if names else ""
+    return model_ready, os.path.exists(os.path.join(met_dir, met)), listed, met
 
 
 def run_main(argv: Optional[Sequence[str]] = None) -> int:
@@ -474,7 +525,7 @@ def run_main(argv: Optional[Sequence[str]] = None) -> int:
 
     # the namelist first: an option CPPWRF does not port stops here, with its name, before anything runs
     try:
-        res = nlm.check(os.path.join(path, "namelist.input"))
+        res = nlm.check(os.path.join(path, "namelist.input"), vortex_following=a.vortex_following)
     except Exception as e:  # noqa: BLE001 - the parser's message names the line
         return fail(f"ERROR reading namelist.input: {e}")
     if not res.ok:
@@ -484,24 +535,50 @@ def run_main(argv: Optional[Sequence[str]] = None) -> int:
         return 1
 
     try:
+        # the build: --exe (with --mode, they must agree), else --mode, else CPPWRF_EXE, else by the visible GPU
+        exe = None
         if a.exe:
-            mode, why = _locate.mode_of(os.path.abspath(a.exe)), "--exe"
+            exe = os.path.abspath(a.exe)
+            mode, why = _locate.mode_of(exe), "--exe"
             if not mode:
                 raise Fatal(f"{a.exe} is not a cppwrf binary")
-            os.environ.setdefault("CPPWRF_BIN_DIR", os.path.dirname(os.path.abspath(a.exe)))
+            if a.mode and a.mode != mode:
+                raise Fatal(f"--exe {a.exe} is a {mode} build, not --mode {a.mode}")
+            # cppwrf_real next to it (the cppwrf launcher may have set CPPWRF_BIN_DIR to its own directory)
+            if os.path.isfile(os.path.join(os.path.dirname(exe), "cppwrf_real")):
+                os.environ["CPPWRF_BIN_DIR"] = os.path.dirname(exe)
+        elif a.mode:
+            mode, why = a.mode, "--mode"
+            exe = _locate.model_binary(mode)
+        elif os.environ.get("CPPWRF_EXE"):
+            exe = os.path.abspath(os.environ["CPPWRF_EXE"])
+            mode, why = _locate.mode_of(exe), "CPPWRF_EXE"
+            if not mode:
+                raise Fatal(f"CPPWRF_EXE={os.environ['CPPWRF_EXE']} is not a cppwrf binary")
         else:
-            mode, why = (a.mode, "--mode") if a.mode else auto_mode()
+            mode, why, exe = auto_mode()
         model_ready, met_there, wrfin, met_first = inputs_of(path, met_dir)
     except Fatal as e:
         return fail(str(e), e.status)
+    except _locate.NotFound as e:
+        return fail(str(e))
     except Exception as e:  # noqa: BLE001
         return fail(f"ERROR reading namelist.input: {e}")
-    do_real = a.real == "always" or (a.real == "auto" and not model_ready and met_there)
+    restart = bool(nlm.get(nlm.read(os.path.join(path, "namelist.input")), "time_control", "restart", False))
+    if restart and a.real == "always":
+        return fail("--real always with restart = .true.: a restart resumes from the wrfrst files (no real.exe step)")
+    do_real = a.real == "always" or (a.real == "auto" and not restart and not model_ready and met_there)
     if a.real == "always" and not met_there:
         return fail(f"--real always: {met_first} not found in {met_dir}")
     if not do_real and not model_ready:
-        return fail(f"no model input in {path}: neither {wrfin} (real.exe's output) nor {met_first} "
-                    f"(metgrid.exe's output{', in --met-dir' if a.met_dir else ''}) is there")
+        return fail(f"no model input in {path}: {wrfin} missing" + (
+            "" if restart else f" and {met_first} (metgrid.exe's output{', in --met-dir' if a.met_dir else ''}) "
+            "not there"))
+    if do_real:  # the real step's binary before anything runs
+        try:
+            _locate.real_binary()
+        except _locate.NotFound as e:
+            return fail(str(e))
     precision = "float" if mode.endswith("fp32") else "double"
     steps = (["real (cppwrf-realexe, " + precision + ", met_em from " + met_dir + ")"] if do_real else []) + \
         [f"model (cppwrf-wrf --mode {mode})"]
@@ -521,15 +598,18 @@ def run_main(argv: Optional[Sequence[str]] = None) -> int:
             if os.path.exists(src):
                 os.replace(src, os.path.join(path, WORK, "real." + f))
     t0 = datetime.datetime.now().timestamp()
-    wargs = ["--dir", path] + (["--exe", os.path.abspath(a.exe)] if a.exe else ["--mode", mode]) + (["--threads", str(a.threads)] if a.threads else []) + \
+    wargs = ["--dir", path, "--exe", exe] + (["--threads", str(a.threads)] if a.threads else []) + \
         sum((["--set", s] for s in a.set), []) + (["--echo"] if a.echo else []) + \
         (["--native-restart"] if a.native_restart else []) + (["--vortex-following"] if a.vortex_following else [])
     rc = wrf_main(wargs)
     if rc != 0:
         return fail(f"the model failed (exit {rc}); see {os.path.join(path, 'rsl.error.0000')}", rc)
-    written = sorted(f for f in os.listdir(path)
-                     if f.startswith(("wrfout_", "wrfrst_", "auxhist")) and
-                     os.path.getmtime(os.path.join(path, f)) >= t0 - 1)
+    def fresh(f: str) -> bool:  # (a dangling link of an earlier run: not written now)
+        try:
+            return os.path.getmtime(os.path.join(path, f)) >= t0 - 1
+        except OSError:
+            return False
+    written = sorted(f for f in os.listdir(path) if f.startswith(("wrfout_", "wrfrst_", "auxhist")) and fresh(f))
     print(f"cppwrf-run: done, {len(written)} file{'' if len(written) == 1 else 's'} written in {path}" +
           ("".join(f"\n  {f}" for f in written[:20])) + ("\n  ..." if len(written) > 20 else ""), flush=True)
     return 0

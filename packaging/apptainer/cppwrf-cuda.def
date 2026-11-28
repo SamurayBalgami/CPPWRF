@@ -16,7 +16,7 @@ Stage: build
         g++-14 cmake make libnetcdf-dev python3 python3-netcdf4 python3-numpy ca-certificates
     for f in "gpu-fp32 ON OFF" "gpu-fp64 ON ON" "cpu-fp64 OFF ON"; do
         set -- $f
-        cmake -S /src -B /build-$1 -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14 \
+        cmake -S /src -B /build-$1 -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14 \
             -DCMAKE_CUDA_HOST_COMPILER=g++-14 -DCMAKE_CUDA_ARCHITECTURES="$CUDA_ARCHS" \
             -DCPPWRF_ENABLE_CUDA=$2 -DCPPWRF_DOUBLE=$3 -DCPPWRF_NATIVE=OFF
         cmake --build /build-$1 -j "$(nproc)" --target cppwrf cppwrf_real

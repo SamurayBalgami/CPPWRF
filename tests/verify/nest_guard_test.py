@@ -9,7 +9,7 @@ On N3s (configs/real_n3_steps.ini, d02 at (40, 30), ratio 3) with d02 moved one 
  - the same nest without either starts (the check is not a blanket refusal of moving nests).
 In the FP32 build also: a nest of a nest whose time step rounds differently from WRF real*4's (d01 dt 20 s, ratios
 3, 3) is refused; in the FP64 build that configuration passes the check (domain 3 is not opened here: the time step
-check is in the nest specification, before any input is read).
+check is in the nest specification, before any input is read), also with d02's dt given as 6.666666667.
 
   nest_guard_test.py CPPWRF_BINARY WORK_DIR   (from the repository root; exit 77 without
                                               ${CPPWRF_WRF_RUNS}/run_N3s_r8/wrfinput_d01 or without NetCDF)
@@ -69,6 +69,13 @@ def main():
     msg = "differs from WRF real*4's (the parent's real dt / parent_time_step_ratio)"
     ok = (msg in out) == fp32 and rc != 0
     print(f"{'ok  ' if ok else 'FAIL'} deep_dt ({'FP32' if fp32 else 'FP64'}): exit {rc} "
+          f"{out.strip().splitlines()[-1:] if out.strip() else []}")
+    fails += not ok
+    # a [d02] dt equal to 20 / 3 within rounding (6.666666667): the exact quotient is kept, so the FP64 build does not
+    # stop with the FP32 build's time step error (it did: d02's dt replaced the quotient and d03's differed)
+    rc, out = run("deep_dt_rounded", [s if not s.startswith("d02.dt=") else "d02.dt=6.666666667" for s in deep])
+    ok = (msg in out) == fp32 and rc != 0
+    print(f"{'ok  ' if ok else 'FAIL'} deep_dt_rounded ({'FP32' if fp32 else 'FP64'}): exit {rc} "
           f"{out.strip().splitlines()[-1:] if out.strip() else []}")
     fails += not ok
     return 1 if fails else 0

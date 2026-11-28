@@ -2,6 +2,17 @@
 cmake_minimum_required(VERSION 3.24)
 project(test_phys_mp_thompson LANGUAGES C CXX)
 
+# a standalone build: the vendor of the rcpps tables as in tests/phys/CMakeLists.txt (the C++ drivers and WRF's side,
+# ctest's CPPWRF_LIBMVEC_VENDOR, take the same one); under tests/phys or the root the parent sets it
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+  set(CPPWRF_LIBMVEC_VENDOR intel CACHE STRING "CPU vendor whose libmvec results the tests reproduce: intel or amd")
+  if(CPPWRF_LIBMVEC_VENDOR STREQUAL "amd")
+    add_compile_definitions(CPPWRF_LIBMVEC_AMD)
+  elseif(NOT CPPWRF_LIBMVEC_VENDOR STREQUAL "intel")
+    message(FATAL_ERROR "CPPWRF_LIBMVEC_VENDOR must be intel or amd, not '${CPPWRF_LIBMVEC_VENDOR}'")
+  endif()
+endif()
+
 # CUDA drivers: standalone builds with a CUDA compiler, or CPPWRF builds with CPPWRF_ENABLE_CUDA
 set(THOMPSON_TEST_CUDA OFF)
 if(NOT DEFINED CPPWRF_ENABLE_CUDA OR CPPWRF_ENABLE_CUDA)

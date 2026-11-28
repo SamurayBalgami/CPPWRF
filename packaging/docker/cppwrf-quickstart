@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 
+# The image's entry point: `quickstart [flags]` runs the bundled GFS forecast; flags alone (docker run IMAGE --mode
+# gpu-fp64, the default CMD's arguments replaced) or nothing go to cppwrf-run; anything else is a command to run.
 case ${1:-} in
   quickstart) shift ;;
-  -*|'') ;;
+  -*|'') exec cppwrf-run "$@" ;;
   *) exec "$@" ;;
 esac
 

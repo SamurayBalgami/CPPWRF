@@ -283,15 +283,8 @@ bool mpi_start(int* argc, char*** argv) {
   std::atexit(at_exit);
   int n = 1;
   check(MPI_Comm_size(MPI_COMM_WORLD, &n), "MPI_Comm_size");
-  // a launcher that does not match the MPI library starts every process as a world of its own: each would run the
-  // whole case as one process and write the same files
-  if (n == 1) {
-    const char* e = std::getenv("CPPWRF_RANKS");
-    int p = 1, q = 1;
-    if (e && std::sscanf(e, "%dx%d", &p, &q) >= 1 && p * q > 1)
-      throw std::runtime_error(std::string("CPPWRF_RANKS=") + e + " but this process is the only MPI rank (does mpirun "
-                               "belong to the MPI library the build links?)");
-  }
+  // a launcher that does not match the MPI library starts every process as a world of its own: one process, so main's
+  // check_one_process refuses a layout of several ranks (run.ranks, CPPWRF_RANKS) after --version is answered
   return n > 1;
 }
 

@@ -3820,8 +3820,12 @@ class WrfTranslator:
             lines.append(f"[{sec}]")
             for k, v in sections[sec].items():
                 text = _format_num(v)
-                if "#" in text or ";" in text:  # the INI reader cuts a value at a comment character
-                    self.error(f"{sec}.{k} = '{text}': '#' and ';' cannot appear in a CPPWRF configuration value")
+                # the INI reader cuts a value at a comment character and ends it at a line break (${...} is kept: the
+                # translation writes ${CPPWRF_WRF_RUNS} itself; cppwrf-wrf refuses a run directory holding it)
+                bad = [c for c in ("#", ";", "\n", "\r") if c in text]
+                if bad:
+                    self.error(f"{sec}.{k} = {text!r}: {' and '.join(map(repr, bad))} cannot appear in a CPPWRF "
+                               "configuration value")
                 lines.append(f"{k} = {text}")
             lines.append("")
 

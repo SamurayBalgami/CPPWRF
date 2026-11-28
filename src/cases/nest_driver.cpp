@@ -12,6 +12,7 @@
 #include <mutex>
 #include <sstream>
 #include <stdexcept>
+#include <type_traits>
 
 #include "core/backend.hpp"
 #include "core/constants.hpp"
@@ -633,7 +634,7 @@ std::vector<NestDomainSpec> parse_nest_specs(const io::Config& root_cfg) {
       // 1); a deeper nest under a parent whose dt is not (d01 20 s, ratios 3, 3: real(20 / 9) != real(real(20 / 3) /
       // 3)) would run with a dt 1 ulp off WRF's in every scheme
       wrf_dt[id - 1] = (sp.parent_id == 1 ? real(parent_dt) : wrf_dt[sp.parent_id - 1]) / real(sp.parent_time_step_ratio);
-      if (wrf_dt[id - 1] != real(child_dt)) {
+      if (std::is_same_v<real, float> && wrf_dt[id - 1] != real(child_dt)) {  // the FP64 build keeps the exact dt
         if (!root_cfg.get_bool("cppwrf.allow_unverified", false))
           throw std::runtime_error(sp.tag + ": the FP32 build's time step (" + std::to_string(child_dt) +
                                    " s rounded to real) differs from WRF real*4's (the parent's real dt / "
@@ -714,6 +715,8 @@ std::vector<NestDomainSpec> parse_nest_specs(const io::Config& root_cfg) {
       else if (sub == "dt" && id >= 2 && std::abs(std::stod(val) - child_dt) > 1e-9 * child_dt)
         // WRF: a nest's time step is its parent's divided by parent_time_step_ratio (the namelist value is ignored)
         throw std::runtime_error(sp.tag + ".dt = " + val + " differs from the parent's dt / parent_time_step_ratio");
+      else if (sub == "dt" && id >= 2)
+        return;  // the same within rounding: the exact parent's dt / ratio (time.dt above) is kept
       else if (sub == "dt" || sub == "time_step_sound")
         ov.push_back("time." + sub + "=" + val);
       else if (sub == "out_interval" || sub == "diag_interval" || sub == "format" || sub == "out_dir" || sub == "restart_interval")
