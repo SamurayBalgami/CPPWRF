@@ -82,7 +82,10 @@ __global__ void k_run_bdy_view3d(KBdySlabView3D k, int npos, int nk, int width) 
   int pos = blockIdx.x * blockDim.x + threadIdx.x;
   int kk  = blockIdx.y * blockDim.y + threadIdx.y;
   int b   = blockIdx.z * blockDim.z + threadIdx.z;
-  if (pos < npos && kk < nk && b < width) k(pos, kk, b);
+  if (pos < npos && kk < nk && b < width) {
+    CPPWRF_KFUNCTOR(KBdySlabView3D, kl, k);  // the nvcc 13.1 workaround of src/core/backend.hpp
+    kl(pos, kk, b);
+  }
 }
 
 __global__ void k_run_copy_fcn(KCopyFcn k, int ci_start, int ci_end, int cj_start, int cj_end, int ck_start, int ck_end) {
