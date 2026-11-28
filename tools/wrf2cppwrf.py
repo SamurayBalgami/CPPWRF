@@ -780,7 +780,7 @@ NO_EFFECT_OPTIONS = {
     **{k: "observation nudging printouts only" for k in (
         "obs_ipf_errob", "obs_ipf_nudob", "obs_ipf_in4dob", "obs_ipf_init", "obs_npfi", "obs_prt_max")},
     "obs_rinsig": "not used by WRF 4.8's observation nudging", "fdda_start": "not used by WRF 4.8's observation nudging",
-    **{k: "grid_fdda = 1 only" for k in (
+    **{k: "grid_fdda = 1 / 2 only" for k in (
         "gfdda_inname", "io_form_gfdda", "gfdda_interval", "gfdda_interval_d", "gfdda_interval_h", "gfdda_interval_m",
         "gfdda_interval_s", "gfdda_interval_y", "gfdda_begin_y", "gfdda_begin_d", "gfdda_begin_h", "gfdda_begin_m",
         "gfdda_begin_s", "gfdda_end_y", "gfdda_end_d", "gfdda_end_h", "gfdda_end_m", "gfdda_end_s", "guv", "gt", "gq",
@@ -1221,6 +1221,11 @@ class WrfTranslator:
             for k, df in SPNUDGING_OPTIONS:
                 fd[k] = self.get_dom_opt("fdda", k, 0, df, fallback_d0=False)
             fd["ktrop"] = self.get_opt("fdda", "ktrop", 0)
+            self.notice("grid_fdda = 2 (spectral nudging): CPPWRF's FP32 build only (WRF's -r8 build passes real(8) "
+                        "arrays to FFTPACK5's real(kind=4) routines and stops). The water vapor differences are "
+                        "filtered as in WRF's dmpar build; WRF's serial build leaves them unfiltered (its STUBMPI "
+                        "transposes are empty): for that build's result set the CPPWRF-only key "
+                        "fdda.spnudging_serial_q = true (cppwrf-wrf --set fdda.spnudging_serial_q=true).")
         sections["fdda"] = fd
         for d in range(1, n):
             tag = f"d{d + 1:02d}"

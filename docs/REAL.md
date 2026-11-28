@@ -1,7 +1,7 @@
 # cppwrf_real: WRF real.exe in C++
 
 `cppwrf_real` makes `wrfinput_d0N` and `wrfbdy_d01` (and `wrflowinp_d0N` with `sst_update = 1`, `wrffdda_d0N`
-with `grid_fdda = 1`) from
+with `grid_fdda = 1` or `2`) from
 WPS `met_em` files, as WRF v4.8.0's
 `real.exe` does. Its output files are identical to real.exe's: every value (tolerance 0, for the
 default single-precision build and the `-r8` build), the variable list and order, dimensions, types,

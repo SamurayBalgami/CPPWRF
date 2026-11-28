@@ -76,6 +76,13 @@ running.
 
 ## What differs
 
+- **Spectral nudging (`grid_fdda = 2`).** It runs in CPPWRF's FP32 builds only (`cpu-fp32`, `gpu-fp32`), identical
+  to WRF real*4. WRF 4.8.0's -r8 build passes real(8) arrays to FFTPACK5's real(kind=4) routines
+  (external/fftpack/fftpack5), so its spectral nudging gives NaN tendencies and wrf.exe stops; CPPWRF's FP64 builds
+  refuse the option with that reason. The water-vapor differences are filtered as in WRF's dmpar build. WRF's serial
+  build leaves them unfiltered (its `#ifdef DM_PARALLEL` q block calls the empty STUBMPI transposes); for that build's
+  result set the CPPWRF-only key `fdda.spnudging_serial_q = true` (`cppwrf-wrf --set fdda.spnudging_serial_q=true`).
+  Spectral nudging runs on domain 1, without tiles or MPI ranks.
 - **Parallelism.** A CPPWRF process uses OpenMP threads on the CPU, or one GPU. MPI ranks (`-DCPPWRF_MPI=ON`,
   docs/MPI.md) are proved on one machine only, so a domain must fit in one machine's memory, or in its GPUs'
   (`cppwrf-fit` estimates it). The CPU result does not depend on
@@ -310,7 +317,7 @@ WRF reads them but they do not change the run here (WPS / real.exe options, infr
 | `do_coriolis` | not used by wrf.exe |
 | `do_curvature` | not used by wrf.exe |
 | `do_gradp` | not used by wrf.exe |
-| `dtramp_min` | grid_fdda = 1 only |
+| `dtramp_min` | grid_fdda = 1 / 2 only |
 | `dx` | Grid spacing (real case: the namelist value, checked against wrfinput as input_wrf does) |
 | `dy` | Grid spacing (real case: the namelist value, checked against wrfinput as input_wrf does) |
 | `dzbot` | real.exe vertical level generation (eta levels read from wrfinput_d01) |
@@ -332,47 +339,47 @@ WRF reads them but they do not change the run here (WPS / real.exe options, infr
 | `fdda_end` | obs_nudge_opt = 1 only |
 | `fdda_start` | not used by WRF 4.8's observation nudging |
 | `feedback` | Two-way nesting feedback |
-| `fgdt` | grid_fdda = 1 only |
-| `fgdtzero` | grid_fdda = 1 only |
+| `fgdt` | grid_fdda = 1 / 2 only |
+| `fgdtzero` | grid_fdda = 1 / 2 only |
 | `force_sfc_in_vinterp` | real.exe only |
 | `frames_per_outfile` | Frame count per NetCDF file handled by output format |
-| `gfdda_begin_d` | grid_fdda = 1 only |
-| `gfdda_begin_h` | grid_fdda = 1 only |
-| `gfdda_begin_m` | grid_fdda = 1 only |
-| `gfdda_begin_s` | grid_fdda = 1 only |
-| `gfdda_begin_y` | grid_fdda = 1 only |
-| `gfdda_end_d` | grid_fdda = 1 only |
-| `gfdda_end_h` | grid_fdda = 1 only |
-| `gfdda_end_m` | grid_fdda = 1 only |
-| `gfdda_end_s` | grid_fdda = 1 only |
-| `gfdda_end_y` | grid_fdda = 1 only |
-| `gfdda_inname` | grid_fdda = 1 only |
-| `gfdda_interval` | grid_fdda = 1 only |
-| `gfdda_interval_d` | grid_fdda = 1 only |
-| `gfdda_interval_h` | grid_fdda = 1 only |
-| `gfdda_interval_m` | grid_fdda = 1 only |
-| `gfdda_interval_s` | grid_fdda = 1 only |
-| `gfdda_interval_y` | grid_fdda = 1 only |
+| `gfdda_begin_d` | grid_fdda = 1 / 2 only |
+| `gfdda_begin_h` | grid_fdda = 1 / 2 only |
+| `gfdda_begin_m` | grid_fdda = 1 / 2 only |
+| `gfdda_begin_s` | grid_fdda = 1 / 2 only |
+| `gfdda_begin_y` | grid_fdda = 1 / 2 only |
+| `gfdda_end_d` | grid_fdda = 1 / 2 only |
+| `gfdda_end_h` | grid_fdda = 1 / 2 only |
+| `gfdda_end_m` | grid_fdda = 1 / 2 only |
+| `gfdda_end_s` | grid_fdda = 1 / 2 only |
+| `gfdda_end_y` | grid_fdda = 1 / 2 only |
+| `gfdda_inname` | grid_fdda = 1 / 2 only |
+| `gfdda_interval` | grid_fdda = 1 / 2 only |
+| `gfdda_interval_d` | grid_fdda = 1 / 2 only |
+| `gfdda_interval_h` | grid_fdda = 1 / 2 only |
+| `gfdda_interval_m` | grid_fdda = 1 / 2 only |
+| `gfdda_interval_s` | grid_fdda = 1 / 2 only |
+| `gfdda_interval_y` | grid_fdda = 1 / 2 only |
 | `gph` | spectral nudging (grid_fdda = 2) only |
-| `gq` | grid_fdda = 1 only |
+| `gq` | grid_fdda = 1 / 2 only |
 | `gq_sfc` | surface analysis nudging (grid_sfdda) only |
 | `grid_id` | Domain grid hierarchy identifier |
-| `gt` | grid_fdda = 1 only |
+| `gt` | grid_fdda = 1 / 2 only |
 | `gt_sfc` | surface analysis nudging (grid_sfdda) only |
-| `guv` | grid_fdda = 1 only |
+| `guv` | grid_fdda = 1 / 2 only |
 | `guv_sfc` | surface analysis nudging (grid_sfdda) only |
 | `h_sca_adv_order` | Scalar horizontal advection order (equal to h_mom_adv_order on every domain in CPPWRF) |
 | `hybrid_opt` | Real case hybrid coordinate flag read directly from wrfinput_d01 global attribute |
 | `i_parent_start` | Domain nesting starting index |
 | `if_no_pbl_nudging_ph` | spectral nudging (grid_fdda = 2) only |
-| `if_no_pbl_nudging_q` | grid_fdda = 1 only |
-| `if_no_pbl_nudging_t` | grid_fdda = 1 only |
-| `if_no_pbl_nudging_uv` | grid_fdda = 1 only |
-| `if_ramping` | grid_fdda = 1 only |
+| `if_no_pbl_nudging_q` | grid_fdda = 1 / 2 only |
+| `if_no_pbl_nudging_t` | grid_fdda = 1 / 2 only |
+| `if_no_pbl_nudging_uv` | grid_fdda = 1 / 2 only |
+| `if_ramping` | grid_fdda = 1 / 2 only |
 | `if_zfac_ph` | spectral nudging (grid_fdda = 2) only |
-| `if_zfac_q` | grid_fdda = 1 only |
-| `if_zfac_t` | grid_fdda = 1 only |
-| `if_zfac_uv` | grid_fdda = 1 only |
+| `if_zfac_q` | grid_fdda = 1 / 2 only |
+| `if_zfac_t` | grid_fdda = 1 / 2 only |
+| `if_zfac_uv` | grid_fdda = 1 / 2 only |
 | `ifsnow` | Snow effects flag (used by the slab LSM only) |
 | `ignore_iofields_warning` | read by the history output from namelist.input |
 | `input_from_file` | Real case initialization always reads wrfinput |
@@ -380,15 +387,15 @@ WRF reads them but they do not change the run here (WPS / real.exe options, infr
 | `interp_type` | real.exe only |
 | `interval_seconds` | Lateral boundary interval (read directly from wrfbdy_d01 NetCDF in real case) |
 | `io_form_auxinput4` | wrflowinp format (NetCDF); used with sst_update = 1 |
-| `io_form_gfdda` | grid_fdda = 1 only |
+| `io_form_gfdda` | grid_fdda = 1 / 2 only |
 | `io_form_restart` | No restart files (restart_interval = 0) |
 | `io_form_sgfdda` | surface analysis nudging (grid_sfdda) only |
 | `iofields_filename` | Custom NetCDF field selection (handled by WrfHistory via output.wrf_namelist) |
 | `j_parent_start` | Domain nesting starting index |
 | `k_zfac_ph` | spectral nudging (grid_fdda = 2) only |
-| `k_zfac_q` | grid_fdda = 1 only |
-| `k_zfac_t` | grid_fdda = 1 only |
-| `k_zfac_uv` | grid_fdda = 1 only |
+| `k_zfac_q` | grid_fdda = 1 / 2 only |
+| `k_zfac_t` | grid_fdda = 1 / 2 only |
+| `k_zfac_uv` | grid_fdda = 1 / 2 only |
 | `ktrop` | spectral nudging (grid_fdda = 2) only |
 | `lagrange_order` | real.exe only |
 | `linear_interp` | real.exe only |
