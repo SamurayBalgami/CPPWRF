@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Drop-in wrf.exe and real.exe: cppwrf-wrf, cppwrf-realexe and cppwrf-check.
+"""Drop-in wrf.exe and real.exe: cppwrf-wrf, cppwrf-realexe, cppwrf-check, and cppwrf-run for both in one command.
 
 Run inside a WRF run directory, cppwrf-wrf reads namelist.input there, translates it with tools/wrf2cppwrf.py, runs
 the model and writes WRF's files (wrfout_d0N_<date>, wrfrst_d0N_<date>, auxhist3_d0N_<date>, by history_outname,
@@ -357,6 +357,176 @@ def realexe_main(argv: Optional[Sequence[str]] = None) -> int:
         return 0
     finally:
         logs.close()
+
+
+# -----------------------------------------------------------------------------------------------------------------
+# cppwrf-run: one command for a WRF run directory (real.exe when only met_em files are there, then wrf.exe)
+
+def gpu_visible() -> bool:
+    """A CUDA or ROCm GPU this process can use: nvidia-smi -L / rocm-smi lists one (CUDA_VISIBLE_DEVICES='' or -1
+    and HIP_VISIBLE_DEVICES='' or -1 hide them, as they do for the model)."""
+    hidden = ("", "-1")
+    if os.environ.get("CUDA_VISIBLE_DEVICES", "x") not in hidden:
+        try:
+            out = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, timeout=20).stdout
+            if any(ln.startswith("GPU ") for ln in out.splitlines()):
+                return True
+        except (OSError, subprocess.SubprocessError):
+            pass
+    if os.environ.get("HIP_VISIBLE_DEVICES", "x") not in hidden and os.path.exists("/dev/kfd"):
+        try:
+            out = subprocess.run(["rocm-smi", "--showid"], capture_output=True, text=True, timeout=20).stdout
+            if "GPU[" in out:
+                return True
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return False
+
+
+# the order cppwrf-run picks a build in: on a GPU the WRF real*4 build (CPPWRF's FP32 identity build) first, as the
+# CUDA image does; without one the CPU FP64 build (WRF real*8), as the CPU image does
+GPU_ORDER = ("gpu-fp32", "gpu-fp64")
+CPU_ORDER = ("cpu-fp64", "cpu-fp32")
+
+
+def auto_mode() -> "tuple[str, str]":
+    """(mode, why) for cppwrf-run without --mode. Raises Fatal when no usable build is installed."""
+    found = {}
+    for b in _locate.model_binaries():
+        m = _locate.mode_of(b)
+        if m and m not in found:
+            found[m] = b
+    if not found:
+        raise Fatal("no cppwrf binary found (build CPPWRF, install it, or set CPPWRF_EXE)")
+    gpu = gpu_visible()
+    order = (GPU_ORDER + CPU_ORDER) if gpu else CPU_ORDER
+    for m in order:
+        if m in found:
+            why = "a GPU is visible" if gpu and m in GPU_ORDER else (
+                "no GPU is visible" if not gpu else "a GPU is visible but no GPU build is installed")
+            return m, why
+    raise Fatal("only GPU builds are installed (" + ", ".join(sorted(found)) + ") and no GPU is visible "
+                "(nvidia-smi -L lists none); run on a GPU machine (docker: --gpus all) or install a CPU build")
+
+
+def inputs_of(run_dir: str, met_dir: str) -> "tuple[bool, bool, str, str]":
+    """(model inputs there, met_em files there, the first wrfinput name, the first met_em name)."""
+    nml = nlm.read(os.path.join(run_dir, "namelist.input"))
+    start = nlm.start_date(nml)
+    wrfinput = os.path.join(run_dir, "wrfinput_d01")
+    specified = bool(nlm.get(nml, "bdy_control", "specified", False))
+    ideal_case = nlm.get(nml, "ideal", "ideal_case", None)
+    if (ideal_case is not None and int(ideal_case) != 0) or (ideal_case is None and not specified):
+        # an idealized case: CPPWRF runs WRF's ideal.exe itself (input_sounding), no real.exe step
+        return True, False, "wrfinput_d01", nlm.stream_filename("met_em.d<domain>.<date>.nc", 1, start)
+    wrfbdy = os.path.join(run_dir, "wrfbdy_d01")
+    model_ready = os.path.exists(wrfinput) and (os.path.exists(wrfbdy) or not specified)
+    met = nlm.stream_filename("met_em.d<domain>.<date>.nc", 1, start)
+    return model_ready, os.path.exists(os.path.join(met_dir, met)), "wrfinput_d01" + (
+        " and wrfbdy_d01" if specified else ""), met
+
+
+def run_main(argv: Optional[Sequence[str]] = None) -> int:
+    ap = argparse.ArgumentParser(
+        prog="cppwrf-run",
+        description="Run a WRF case with CPPWRF in one command. PATH is a WRF run directory or its namelist.input "
+                    "(default: the current directory). With wrfinput_d01 / wrfbdy_d01 there it runs the model "
+                    "(as wrf.exe); with only the met_em files of metgrid.exe it makes them first (as real.exe). "
+                    "It picks the build (a GPU build when a GPU is visible, else the CPU build; --mode chooses), "
+                    "writes WRF's wrfout / wrfrst files and rsl logs in the directory, and stops with the option's "
+                    "name if namelist.input uses an option CPPWRF does not port.")
+    ap.add_argument("path", nargs="?", default=".", help="the run directory or its namelist.input")
+    ap.add_argument("--mode", choices=list(_locate.MODES), help="the build to run (default: chosen as above)")
+    ap.add_argument("--exe", help="the cppwrf binary to run (its mode follows from it; cppwrf_real is looked for "
+                                  "next to it)")
+    ap.add_argument("--threads", type=int, help="OpenMP threads (default: OMP_NUM_THREADS or all)")
+    ap.add_argument("--met-dir", help="the directory of the met_em files (default: the run directory)")
+    ap.add_argument("--real", choices=["auto", "always", "never"], default="auto",
+                    help="the real.exe step: auto (only when wrfinput_d01 is missing and met_em files are there; "
+                         "default), always (remake wrfinput / wrfbdy from the met_em files), never")
+    ap.add_argument("--set", action="append", default=[], metavar="SECTION.KEY=VALUE",
+                    help="an extra CPPWRF configuration key for the model (advanced; repeatable)")
+    ap.add_argument("--echo", action="store_true", help="also print the logs on the terminal")
+    ap.add_argument("--dry-run", action="store_true", help="say what would run, run nothing")
+    ap.add_argument("--version", action="version", version=f"cppwrf-run {__version__}")
+    a = ap.parse_args(argv)
+
+    def fail(msg: str, status: int = 1) -> int:
+        sys.stderr.write(f"cppwrf-run: {msg}\n")
+        return status
+
+    path = os.path.abspath(a.path)
+    if os.path.isfile(path):
+        if os.path.basename(path) != "namelist.input":
+            return fail(f"{path}: give the run directory or its namelist.input (WRF reads namelist.input; copy or "
+                        "link your namelist to that name)", 2)
+        path = os.path.dirname(path)
+    if not os.path.isdir(path):
+        return fail(f"{path}: no such directory", 2)
+    if not os.path.isfile(os.path.join(path, "namelist.input")):
+        return fail(f"namelist.input not found in {path} (cppwrf-run runs in a WRF run directory)", 2)
+    met_dir = os.path.abspath(a.met_dir or path)
+
+    # the namelist first: an option CPPWRF does not port stops here, with its name, before anything runs
+    try:
+        res = nlm.check(os.path.join(path, "namelist.input"))
+    except Exception as e:  # noqa: BLE001 - the parser's message names the line
+        return fail(f"ERROR reading namelist.input: {e}")
+    if not res.ok:
+        sys.stderr.write("cppwrf-run: CPPWRF does not port these options of namelist.input:\n"
+                         + nlm.format_check(res, errors_only=True) + "\n"
+                         "(cppwrf-check namelist.input lists every option)\n")
+        return 1
+
+    try:
+        if a.exe:
+            mode, why = _locate.mode_of(os.path.abspath(a.exe)), "--exe"
+            if not mode:
+                raise Fatal(f"{a.exe} is not a cppwrf binary")
+            os.environ.setdefault("CPPWRF_BIN_DIR", os.path.dirname(os.path.abspath(a.exe)))
+        else:
+            mode, why = (a.mode, "--mode") if a.mode else auto_mode()
+        model_ready, met_there, wrfin, met_first = inputs_of(path, met_dir)
+    except Fatal as e:
+        return fail(str(e), e.status)
+    except Exception as e:  # noqa: BLE001
+        return fail(f"ERROR reading namelist.input: {e}")
+    do_real = a.real == "always" or (a.real == "auto" and not model_ready and met_there)
+    if a.real == "always" and not met_there:
+        return fail(f"--real always: {met_first} not found in {met_dir}")
+    if not do_real and not model_ready:
+        return fail(f"no model input in {path}: neither {wrfin} (real.exe's output) nor {met_first} "
+                    f"(metgrid.exe's output{', in --met-dir' if a.met_dir else ''}) is there")
+    precision = "float" if mode.endswith("fp32") else "double"
+    steps = (["real (cppwrf-realexe, " + precision + ", met_em from " + met_dir + ")"] if do_real else []) + \
+        [f"model (cppwrf-wrf --mode {mode})"]
+    print(f"cppwrf-run: {path}\n  build: {mode} ({why})\n  steps: " + "; then ".join(steps), flush=True)
+    if a.dry_run:
+        return 0
+
+    if do_real:
+        rargs = ["--dir", path, "--precision", precision] + (["--met-dir", met_dir] if a.met_dir else []) + \
+            (["--echo"] if a.echo else [])
+        rc = realexe_main(rargs)
+        if rc != 0:
+            return fail(f"the real step failed (exit {rc}); see {os.path.join(path, 'rsl.error.0000')}", rc)
+        os.makedirs(os.path.join(path, WORK), exist_ok=True)
+        for f in ("rsl.out.0000", "rsl.error.0000"):  # wrf.exe's logs take these names next, as in WRF
+            src = os.path.join(path, f)
+            if os.path.exists(src):
+                os.replace(src, os.path.join(path, WORK, "real." + f))
+    t0 = datetime.datetime.now().timestamp()
+    wargs = ["--dir", path] + (["--exe", os.path.abspath(a.exe)] if a.exe else ["--mode", mode]) + (["--threads", str(a.threads)] if a.threads else []) + \
+        sum((["--set", s] for s in a.set), []) + (["--echo"] if a.echo else [])
+    rc = wrf_main(wargs)
+    if rc != 0:
+        return fail(f"the model failed (exit {rc}); see {os.path.join(path, 'rsl.error.0000')}", rc)
+    written = sorted(f for f in os.listdir(path)
+                     if f.startswith(("wrfout_", "wrfrst_", "auxhist")) and
+                     os.path.getmtime(os.path.join(path, f)) >= t0 - 1)
+    print(f"cppwrf-run: done, {len(written)} files written in {path}" +
+          ("".join(f"\n  {f}" for f in written[:20])) + ("\n  ..." if len(written) > 20 else ""), flush=True)
+    return 0
 
 
 # -----------------------------------------------------------------------------------------------------------------

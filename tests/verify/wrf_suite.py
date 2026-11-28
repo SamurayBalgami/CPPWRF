@@ -116,15 +116,33 @@ def dropin_spec(cfg, sets):
     return src, nl_dir, [x.split("=", 1)[1] for x in sets if x.startswith("suite.dropin_link=")]
 
 
+# real.exe's outputs: not linked into a cppwrf-run case that starts from met_em files (suite.dropin_met=DIR)
+REAL_OUTPUT = re.compile(r"(wrfinput|wrfbdy|wrflowinp|wrffdda)_d\d\d(_.*)?")
+
+
+def dropin_met(sets):
+    """suite.dropin_met=DIR: run cppwrf-run (real.exe's step from DIR's met_em files, then the model) instead of
+    cppwrf-wrf on the run directory's wrfinput / wrfbdy."""
+    return next((x.split("=", 1)[1] for x in sets if x.startswith("suite.dropin_met=")), None)
+
+
 def dropin_run(binary, cfg, sets, out):
     """cppwrf-wrf --exe binary in `out`, a WRF-style run directory made from the case's sources (dropin_spec); the
-    --set list (without suite.*) is passed on. (exit status, the end of rsl.error.0000 or the tool's output)."""
+    --set list (without suite.*) is passed on. With suite.dropin_run=1 the one-command tool cppwrf-run runs it
+    instead, and with suite.dropin_met=DIR cppwrf-run starts from DIR's met_em files (real.exe's outputs are not
+    linked). (exit status, the end of rsl.error.0000 or the tool's output)."""
     src, nl_dir, links = dropin_spec(cfg, sets)
+    met = dropin_met(sets)
+    tool = "cppwrf-run" if met or "suite.dropin_run=1" in sets else "cppwrf-wrf"
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(out)
     for f in sorted(os.listdir(src)):
-        if not DROPIN_OUTPUT.fullmatch(f):
+        if not DROPIN_OUTPUT.fullmatch(f) and not (met and REAL_OUTPUT.fullmatch(f)):
             os.symlink(os.path.realpath(os.path.join(src, f)), os.path.join(out, f))
+    if met:
+        for f in sorted(os.listdir(met)):
+            if f.startswith("met_em.") and not os.path.lexists(os.path.join(out, f)):
+                os.symlink(os.path.realpath(os.path.join(met, f)), os.path.join(out, f))
     for f in sorted(os.listdir(nl_dir)):
         if f == "namelist.input" or f.endswith(".txt"):
             if os.path.lexists(os.path.join(out, f)):
@@ -132,7 +150,10 @@ def dropin_run(binary, cfg, sets, out):
             shutil.copyfile(os.path.join(nl_dir, f), os.path.join(out, f))
     for f in links:
         os.symlink(os.path.realpath(f), os.path.join(out, os.path.basename(f)))
-    cmd = [sys.executable, os.path.join(REPO, "tools", "cppwrf-wrf"), "--exe", binary, "--dir", out]
+    if tool == "cppwrf-run":
+        cmd = [sys.executable, os.path.join(REPO, "tools", "cppwrf-run"), out, "--exe", binary]
+    else:
+        cmd = [sys.executable, os.path.join(REPO, "tools", "cppwrf-wrf"), "--exe", binary, "--dir", out]
     for x in sets:
         if not x.startswith("suite."):
             cmd += ["--set", x]
@@ -142,6 +163,12 @@ def dropin_run(binary, cfg, sets, out):
     log = open(rsl_err).read() if os.path.exists(rsl_err) else r.stdout + r.stderr
     if r.returncode == 0 and not (os.path.exists(rsl_out) and "SUCCESS COMPLETE WRF" in open(rsl_out).read()):
         return 1, "exit status 0 without SUCCESS COMPLETE WRF in rsl.out.0000"
+    if r.returncode == 0 and met:
+        real_out = os.path.join(out, "cppwrf_work", "real.rsl.out.0000")
+        if not (os.path.exists(real_out) and "SUCCESS COMPLETE REAL_EM" in open(real_out).read()):
+            return 1, "cppwrf-run: no SUCCESS COMPLETE REAL_EM in cppwrf_work/real.rsl.out.0000"
+        if any(REAL_OUTPUT.fullmatch(f) and os.path.islink(os.path.join(out, f)) for f in os.listdir(out)):
+            return 1, "cppwrf-run: a real.exe output was linked, not made from the met_em files"
     return r.returncode, log
 
 
@@ -1710,7 +1737,9 @@ def main():
                 b2, w2 = wrfrst_case(refs, out, cfg, sets)
                 bad, what = bad + b2, f"{what}, {w2}"
             done(out, not bad)
-            return not bad, (f"{'PASS' if not bad else 'FAIL'}  {name:22s} t={t:g}s exact (cppwrf-wrf): {what}"
+            tool = "cppwrf-run, met_em -> real -> model" if dropin_met(sets) else (
+                "cppwrf-run" if "suite.dropin_run=1" in sets else "cppwrf-wrf")
+            return not bad, (f"{'PASS' if not bad else 'FAIL'}  {name:22s} t={t:g}s exact ({tool}): {what}"
                              + (f"  [{'; '.join(x[:300] for x in bad[:6])}{' ...' if len(bad) > 6 else ''}]" if bad else ""))
         mid = restart_at(sets)
         rst_check = wrfrst_check(sets)
