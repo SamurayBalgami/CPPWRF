@@ -89,6 +89,14 @@ struct KDiagNwp {
   View2<real> wspd10max, up_heli_max, w_up_max, w_dn_max, w_mean, grpl_max, refd_max, hail_maxk1, hail_max2d,
       w_colmean, numcolpts, grpl_colint;
   HailParams hp;
+  // the hail-size bins (kNwpDg, kNwpDt), copied into the kernel's arguments (the device has no host constexpr arrays)
+  double dg[50], dtg[50];
+  void set_bins() {
+    for (int n = 0; n < 50; ++n) {
+      dg[n] = kNwpDg[n];
+      dtg[n] = kNwpDt[n];
+    }
+  }
   real g;
   int nz, idump;
   bool reset, mean_div, has_qg, has_ng;
@@ -177,17 +185,17 @@ struct KDiagNwp {
       double sum_ng = 0, sum_t = 0;
       int ng = 50;  // Fortran DO ng = ngbins, 1, -1 with EXIT: 0 when the loop ends
       for (; ng >= 1; --ng) {
-        const double dg = kNwpDg[ng - 1];
-        const double f_d = n0_g * rpow(dg, double(hp.xmu_g)) * rexp(-lamg * dg) * kNwpDt[ng - 1];
+        const double d = dg[ng - 1];
+        const double f_d = n0_g * rpow(d, double(hp.xmu_g)) * rexp(-lamg * d) * dtg[ng - 1];
         sum_ng = sum_ng + f_d;
         if (sum_ng > thresh_conc) break;
         sum_t = sum_ng;
       }
       double hail_max;
       if (ng >= 50) {
-        hail_max = kNwpDg[49];
-      } else if (kNwpDg[ng] > 1.E-3) {  // xxDg(ng+1): ng >= 1 here (xxDg(1) < 1e-3)
-        hail_max = kNwpDg[ng - 1] - (sum_ng - thresh_conc) / (sum_ng - sum_t) * (kNwpDg[ng - 1] - kNwpDg[ng]);
+        hail_max = dg[49];
+      } else if (dg[ng] > 1.E-3) {  // xxDg(ng+1): ng >= 1 here (xxDg(1) < 1e-3)
+        hail_max = dg[ng - 1] - (sum_ng - thresh_conc) / (sum_ng - sum_t) * (dg[ng - 1] - dg[ng]);
       } else {
         hail_max = 1.E-4;
       }

@@ -95,6 +95,7 @@ int main(int argc, char** argv) {
     d.w_mean = o[4].view(); d.grpl_max = o[5].view(); d.refd_max = o[6].view(); d.hail_maxk1 = o[7].view();
     d.hail_max2d = o[8].view(); d.w_colmean = o[10].view(); d.numcolpts = o[11].view(); d.grpl_colint = o[12].view();
     d.hp = nwp::hail_params(mp);
+    d.set_bins();
     d.g = real(9.81);
     d.nz = nz;
     d.idump = nwp::idump(hist, real(g.dt));

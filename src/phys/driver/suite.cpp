@@ -1687,6 +1687,7 @@ void PhysicsSuite::nwp_diagnostics(const dyn::State& s, const dyn::BaseState& b,
   k.hail_maxk1 = hail_maxk1.view(); k.hail_max2d = hail_max2d.view(); k.w_colmean = w_colmean.view();
   k.numcolpts = numcolpts.view(); k.grpl_colint = grpl_colint.view();
   k.hp = nwp::hail_params(o_.nwp_mp_physics);  // mp_select
+  k.set_bins();
   k.g = real(cst::g);
   k.nz = g.nz;
   k.idump = idump;
