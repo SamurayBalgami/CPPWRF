@@ -418,6 +418,8 @@ Model Model::build(const io::Config& cfg) {
     pp.force_read_thompson = cfg.get_bool("phys.force_read_thompson", false);
     // REFL_10CM (WSM6, Thompson; Kessler and no microphysics leave it 0)
     pp.do_radar_ref = int(cfg.get_int("phys.do_radar_ref", 0));
+    // check_a_mundo (module_check_a_mundo.F:2119): nwp_diagnostics = 1 sets do_radar_ref = 1
+    if (cfg.get_int("phys.nwp_diagnostics", 0) == 1) pp.do_radar_ref = 1;
     if (pp.do_radar_ref != 0 && pp.do_radar_ref != 1) throw std::runtime_error("phys.do_radar_ref must be 0 or 1");
     // phy_init: has_reqc = has_reqi = has_reqs = 1 with use_mp_re = 1, RRTMG LW + SW and WSM6 or Thompson
     pp.microp_re = cfg.get_int("phys.use_mp_re", 1) == 1 && cfg.get_int("phys.ra_lw_physics", 0) == 4 &&
@@ -534,10 +536,31 @@ Model Model::build(const io::Config& cfg) {
         throw std::runtime_error("phys.output_diagnostics: phys.auxhist3_interval must be a multiple of time.dt and "
                                  "time.dt whole seconds");
     }
-    // module_diag_nwp.F (nwp_diagnostics = 1) needs the radar reflectivity (check_a_mundo sets do_radar_ref = 1)
-    if (cfg.get_int("phys.nwp_diagnostics", 0) != 0)
-      throw std::runtime_error("phys.nwp_diagnostics = 1 (WSPD10MAX, UP_HELI_MAX, ..., REFD_MAX with do_radar_ref = 1) "
-                               "is not ported");
+    // nwp_diagnostics = 1 (module_diag_nwp.F diagnostic_output_nwp, cal_helicity; check_a_mundo sets
+    // do_radar_ref = 1, so the microphysics must have REFL_10CM)
+    if (const int nwp = int(cfg.get_int("phys.nwp_diagnostics", 0)); nwp != 0) {
+      if (nwp != 1) throw std::runtime_error("phys.nwp_diagnostics: 0 or 1, not " + std::to_string(nwp));
+      if (!m.suite)
+        throw std::runtime_error("phys.nwp_diagnostics = 1 without surface-layer, land-surface, PBL or cumulus "
+                                 "physics is not supported");
+      // idump = (history_interval*60.)/dt: WRF divides by it (MOD) and stops with history_interval 0
+      if (cfg.get_int("phys.nwp_history_interval", 0) <= 0)
+        throw std::runtime_error("phys.nwp_diagnostics = 1 needs phys.nwp_history_interval > 0 (WRF's namelist "
+                                 "history_interval in minutes; WRF's idump = history_interval*60/dt would be 0)");
+      if (int((double(cfg.get_int("phys.nwp_history_interval", 0)) * 60.0) / g.dt) <= 0)
+        throw std::runtime_error("phys.nwp_diagnostics = 1: phys.nwp_history_interval * 60 / time.dt is 0");
+      if (g.bc_x != BC::Specified || g.bc_y != BC::Specified)
+        throw std::runtime_error("phys.nwp_diagnostics = 1 is ported for specified (real-data) boundaries only "
+                                 "(cal_helicity's other boundary branches)");
+      if (tile::options(cfg.get_string("run.tiles", "1")).on() || !cfg.get_string("run.ranks", "").empty())
+        throw std::runtime_error("phys.nwp_diagnostics = 1 with run.tiles or run.ranks is not supported (cal_helicity "
+                                 "reads two-point neighbourhoods of the patch's halo)");
+      const int mp = int(cfg.get_int("phys.mp_physics", 0));
+      if (mp == 8 || mp == 28)
+        throw std::runtime_error("phys.nwp_diagnostics = 1 with mp_physics = " + std::to_string(mp) +
+                                 " (Thompson) is not ported: calc_refl10cm's lowest-level reflectivity between "
+                                 "history steps (ke_diag = kms)");
+    }
     if (m.bc) m.rk->set_lateral_bc(m.bc.get());
     if (dc.on()) {
       m.diff = std::make_unique<dyn::DiffusionDriver>(g, dc);

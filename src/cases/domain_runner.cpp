@@ -1323,7 +1323,11 @@ void DomainRunner::before_step(long n) {
   // alarm rings at the end of step n
   if (m_.suite) m_.suite->restart_flag = rst_due(n);
   // solve_em: diag_flag = Is_alarm_tstep(history alarm): the microphysics computes REFL_10CM in this step
-  if (m_.rk && m_.rk->physics()) m_.rk->physics()->diagflag = hist_due(n);
+  // (nwp_diagnostics = 1: diag_flag every step, ke_diag the whole column only at history steps)
+  if (m_.rk && m_.rk->physics()) {
+    m_.rk->physics()->diagflag = hist_due(n) || (m_.suite && m_.suite->options().nwp_diagnostics == 1);
+    m_.rk->physics()->diag_full = hist_due(n);
+  }
   if (m_.before_step) m_.before_step(n);
 #ifdef CPPWRF_HAVE_NETCDF
   // sst_update: med_before_solve_io reads auxinput4 after the history output when its alarm rings

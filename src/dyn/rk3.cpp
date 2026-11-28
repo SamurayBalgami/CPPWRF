@@ -127,6 +127,7 @@ void RK3::step(State& s, Tendencies& t, const BaseState& b) {
     }
     if (rk == 1) vmdump::on() = vm_step_ == vm_dump_step();
     if (rk == 1 && dd_) dd_->prepare(s, b);  // first_rk_step_part2: metrics, deformation, K
+    if (rk == 1 && cp_) cp_->nwp_helicity(s, b, dd_);  // first_rk_step_part2: cal_helicity (nwp_diagnostics)
     large_.tendencies(s, t, b, rk);  // part2 (diffusion, update_phy_ten) + rk_tendency
     if (on_cfl) {  // w_damp's CFL maxima of this stage (solve_em.F:919-934)
       real vert, horiz;
@@ -189,6 +190,7 @@ void RK3::step(State& s, Tendencies& t, const BaseState& b) {
   // solve_em: "reset surface w for consistency" (kinematic condition from the new u, v)
   if (!b.ht.uniform()) set_w_surface(s.w_2, s.u_2, s.v_2, b, g_, false);
   if (cp_) cp_->after_all_rk_steps();  // solve_em: after_all_rk_steps (diagnostics_driver)
+  if (cp_) cp_->nwp_diagnostics(s, b, phys_ ? &phys_->refl_10cm : nullptr);  // its diagnostic_output_nwp
   graph.end();
 #endif
 }

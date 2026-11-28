@@ -1353,12 +1353,7 @@ class WrfTranslator:
         """History and auxiliary history stream options CPPWRF does not port (registry.io_boilerplate); the output
         file options only with WRF-format output."""
         self.check_iofields_input()
-        # diagnostic_output_nwp (module_diag_nwp.F) and cal_helicity are not ported; check_a_mundo also sets
-        # do_radar_ref = 1 with it (REFL_10CM, REFD_MAX of the microphysics)
-        nwp = self.get_opt("time_control", "nwp_diagnostics", 0)
-        if nwp != 0:
-            self.error(f"WRF nwp_diagnostics = {nwp} (WSPD10MAX, UP_HELI_MAX, ... in the history, and REFL_10CM / "
-                       "REFD_MAX: check_a_mundo sets do_radar_ref = 1) is not supported by CPPWRF.")
+        # nwp_diagnostics: translate_nwp_diagnostics
         if self.output_format not in ("wrfout", "both"):
             return
         for key in ("history_begin", "history_begin_y", "history_begin_d", "history_begin_h", "history_begin_m",
@@ -1395,6 +1390,31 @@ class WrfTranslator:
             self.error(f"{tag}WRF auxhist3_interval = {iv} min is not a multiple of the time step {dt:g} s: not "
                        "supported by CPPWRF.")
         return iv
+
+    def translate_nwp_diagnostics(self, sections, has_physics_suite: bool):
+        """nwp_diagnostics = 1 (diagnostic_output_nwp, module_diag_nwp.F, and cal_helicity): [phys] nwp_diagnostics and
+        d01's namelist history_interval (minutes: WRF's grid%history_interval, which sets the reset period
+        idump = history_interval*60/dt even when the history interval is given by history_interval_m / _s; the
+        nests' entries: [d0N] phys_nwp_history_interval). check_a_mundo sets do_radar_ref = 1 (REFL_10CM,
+        REFD_MAX). The fields need the column physics."""
+        nwp = self.get_opt("time_control", "nwp_diagnostics", 0)
+        if nwp == 0:
+            return
+        if nwp != 1:
+            self.error(f"WRF nwp_diagnostics = {nwp} is not supported (WRF computes the diagnostics for 1 only).")
+            return
+        if not has_physics_suite:
+            self.error("WRF nwp_diagnostics = 1 needs the column physics (U10 / V10, phy_prep's p8w and rho) in "
+                       "CPPWRF.")
+            return
+        hi = self.get_dom_opt("time_control", "history_interval", 0, 0) or 0
+        if hi <= 0:
+            self.error("WRF nwp_diagnostics = 1 with history_interval = 0 (history_interval_m / _s instead): "
+                       "diagnostic_output_nwp divides by history_interval*60/dt (MOD), wrf.exe stops.")
+            return
+        sections["phys"]["nwp_diagnostics"] = 1
+        sections["phys"]["nwp_history_interval"] = hi
+        sections["phys"]["do_radar_ref"] = 1
 
     def translate_output_diagnostics(self, sections, dt: float, has_physics_suite: bool):
         """output_diagnostics = 1: [phys] output_diagnostics and d01's auxhist3_interval (the nests' entries: [d0N]
@@ -3307,6 +3327,7 @@ class WrfTranslator:
                        "CPPWRF requires spec_zone = 1 and relax_zone = 4.")
 
         # 12. Output Section [output]
+        self.translate_nwp_diagnostics(sections, has_physics_suite)
         sections["output"] = {}
         # maybe_remove_colons (share/module_io_domain.F:468): ':' -> '_' in the wrfout / wrfrst file names
         if self.get_opt("time_control", "nocolons", False):
@@ -3618,6 +3639,13 @@ class WrfTranslator:
                     iv3 = self.auxhist3_minutes(d, child_dt)
                     if iv3 != sections["phys"].get("auxhist3_interval"):
                         sections[tag]["phys_auxhist3_interval"] = iv3
+                if sections["phys"].get("nwp_diagnostics") == 1:
+                    hi = self.get_dom_opt("time_control", "history_interval", d, 0) or 0
+                    if hi <= 0:
+                        self.error(f"Domain {tag}: WRF nwp_diagnostics = 1 with history_interval = 0: "
+                                   "diagnostic_output_nwp divides by history_interval*60/dt, wrf.exe stops.")
+                    elif hi != sections["phys"].get("nwp_history_interval"):
+                        sections[tag]["phys_nwp_history_interval"] = hi
 
                 if self.has_opt("dynamics", "non_hydrostatic"):
                     if not self.get_dom_opt("dynamics", "non_hydrostatic", d, True):

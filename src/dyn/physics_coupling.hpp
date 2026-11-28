@@ -88,6 +88,8 @@ class PhysicsCoupling {
   Field3 th_old, qv_old, vmi3d, di3d, rhopo3d;
   // solve_em's diag_flag: the history alarm rings at the end of this step (set before each step)
   bool diagflag = false;
+  // solve_em's ke_diag: the whole column (the history alarm rings) or kms only (diag_flag set by nwp_diagnostics)
+  bool diag_full = false;
 
  private:
   Grid g_;

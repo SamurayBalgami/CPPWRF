@@ -576,7 +576,7 @@ void PhysicsCoupling::step(State& s, const BaseState& b, real dt) {
     A.nz = g.nz;
     A.itimestep = int(itimestep);
     A.diagflag = diagflag;
-    A.ke_diag = diagflag ? g.nz : 1;  // solve_em: kms, or min(k_end, kde-1) at a history step
+    A.ke_diag = diag_full ? g.nz : 1;  // solve_em: kms, or min(k_end, kde-1) at a history step
     A.dtp = dt;
     A.flag_ccn = true;  // F_QNN (nssl_ccn_on = 1)
     A.cu_used = p_.cu_used;

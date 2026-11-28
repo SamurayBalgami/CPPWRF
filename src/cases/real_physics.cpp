@@ -520,6 +520,13 @@ void init_real_physics(const io::Config& cfg, Model& m) {
   o.prec_acc_opt = cfg.get_bool("phys.prec_acc_opt", o.prec_acc_dt > 0);  // check_a_mundo: some domain's > 0
   o.output_diagnostics = int(cfg.get_int("phys.output_diagnostics", 0));  // clwrf_output_calc (module_diag_cl.F)
   o.auxhist3_interval = int(cfg.get_int("phys.auxhist3_interval", 0));    // this domain's entry (minutes)
+  // nwp_diagnostics (module_diag_nwp.F, cal_helicity): this domain's namelist history_interval (minutes, WRF's
+  // grid%history_interval), its microphysics and hail_opt, the adaptive step's max_time_step
+  o.nwp_diagnostics = int(cfg.get_int("phys.nwp_diagnostics", 0));
+  o.nwp_history_interval = int(cfg.get_int("phys.nwp_history_interval", 0));
+  o.nwp_mp_physics = int(cfg.get_int("phys.mp_physics", 0));
+  o.nwp_hail_opt = int(cfg.get_int("phys.hail_opt", 0));
+  o.nwp_max_time_step = double(cfg.get_int("time.max_time_step", -1));
   o.gwd_opt = int(cfg.get_int("dyn.gwd_opt", 0));
   o.gwd_dx_factor = cfg.get_double("dyn.gwd_dx_factor", 2.0);
   o.gwd_if_nonhyd = cfg.get_bool("dyn.gwd_if_nonhyd", true);

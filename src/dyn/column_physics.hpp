@@ -18,6 +18,8 @@
 
 namespace cppwrf::dyn {
 
+class DiffusionDriver;
+
 class ColumnPhysics {
  public:
   virtual ~ColumnPhysics() = default;
@@ -25,6 +27,10 @@ class ColumnPhysics {
   virtual void part2(const State& s, const BaseState& b, Tendencies& t) = 0;
   virtual void after_rk(const State& s, const BaseState& b) = 0;
   virtual void after_all_rk_steps() {}
+  // nwp_diagnostics = 1: cal_helicity in RK stage 1 after the diffusion metrics (first_rk_step_part2; dd: the
+  // diffusion driver, null without diffusion) and diagnostic_output_nwp at the end of the step (refl: REFL_10CM)
+  virtual void nwp_helicity(const State&, const BaseState&, const DiffusionDriver*) {}
+  virtual void nwp_diagnostics(const State&, const BaseState&, const Field3*) {}
   // Advective forcing for cumulus schemes that need it (WRF RTHFTEN / RQVFTEN, set_tend in
   // rk_tendency and rk_scalar_tend: theta / qv advection tendency * msfty, every RK stage).
   // nullptr: not wanted.
