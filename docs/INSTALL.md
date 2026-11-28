@@ -129,7 +129,7 @@ The layout is:
 |---|---|
 | `bin/cppwrf-<flavour>` | The model of each installed flavour. `bin/cppwrf` links to the last one installed. |
 | `bin/cppwrf_real` | real.exe |
-| `bin/cppwrf-wrf`, `bin/cppwrf-realexe`, `bin/cppwrf-check`, `bin/cppwrf-compare`, `bin/cppwrf-bench`, `bin/cppwrf-fit` | The user tools |
+| `bin/cppwrf-run`, `bin/cppwrf-wrf`, `bin/cppwrf-realexe`, `bin/cppwrf-check`, `bin/cppwrf-compare`, `bin/cppwrf-bench`, `bin/cppwrf-fit` | The user tools |
 | `share/cppwrf/data` | The RRTMG tables and the WRF I/O schema that the binaries read |
 | `share/cppwrf/tools`, `share/cppwrf/python`, `share/cppwrf/verify` | The namelist translator, the `cppwrf` Python package, the comparison code |
 | `share/cppwrf/configs`, `share/cppwrf/examples` | Example configurations, the quick start and the self-test |
@@ -194,7 +194,7 @@ To build the images locally, use the recipes in `packaging/`:
 ```bash
 docker build -f packaging/docker/Dockerfile.cpu -t cppwrf:cpu .        # Debian 13: cpu-fp64, cpu-fp32
 docker build -f packaging/docker/Dockerfile.cuda -t cppwrf:cuda .      # CUDA 13.0 on Ubuntu 24.04: gpu-fp32, gpu-fp64, cpu-fp64
-docker run --rm --gpus all -v "$PWD/case:/work" cppwrf:cuda cppwrf-wrf --mode gpu-fp32
+docker run --rm --gpus all -v "$PWD/case:/work" cppwrf:cuda                 # cppwrf-run: met_em or wrfinput -> wrfout
 
 apptainer build cppwrf-cuda.sif packaging/apptainer/cppwrf-cuda.def
 cd case && apptainer run --nv ../cppwrf-cuda.sif --mode gpu-fp64

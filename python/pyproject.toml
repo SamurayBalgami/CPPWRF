@@ -24,6 +24,7 @@ post = ["pyyaml", "eccodes"]
 verify = ["matplotlib"]
 
 [project.scripts]
+cppwrf-run = "cppwrf.dropin:run_main"
 cppwrf-wrf = "cppwrf.dropin:wrf_main"
 cppwrf-realexe = "cppwrf.dropin:realexe_main"
 cppwrf-check = "cppwrf.dropin:check_main"

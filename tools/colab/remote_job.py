@@ -474,7 +474,9 @@ def job(note):
         b = f"{R}/build-{name}"
         t = time.time()
         rc = sh(f"cmake -S {SRC} -B {b} -DCMAKE_BUILD_TYPE=Release -DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE={dp} -DCPPWRF_CUDA_FP32_IDENTITY=OFF "
-                f"&& cmake --build {b} -j{nproc} --target cppwrf", f"build-{name}.log")
+                f"&& cmake --build {b} -j{nproc} --target cppwrf"
+                # cppwrf_real for the cppwrf-run cases that start from met_em files (tests/verify/cases/90_dropin.py)
+                + (" cppwrf_real" if dp == "ON" else ""), f"build-{name}.log")
         note(f"build {name}: exit {rc}, {time.time() - t:.0f} s")
         if rc == 0:
             bins[name] = f"{b}/cppwrf"

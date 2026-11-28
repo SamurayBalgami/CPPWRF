@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // cppwrf: ./cppwrf <config.ini> [--set section.key=value ...] | --version
+//         ./cppwrf run [WRF run directory | namelist.input] [cppwrf-run options] (also ./cppwrf .../namelist.input):
+//         the one-command run of a WRF case, by tools/cppwrf-run
+#include <climits>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+#include <unistd.h>
 
 #include "cases/domain_runner.hpp"
 #include "cases/ensemble.hpp"
@@ -154,7 +159,44 @@ static int run(int argc, char** argv, bool mpi) {
   return 0;
 }
 
+// `cppwrf run ...` and `cppwrf <dir>/namelist.input ...`: hand over to cppwrf-run (python/cppwrf/dropin.py), which
+// translates the WRF namelist, runs real.exe's step if needed, picks the build and runs it. Looked for next to this
+// binary (an installation's bin/), in ../tools (a build directory inside the source tree), then on PATH; this
+// binary's directory is passed as CPPWRF_BIN_DIR so that cppwrf-run finds its sibling builds.
+static bool is_namelist_input(const std::string& a) {
+  const std::string n = "namelist.input";
+  return a.size() >= n.size() && a.compare(a.size() - n.size(), n.size(), n) == 0 &&
+         (a.size() == n.size() || a[a.size() - n.size() - 1] == '/');
+}
+static int exec_run_tool(int argc, char** argv) {
+  const bool sub = std::string(argv[1]) == "run";
+  std::string dir;
+  char buf[PATH_MAX];
+  const ssize_t n = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
+  if (n > 0) {
+    buf[n] = 0;
+    dir = buf;
+    dir = dir.substr(0, dir.find_last_of('/'));
+  }
+  std::vector<std::string> cands;
+  if (!dir.empty()) {
+    cands.push_back(dir + "/cppwrf-run");
+    cands.push_back(dir + "/../tools/cppwrf-run");
+    if (!std::getenv("CPPWRF_BIN_DIR")) setenv("CPPWRF_BIN_DIR", dir.c_str(), 1);
+  }
+  std::vector<char*> args;
+  args.push_back(const_cast<char*>("cppwrf-run"));
+  for (int a = sub ? 2 : 1; a < argc; ++a) args.push_back(argv[a]);
+  args.push_back(nullptr);
+  for (const std::string& c : cands)
+    if (access(c.c_str(), X_OK) == 0) execv(c.c_str(), args.data());
+  execvp("cppwrf-run", args.data());
+  std::fprintf(stderr, "cppwrf: cppwrf-run not found (next to %s, in ../tools, or on PATH)\n", argv[0]);
+  return 2;
+}
+
 int main(int argc, char** argv) {
+  if (argc >= 2 && (std::string(argv[1]) == "run" || is_namelist_input(argv[1]))) return exec_run_tool(argc, argv);
   int rc = 2;
   try {
     const bool mpi = tile::mpi_start(&argc, &argv);

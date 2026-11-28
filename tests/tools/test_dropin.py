@@ -4,7 +4,9 @@
 tiny em_quarter_ss run (10 x 10 x 10 points, 5 steps of 12 s, a generated sounding): WRF's file names in the run
 directory (history_outname, rst_outname), the rsl logs with WRF's timing lines and SUCCESS COMPLETE WRF, the exit
 status and the FATAL message of an option without a port and of a failing model, a run resumed from its wrfrst file
-with restart = .true., and the checker's exit status.
+with restart = .true., and the checker's exit status. The one-command tool cppwrf-run (tools/cppwrf-run, and
+`cppwrf run` of the binary): the option it refuses by name before running, a directory without model inputs, a
+namelist given under another name, the build chosen without a GPU, and the ideal run end to end.
 
   CPPWRF_BIN=<build>/cppwrf CPPWRF_REAL_BIN=<build>/src/init_real/cppwrf_real CPPWRF_TEST_DIR=<dir> \
       python3 -m unittest tests/tools/test_dropin.py
@@ -20,6 +22,7 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 WRF = os.path.join(REPO, "tools", "cppwrf-wrf")
 CHECK = os.path.join(REPO, "tools", "cppwrf-check")
 REALEXE = os.path.join(REPO, "tools", "cppwrf-realexe")
+RUN = os.path.join(REPO, "tools", "cppwrf-run")
 BIN = os.environ.get("CPPWRF_BIN", "")
 REAL_BIN = os.environ.get("CPPWRF_REAL_BIN", "")
 WORK = os.environ.get("CPPWRF_TEST_DIR", os.path.join(REPO, "build", "dropin_test"))
@@ -117,6 +120,104 @@ class Checker(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("io_form_restart", r.stdout)
 
+
+
+def run_env(tool, d, *args, env_extra=None):
+    env = dict(os.environ, OMP_NUM_THREADS="2", OMP_WAIT_POLICY="passive")
+    env.update(env_extra or {})
+    return subprocess.run([sys.executable, tool, *args], cwd=d, env=env, capture_output=True, text=True)
+
+
+REAL_NAMELIST = """&time_control
+ run_hours = 1, start_year = 2026, start_month = 10, start_day = 12, start_hour = 00,
+ end_year = 2026, end_month = 10, end_day = 12, end_hour = 01, interval_seconds = 21600,
+ history_interval = 60, frames_per_outfile = 1, io_form_history = 2, io_form_input = 2,
+/
+&domains
+ time_step = 60, max_dom = 1, e_we = 20, e_sn = 20, e_vert = 30, dx = 12000, dy = 12000,
+ num_metgrid_levels = 34, p_top_requested = 5000,
+/
+&physics
+ mp_physics = {mp}, ra_lw_physics = 0, ra_sw_physics = 0, sf_sfclay_physics = 0, sf_surface_physics = 0,
+ bl_pbl_physics = 0, cu_physics = 0,
+/
+&dynamics
+ diff_opt = 1, km_opt = 4,
+/
+&bdy_control
+ specified = .true.,
+/
+"""
+
+
+class OneCommand(unittest.TestCase):
+    """cppwrf-run's checks that need no model binary."""
+
+    def real_dir(self, name, mp=1):
+        d = os.path.join(WORK, name)
+        shutil.rmtree(d, ignore_errors=True)
+        os.makedirs(d)
+        with open(os.path.join(d, "namelist.input"), "w") as f:
+            f.write(REAL_NAMELIST.format(mp=mp))
+        return d
+
+    def test_unported_option_named(self):
+        d = self.real_dir("run_bad", mp=24)
+        r = run_env(RUN, d)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("does not port these options", r.stderr)
+        self.assertIn("mp_physics", r.stderr)
+        self.assertEqual([f for f in os.listdir(d) if f.startswith(("rsl.", "wrfout"))], [])  # nothing ran
+
+    def test_no_inputs(self):
+        d = self.real_dir("run_noinput")
+        exe = BIN if BIN and os.path.exists(BIN) else None
+        r = run_env(RUN, d, *(["--exe", exe] if exe else ["--mode", "cpu-fp64"]))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("no model input", r.stderr)
+        self.assertIn("wrfinput_d01 and wrfbdy_d01", r.stderr)
+        self.assertIn("met_em.d01.2026-10-12_00:00:00.nc", r.stderr)
+
+    def test_other_namelist_name(self):
+        d = self.real_dir("run_name")
+        shutil.copyfile(os.path.join(d, "namelist.input"), os.path.join(d, "namelist.wrf"))
+        r = run_env(RUN, os.path.join(d, ".."), os.path.join(d, "namelist.wrf"))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("namelist.input", r.stderr)
+
+    @unittest.skipUnless(BIN and os.path.exists(BIN), "CPPWRF_BIN (a cppwrf binary) not set")
+    def test_auto_mode_without_gpu(self):
+        # no GPU visible: the CPU build of the directory the binary is in, with the reason
+        d = make_dir("run_auto")
+        r = run_env(RUN, d, "--dry-run", env_extra={"CUDA_VISIBLE_DEVICES": "", "HIP_VISIBLE_DEVICES": "",
+                                                     "CPPWRF_BIN_DIR": os.path.dirname(BIN), "CPPWRF_EXE": BIN})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertRegex(r.stdout, r"build: cpu-fp(64|32) \(no GPU is visible\)")
+        self.assertIn("steps: model", r.stdout)
+
+
+@unittest.skipUnless(BIN and os.path.exists(BIN), "CPPWRF_BIN (a cppwrf binary) not set")
+class OneCommandRun(unittest.TestCase):
+    def test_ideal_end_to_end(self):
+        d = make_dir("run_ideal")
+        r = run_env(RUN, d, "--exe", BIN)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("SUCCESS COMPLETE WRF", text(os.path.join(d, "rsl.out.0000")))
+        self.assertIn("files written", r.stdout)
+        self.assertTrue(any(f.startswith("wrfout_d01_") for f in os.listdir(d)))
+
+    def test_binary_run_subcommand(self):
+        # `cppwrf run DIR` and `cppwrf DIR/namelist.input` hand over to cppwrf-run (tools/ next to ../ of a build dir,
+        # else PATH): give it PATH
+        d = make_dir("run_sub")
+        env = dict(os.environ, OMP_NUM_THREADS="2", PATH=os.path.join(REPO, "tools") + os.pathsep + os.environ["PATH"])
+        r = subprocess.run([BIN, "run", d, "--exe", BIN, "--dry-run"], env=env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("steps: model", r.stdout)
+        r = subprocess.run([BIN, os.path.join(d, "namelist.input"), "--exe", BIN, "--dry-run"], env=env,
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("steps: model", r.stdout)
 
 @unittest.skipUnless(BIN and os.path.exists(BIN), "CPPWRF_BIN (a cppwrf binary) not set")
 class DropIn(unittest.TestCase):

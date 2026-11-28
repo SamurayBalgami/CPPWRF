@@ -40,7 +40,7 @@ Stage: final
     export PYTHONPATH=/opt/cppwrf/share/cppwrf/python
 
 %runscript
-    exec cppwrf-wrf "$@"
+    exec cppwrf-run "$@"
 
 %labels
     org.opencontainers.image.title CPPWRF (CUDA)
