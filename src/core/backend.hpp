@@ -241,24 +241,26 @@ CPPWRF_HD inline T fmin_glibc(T x, T y) {
   if (x != x && y == y) return snan_x86(x) ? x + y : y;
   return x + y;
 }
-CPPWRF_HD inline double fmax_x86(double x, double y) { return fmax_glibc(x, y); }
-CPPWRF_HD inline double fmin_x86(double x, double y) { return fmin_glibc(x, y); }
-CPPWRF_HD inline float fmax_x86(float x, float y) { return fmax_glibc(x, y); }
-CPPWRF_HD inline float fmin_x86(float x, float y) { return fmin_glibc(x, y); }
+CPPWRF_HD inline double fmax_x86_fn(double x, double y) { return fmax_glibc(x, y); }
+CPPWRF_HD inline double fmin_x86_fn(double x, double y) { return fmin_glibc(x, y); }
+CPPWRF_HD inline float fmax_x86_fn(float x, float y) { return fmax_glibc(x, y); }
+CPPWRF_HD inline float fmin_x86_fn(float x, float y) { return fmin_glibc(x, y); }
 }  // namespace cppwrf::detail
 #endif
 #if defined(CPPWRF_USE_HIP) || defined(__HIP__)
-using ::cppwrf::detail::fmax_x86;
-using ::cppwrf::detail::fmin_x86;
+CPPWRF_HD inline double fmax_x86(double x, double y) { return ::cppwrf::detail::fmax_glibc(x, y); }
+CPPWRF_HD inline double fmin_x86(double x, double y) { return ::cppwrf::detail::fmin_glibc(x, y); }
+CPPWRF_HD inline float fmax_x86(float x, float y) { return ::cppwrf::detail::fmax_glibc(x, y); }
+CPPWRF_HD inline float fmin_x86(float x, float y) { return ::cppwrf::detail::fmin_glibc(x, y); }
 // MAX(k, x) / MIN(k, x) with a constant k first in the Fortran: the constant on a tie, as the CPU build's call
 #define fmax_x86_k(k, x) fmax_x86((x), (k))
 #define fmin_x86_k(k, x) fmin_x86((x), (k))
 #elif defined(__CUDA_ARCH__)
 // CUDA device pass: glibc's fmax / fmin in the CPU build's operand order (the constant second)
-#define fmax_x86 ::cppwrf::detail::fmax_x86
-#define fmin_x86 ::cppwrf::detail::fmin_x86
-#define fmax_x86_k(k, x) ::cppwrf::detail::fmax_x86((x), (k))
-#define fmin_x86_k(k, x) ::cppwrf::detail::fmin_x86((x), (k))
+#define fmax_x86 ::cppwrf::detail::fmax_x86_fn
+#define fmin_x86 ::cppwrf::detail::fmin_x86_fn
+#define fmax_x86_k(k, x) ::cppwrf::detail::fmax_x86_fn((x), (k))
+#define fmin_x86_k(k, x) ::cppwrf::detail::fmin_x86_fn((x), (k))
 #else
 // CPU builds and the CUDA host pass: the very calls of v1.5.0 (std::fmax / std::fmin: glibc's), token for token, so
 // that g++'s operand order at every call site, and with it the code, stays the same (g++ passes a constant second:
