@@ -54,7 +54,7 @@ bool is_int_field2(const void* base) {
 }
 IntField2::IntField2(const Grid& g, std::string name)
     : name_(std::move(name)), L_(Layout::make(g, Stagger::M, 2)),
-      buf_(static_cast<int*>(dev_alloc(L_.total * sizeof(int)))) {
+      buf_(static_cast<int*>(tile::alloc_view_unique(L_.total * sizeof(int), L_.offset * std::ptrdiff_t(sizeof(int))))) {
   {
     const std::lock_guard<std::mutex> lock(g_int_mutex);
     int_buffers().insert(buf_);

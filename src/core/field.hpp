@@ -4,6 +4,8 @@
 // row pitch padded to a multiple of 32 elements, i=0 aligned to 8 elements.
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -74,12 +76,35 @@ struct Track {
   void (*swapped)(const void* a, const void* b) = nullptr;
 };
 inline thread_local const Track* track = nullptr;
+// A decomposed run finds a field by the data pointer of a view (tile::exchange_ptrs, wrap_line): its element
+// (0, 0, 0), which with a patch lies outside the allocation and can be another field's. data_taken (tiles.cpp, on a
+// worker's thread): a field the thread holds has the data pointer `data`; a new field then takes another allocation.
+inline thread_local bool (*data_taken)(std::uintptr_t data) = nullptr;
+// dev_alloc(bytes) whose byte `view_offset` (the view's data pointer, outside the allocation) is no live field's
+inline void* alloc_view_unique(std::size_t bytes, std::ptrdiff_t view_offset) {
+  void* p = dev_alloc(bytes);
+  if (!data_taken) return p;
+  std::vector<void*> held;  // kept until a free address is found (the allocator would return them again)
+  while (data_taken(reinterpret_cast<std::uintptr_t>(p) + std::uintptr_t(view_offset))) {
+    held.push_back(p);
+    if (held.size() > 64) {
+      for (void* q : held) dev_free(q);
+      throw std::runtime_error("decomposition: no allocation whose view data pointer is not another field's");
+    }
+    p = dev_alloc(bytes);
+  }
+  for (void* q : held) dev_free(q);
+  return p;
+}
 }  // namespace tile
 
 class Buffer {
  public:
   Buffer() = default;
   explicit Buffer(std::size_t n) : n_(n), p_(static_cast<real*>(dev_alloc(n * sizeof(real)))) {}
+  // a field's storage: its view's data pointer (element view_offset) is no other live field's (tile::data_taken)
+  Buffer(std::size_t n, std::ptrdiff_t view_offset)
+      : n_(n), p_(static_cast<real*>(tile::alloc_view_unique(n * sizeof(real), view_offset * std::ptrdiff_t(sizeof(real))))) {}
   ~Buffer() {
     if (p_ && tile::track) tile::track->remove(p_);
     dev_free(p_);
@@ -101,7 +126,7 @@ template <int R> class FieldT {
  public:
   FieldT() = default;
   FieldT(const Grid& g, Stagger s, std::string name)
-      : name_(std::move(name)), st_(s), L_(Layout::make(g, s, R)), buf_(L_.total) {
+      : name_(std::move(name)), st_(s), L_(Layout::make(g, s, R)), buf_(L_.total, L_.offset) {
     if (tile::track) tile::track->add(buf_.get(), L_, int(sizeof(real)), name_);
   }
   const std::string& name() const { return name_; }
@@ -153,7 +178,8 @@ template <int R> class BaseFieldT {
  public:
   BaseFieldT() = default;
   BaseFieldT(const Grid& g, Stagger s, std::string name, bool uniform)
-      : name_(std::move(name)), st_(s), uniform_(uniform), L_(Layout::make(g, s, R, uniform)), buf_(L_.total) {
+      : name_(std::move(name)), st_(s), uniform_(uniform), L_(Layout::make(g, s, R, uniform)),
+        buf_(uniform ? Buffer(L_.total) : Buffer(L_.total, L_.offset)) {
     if (tile::track && !uniform_) tile::track->add(buf_.get(), L_, int(sizeof(real)), name_);
   }
   bool uniform() const { return uniform_; }
