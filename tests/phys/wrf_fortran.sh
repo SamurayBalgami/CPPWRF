@@ -9,13 +9,25 @@
 # loops call glibc libmvec; its 2-lane log and log10 take an approximate reciprocal (rcpps) whose bits differ between
 # Intel and AMD CPUs, so the drivers get them from tests/phys/libmvec_intel.cpp (libmvec's code with Intel's rcpps,
 # src/core/libmvec_x86.hpp; on Intel identical to libmvec): on any x86-64 CPU WRF's side computes what it computes on
-# the Intel machines that made the references.
+# the Intel machines that made the references. CPPWRF_LIBMVEC_VENDOR=amd (set by ctest for a build with CMake
+# CPPWRF_LIBMVEC_VENDOR=amd) compiles the object with AMD's rcpps / rsqrtps tables (CPPWRF_LIBMVEC_AMD): WRF's side
+# then computes what plain WRF computes on an AMD CPU, as the C++ side does.
+#
+# The test scripts add ${CPPWRF_VENDOR_DEF} to their own g++ / nvcc commands.
 #
 #   wrf_need r8|r8d8         sets W to the build directory; exits 77 (ctest: skipped) when it is not set
 #   wrf_fortran OUT SRC...   compiles the test's driver SRC with W's PROMOTION (configure.wrf) and W's modules and
 #                            links it to W's libwrflib.a and WRF's external libraries
 
 WRF_FORTRAN_REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+# CPPWRF_VENDOR_DEF: the vendor's define for the test's own C++ / CUDA compiles (g++ ... ${CPPWRF_VENDOR_DEF} ...;
+# empty for Intel), so that CPPWRF's side uses the same rcpps tables as WRF's side (libmvec_intel.o below). Every
+# object of one program then has the same flag (libmvec_x86.hpp: one definition per vendor)
+case ${CPPWRF_LIBMVEC_VENDOR:-intel} in
+  intel) CPPWRF_VENDOR_DEF= ;;
+  amd) CPPWRF_VENDOR_DEF=-DCPPWRF_LIBMVEC_AMD ;;
+  *) echo "wrf_fortran.sh: CPPWRF_LIBMVEC_VENDOR must be intel or amd, not '${CPPWRF_LIBMVEC_VENDOR}'"; exit 1 ;;
+esac
 
 wrf_need() {
   case $1 in
@@ -38,7 +50,8 @@ wrf_fortran() {
   case $promo in -fdefault-real-8*) ;; *) echo "unexpected PROMOTION '$promo' in $W/configure.wrf"; exit 1 ;; esac
   nclib=$(nf-config --flibs 2>/dev/null || echo "-L${NETCDF:-/usr}/lib -lnetcdff -lnetcdf")
   mvec=$out.libmvec_intel.o  # WRF's calls of _ZGVbN2v_log / _ZGVbN2v_log10 bind to this object, not to libmvec
-  g++ -std=c++20 -O2 -ffp-contract=off -fno-exceptions -fno-rtti -I"$WRF_FORTRAN_REPO/src" -c \
+  # shellcheck disable=SC2086
+  g++ -std=c++20 -O2 -ffp-contract=off -fno-exceptions -fno-rtti ${CPPWRF_VENDOR_DEF} -I"$WRF_FORTRAN_REPO/src" -c \
     "$WRF_FORTRAN_REPO/tests/phys/libmvec_intel.cpp" -o "$mvec" || { echo "wrf_fortran: libmvec_intel.cpp failed"; exit 1; }
   # shellcheck disable=SC2086
   gfortran -O2 -ffree-form -ffree-line-length-none -fallow-argument-mismatch $promo \

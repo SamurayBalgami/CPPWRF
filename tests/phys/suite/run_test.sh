@@ -37,8 +37,8 @@ mapfile -t PHYS_SRC < <(find "$REPO/src/phys" -name '*.cpp' ! -name kessler.cpp 
                          ! -name wsm6.cpp | sort)
 SRC=("$SCRIPT_DIR/driver_suite.cpp" "${PHYS_SRC[@]}" "$REPO/src/core/backend.cpp" "$REPO/src/core/column_work.cpp" "$REPO/src/core/halo.cpp" "$REPO/src/core/tiles.cpp"
      "$REPO/src/dyn/state.cpp")
-$HEAVY g++ -std=c++20 -DCPPWRF_DOUBLE -O3 -march=native -ffp-contract=off -fopenmp -DCPPWRF_DATA_DIR=\"$REPO/data\" -I "$REPO/src" "${SRC[@]}" -lmvec -o driver_suite_fp64
-$HEAVY g++ -std=c++20 -O3 -march=native -ffp-contract=off -fopenmp -DCPPWRF_DATA_DIR=\"$REPO/data\" -I "$REPO/src" "${SRC[@]}" -lmvec -o driver_suite_fp32
+$HEAVY g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -DCPPWRF_DOUBLE -O3 -march=native -ffp-contract=off -fopenmp -DCPPWRF_DATA_DIR=\"$REPO/data\" -I "$REPO/src" "${SRC[@]}" -lmvec -o driver_suite_fp64
+$HEAVY g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -O3 -march=native -ffp-contract=off -fopenmp -DCPPWRF_DATA_DIR=\"$REPO/data\" -I "$REPO/src" "${SRC[@]}" -lmvec -o driver_suite_fp32
 ./driver_suite_fp64 suite_ref.bin suite_cpp.bin .
 
 echo "== 4. compare"

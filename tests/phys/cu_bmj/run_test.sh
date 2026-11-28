@@ -21,7 +21,7 @@ echo "=== Building the Fortran and C++ drivers (linking ${W}/main/libwrflib.a) =
 wrf_fortran "${OUT_DIR}/driver_bmj_fortran" "${SCRIPT_DIR}/driver_bmj.f90"
 for prec in fp64 fp32; do
   def=; [ "$prec" = fp64 ] && def=-DCPPWRF_DOUBLE
-  "${HEAVY}" --light g++ -std=c++20 ${def} -O3 -march=native -ffp-contract=off -fopenmp -I"${REPO_ROOT}/src" \
+  "${HEAVY}" --light g++ ${CPPWRF_VENDOR_DEF} -std=c++20 ${def} -O3 -march=native -ffp-contract=off -fopenmp -I"${REPO_ROOT}/src" \
     "${SCRIPT_DIR}/driver_bmj.cpp" "${REPO_ROOT}/src/core/backend.cpp" -lmvec -lm -o "driver_bmj_cpu_${prec}"
 done
 

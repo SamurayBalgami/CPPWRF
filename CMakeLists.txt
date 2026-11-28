@@ -65,6 +65,24 @@ option(CPPWRF_PORTABLE_LIBMVEC "Vector log / log10 as glibc libmvec on Intel, on
 if(NOT CPPWRF_PORTABLE_LIBMVEC)
   add_compile_definitions(CPPWRF_LIBMVEC_HW_LOG)
 endif()
+# Whose rcpps / rsqrtps the portable functions reproduce, on the CPU and on the GPU: intel (default: WRF as it runs
+# on Intel CPUs, where the references are made) or amd (WRF as it runs on AMD CPUs, Zen 3 ... Zen 5;
+# src/core/libmvec_tables_amd.hpp). The two vendors' tables are the only two the tested CPUs have.
+set(CPPWRF_LIBMVEC_VENDOR intel CACHE STRING "CPU vendor whose libmvec results the build reproduces: intel or amd")
+set_property(CACHE CPPWRF_LIBMVEC_VENDOR PROPERTY STRINGS intel amd)
+if(CPPWRF_LIBMVEC_VENDOR STREQUAL "amd")
+  add_compile_definitions(CPPWRF_LIBMVEC_AMD)
+elseif(NOT CPPWRF_LIBMVEC_VENDOR STREQUAL "intel")
+  message(FATAL_ERROR "CPPWRF_LIBMVEC_VENDOR must be intel or amd, not '${CPPWRF_LIBMVEC_VENDOR}'")
+endif()
+message(STATUS "libmvec vendor: ${CPPWRF_LIBMVEC_VENDOR} (portable libmvec ${CPPWRF_PORTABLE_LIBMVEC})")
+if(NOT CPPWRF_PORTABLE_LIBMVEC)
+  # OFF replaces only the CPU's double log / log10 (vm::log, vm::log10, cppwrf_real) by the running CPU's libmvec;
+  # the FP32 powf, the GPU's functions and the differential tests' WRF side keep the vendor's tables
+  message(WARNING "CPPWRF_PORTABLE_LIBMVEC=OFF: the CPU double log / log10 come from the running CPU's libmvec, the "
+                  "other vector functions (FP32 powf, GPU, ctest -L diff) from the ${CPPWRF_LIBMVEC_VENDOR} tables; "
+                  "the build is consistent only on a ${CPPWRF_LIBMVEC_VENDOR} CPU")
+endif()
 option(CPPWRF_NATIVE "Tune for the build machine's CPU (-march=native); OFF for portable binaries" ON)
 if(CPPWRF_NATIVE)
   set(CMAKE_CXX_FLAGS_RELEASE "-O3 -march=native")
@@ -538,7 +556,7 @@ if(CPPWRF_DIFF_TESTS)
     string(REPLACE "/" "_" tname "diff_${t}")
     add_test(NAME ${tname} COMMAND bash ${CMAKE_SOURCE_DIR}/tests/${t}/run_test.sh WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(${tname} PROPERTIES LABELS diff SKIP_RETURN_CODE 77  # 77: no WRF build / runs
-                         ENVIRONMENT "DIFF_TEST_BUILD_DIR=${DIFF_WORK}")
+                         ENVIRONMENT "DIFF_TEST_BUILD_DIR=${DIFF_WORK};CPPWRF_LIBMVEC_VENDOR=${CPPWRF_LIBMVEC_VENDOR}")
   endforeach()
   # scalar advection of the last RK stage (adv_opt 1, 2): ScalarTransport against WRF's module_advect_em /
   # module_em, tolerance 0 (CPU FP64 builds)
@@ -548,7 +566,7 @@ if(CPPWRF_DIFF_TESTS)
     add_test(NAME diff_dyn_advection COMMAND bash ${CMAKE_SOURCE_DIR}/tests/dyn/advection/run_test.sh
              $<TARGET_FILE:driver_advection> WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(diff_dyn_advection PROPERTIES LABELS diff SKIP_RETURN_CODE 77
-                         ENVIRONMENT "DIFF_TEST_BUILD_DIR=${DIFF_WORK}")
+                         ENVIRONMENT "DIFF_TEST_BUILD_DIR=${DIFF_WORK};CPPWRF_LIBMVEC_VENDOR=${CPPWRF_LIBMVEC_VENDOR}")
   endif()
   # column replays of the model's cumulus calls through WRF's objects (CPU FP64 cppwrf; need
   # CPPWRF_WRF_RUNS and WRF_R8D8_DIR)
@@ -557,7 +575,7 @@ if(CPPWRF_DIFF_TESTS)
       add_test(NAME diff_phys_${t} COMMAND bash ${CMAKE_SOURCE_DIR}/tests/phys/${t}/run_test.sh ${CMAKE_BINARY_DIR}
                WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
       set_tests_properties(diff_phys_${t} PROPERTIES LABELS diff SKIP_RETURN_CODE 77
-                           ENVIRONMENT "CPPWRF_SCRATCH=${DIFF_WORK}")
+                           ENVIRONMENT "CPPWRF_SCRATCH=${DIFF_WORK};CPPWRF_LIBMVEC_VENDOR=${CPPWRF_LIBMVEC_VENDOR}")
     endforeach()
   endif()
 endif()

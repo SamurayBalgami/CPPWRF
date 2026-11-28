@@ -20,7 +20,7 @@ echo "== 1. Fortran driver (WRF objects of ${W})"
 wrf_fortran "${BUILD_DIR}/driver_diffusion_f90" "${SCRIPT_DIR}/driver_diffusion.f90"
 
 echo "== 2. C++ CPU FP64 driver"
-"${HEAVY}" g++ -std=c++20 -DCPPWRF_DOUBLE -O3 -march=native -ffp-contract=off -fopenmp \
+"${HEAVY}" g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -DCPPWRF_DOUBLE -O3 -march=native -ffp-contract=off -fopenmp \
   -I "${REPO_ROOT}/src" "${SCRIPT_DIR}/driver_diffusion.cpp" "${REPO_ROOT}/src/core/backend.cpp" -lmvec \
   -o "${BUILD_DIR}/driver_diffusion_cpp"
 
@@ -40,7 +40,7 @@ python3 "${SCRIPT_DIR}/compare.py" "${FORT_OUT}" "${CPP_OUT}" --tol 0
 if command -v nvcc > /dev/null && nvidia-smi > /dev/null 2>&1; then
   echo "== 5. C++ CUDA FP64 driver, comparison (tolerance 0)"
   # core/column_work: the device column scratch backend.cpp's CUDA path releases (release_thread_device)
-  "${HEAVY}" nvcc -std=c++20 -DCPPWRF_DOUBLE -DCPPWRF_USE_CUDA -O3 -arch=native --fmad=false \
+  "${HEAVY}" nvcc ${CPPWRF_VENDOR_DEF} -std=c++20 -DCPPWRF_DOUBLE -DCPPWRF_USE_CUDA -O3 -arch=native --fmad=false \
     -Xcompiler=-ffp-contract=off --expt-relaxed-constexpr --extended-lambda -I "${REPO_ROOT}/src" \
     -x cu "${SCRIPT_DIR}/driver_diffusion_cuda.cu" -x cu "${REPO_ROOT}/src/core/backend.cpp" \
     -x cu "${REPO_ROOT}/src/core/column_work.cpp" -lmvec -o "${BUILD_DIR}/driver_diffusion_cuda"

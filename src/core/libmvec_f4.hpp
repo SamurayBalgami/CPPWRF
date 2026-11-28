@@ -7,7 +7,8 @@
 // WRF's real*4 build (gfortran -O2 -ftree-vectorize, SSE2 ABI: 4 floats per call) calls them in its vectorised loops.
 // expf, logf, sinf, cosf and atanf are IEEE single-precision operations only; powf works in double and takes an approximate reciprocal
 // with `rcpps`, whose result the hardware defines: here Intel's (mvec::detail::kRcp, the table the double log uses;
-// WRF's references are made on Intel), so the results are Intel libmvec's on any x86-64 CPU. Every other operation
+// WRF's references are made on Intel), so the results are Intel libmvec's on any x86-64 CPU; AMD's with
+// CPPWRF_LIBMVEC_VENDOR=amd (the same table, CPPWRF_LIBMVEC_AMD). Every other operation
 // is an IEEE operation in the assembly's order (the build has -ffp-contract=off: no FMA contraction). Lanes the
 // assembly sends to the scalar libm (its range masks) call the scalar function here too.
 // CPU FP32 builds on x86-64, and the CUDA FP32 identity build (CPPWRF_FP32_IDENTITY) on the device and the host: one
@@ -25,12 +26,17 @@
 #endif
 
 #if defined(CPPWRF_GPUCC)
-namespace cppwrf::mvec::detail {
+namespace cppwrf::mvec {
+CPPWRF_MV_VENDOR_BEGIN
+namespace detail {
 static __device__ const DevTable<std::uint64_t, 2048> kPowfTDev = dev_table(::cppwrf::mvec_tables::kPowfT);
-}  // namespace cppwrf::mvec::detail
+}  // namespace detail
+CPPWRF_MV_VENDOR_END
+}  // namespace cppwrf::mvec
 #endif
 
 namespace cppwrf::mvec4 {
+CPPWRF_MV_VENDOR_BEGIN
 namespace detail {
 CPPWRF_MV float f(std::uint32_t b) {
 #if defined(CPPWRF_DEVICE_CODE)
@@ -224,4 +230,5 @@ CPPWRF_MV float atanf(float x) {
   pp = pp + f(0x3f800000u);                // PC0
   return c + s * pp;
 }
+CPPWRF_MV_VENDOR_END
 }  // namespace cppwrf::mvec4

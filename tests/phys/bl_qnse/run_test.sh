@@ -17,9 +17,9 @@ SRCS=("${SCRIPT_DIR}/driver_qnse.cpp" "${REPO_ROOT}/src/phys/sf_qnsesfc/qnsesfc.
       "${REPO_ROOT}/src/phys/bl_qnse/qnsepbl.cpp" "${REPO_ROOT}/src/core/backend.cpp"
       "${REPO_ROOT}/src/core/column_work.cpp")
 MARCH=${CPPWRF_TEST_MARCH--march=native}
-g++ -std=c++20 -O3 ${MARCH} -ffp-contract=off -DCPPWRF_DOUBLE -I"${REPO_ROOT}/src" "${SRCS[@]}" -lmvec -lm \
+g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -O3 ${MARCH} -ffp-contract=off -DCPPWRF_DOUBLE -I"${REPO_ROOT}/src" "${SRCS[@]}" -lmvec -lm \
   -o "${RUN_DIR}/driver_qnse_cpu"
-g++ -std=c++20 -O3 ${MARCH} -ffp-contract=off -I"${REPO_ROOT}/src" "${SRCS[@]}" -lmvec -lm \
+g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -O3 ${MARCH} -ffp-contract=off -I"${REPO_ROOT}/src" "${SRCS[@]}" -lmvec -lm \
   -o "${RUN_DIR}/driver_qnse_cpu_fp32"
 # columns, levels, itimestep, dt: 44 levels (odd PRODQ2 loop: the scalar pow after the libmvec pairs), 45, the
 # first step (USTAR = 0.1, the sea points' first-step branch) and 60 levels

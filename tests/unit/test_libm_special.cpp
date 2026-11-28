@@ -62,8 +62,9 @@ extern "C" __m128 _ZGVbN4v_atanf(__m128);
 
 namespace {
 // libmvec's vector log / log10 and 4-lane powf take rcpps, whose result the CPU defines: the ports reproduce Intel's
-// (core/libmvec_x86.hpp, libmvec_f4.hpp; WRF's references are made on Intel). Their lanes that use it are compared
-// with this machine's libmvec only on Intel (elsewhere counted as skipped); their scalar-callout lanes always.
+// (core/libmvec_x86.hpp, libmvec_f4.hpp; WRF's references are made on Intel), AMD's in a CPPWRF_LIBMVEC_VENDOR=amd
+// build. Their lanes that use it are compared with this machine's libmvec only on a CPU of that vendor (elsewhere
+// counted as skipped); their scalar-callout lanes always. (g_intel: this CPU is of the build's vendor.)
 bool is_intel() {
   if (const char* e = std::getenv("CPPWRF_TEST_NOT_INTEL"); e && *e == '1') return false;  // the other CPUs' path
   unsigned a, b, c, d;
@@ -73,7 +74,11 @@ bool is_intel() {
   std::memcpy(v + 4, &d, 4);
   std::memcpy(v + 8, &c, 4);
   v[12] = 0;
+#if defined(CPPWRF_LIBMVEC_AMD)
+  return std::strcmp(v, "AuthenticAMD") == 0;
+#else
   return std::strcmp(v, "GenuineIntel") == 0;
+#endif
 }
 const bool g_intel = is_intel();
 long g_skip = 0;
@@ -439,9 +444,10 @@ int main() {
   const long host_n = g_n, host_bad = g_bad;
   std::printf("host: %ld results, %ld differ from libm %s\n", host_n, host_bad, gnu_get_libc_version());
   if (g_skip)
-    std::printf("SKIP %ld libmvec lanes that use rcpps (log, log10, 4-lane powf): not an Intel CPU, the ports are "
-                "Intel's (test_libmvec checks log / log10 against Intel's results on any CPU; 4-lane powf is "
-                "compared with libmvec on Intel only)\n", g_skip);
+    std::printf("SKIP %ld libmvec lanes that use rcpps (log, log10, 4-lane powf): not an %s CPU, the ports are "
+                "%s's (test_libmvec checks log / log10 against %s's results on any CPU; 4-lane powf is "
+                "compared with libmvec on %s only)\n", g_skip, cppwrf::mvec::kVendor, cppwrf::mvec::kVendor,
+                cppwrf::mvec::kVendor, cppwrf::mvec::kVendor);
 
 #if defined(CPPWRF_GPUCC)
   {  // the device against the system libm (and the host ports)

@@ -12,7 +12,7 @@ WORK_DIR="${DIFF_TEST_BUILD_DIR:-${CPPWRF_SCRATCH:-${HOME}/cppwrf_scratch}}/nest
 mkdir -p "${WORK_DIR}"
 cd "${WORK_DIR}"
 wrf_fortran "${WORK_DIR}/driver_vortex_fortran" "${SCRIPT_DIR}/driver_vortex.f90"
-g++ -std=c++20 -O2 -ffp-contract=off -DCPPWRF_DOUBLE -I"${REPO_ROOT}/src" "${SCRIPT_DIR}/driver_vortex.cpp" \
+g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -O2 -ffp-contract=off -DCPPWRF_DOUBLE -I"${REPO_ROOT}/src" "${SCRIPT_DIR}/driver_vortex.cpp" \
   -o "${WORK_DIR}/driver_vortex_cpu"
 n=0
 for sc in vortex edge mountain flat box trunc; do

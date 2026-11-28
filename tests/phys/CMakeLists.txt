@@ -8,6 +8,14 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   enable_testing()
   find_package(OpenMP REQUIRED COMPONENTS CXX)
   set(CPPWRF_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+  # the vendor of the rcpps tables (the root CMakeLists.txt's option): the drivers built here and WRF's side
+  # (ctest's CPPWRF_LIBMVEC_VENDOR, tests/phys/wrf_fortran.sh) take the same one
+  set(CPPWRF_LIBMVEC_VENDOR intel CACHE STRING "CPU vendor whose libmvec results the tests reproduce: intel or amd")
+  if(CPPWRF_LIBMVEC_VENDOR STREQUAL "amd")
+    add_compile_definitions(CPPWRF_LIBMVEC_AMD)
+  elseif(NOT CPPWRF_LIBMVEC_VENDOR STREQUAL "intel")
+    message(FATAL_ERROR "CPPWRF_LIBMVEC_VENDOR must be intel or amd, not '${CPPWRF_LIBMVEC_VENDOR}'")
+  endif()
 else()
   set(CPPWRF_ROOT "${CMAKE_SOURCE_DIR}")
 endif()
@@ -109,8 +117,10 @@ foreach(t "kessler;mp_kessler;${PHYS_BIN}"
   list(GET t 2 work)
   add_test(NAME test_phys_${name} COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/${dir}/run_test.sh ${work}
            WORKING_DIRECTORY ${PHYS_BIN})
-  set_tests_properties(test_phys_${name} PROPERTIES LABELS diff SKIP_RETURN_CODE 77)
+  # CPPWRF_LIBMVEC_VENDOR: WRF's side links the vector functions of the same vendor (tests/phys/wrf_fortran.sh)
+  set_tests_properties(test_phys_${name} PROPERTIES LABELS diff SKIP_RETURN_CODE 77
+                       ENVIRONMENT "CPPWRF_LIBMVEC_VENDOR=${CPPWRF_LIBMVEC_VENDOR}")
 endforeach()
 # the QNSE, EDKF and lake drivers build with the parent's -march choice (CPPWRF_NATIVE)
 set_tests_properties(test_phys_bl_qnse test_phys_bl_mfshconv test_phys_sf_lake PROPERTIES ENVIRONMENT
-                     "CPPWRF_TEST_MARCH=${CPPWRF_TEST_MARCH}")
+                     "CPPWRF_TEST_MARCH=${CPPWRF_TEST_MARCH};CPPWRF_LIBMVEC_VENDOR=${CPPWRF_LIBMVEC_VENDOR}")

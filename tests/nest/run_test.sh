@@ -31,7 +31,7 @@ python3 "${SCRIPT_DIR}/extract_coarse_fields.py" "${DATASET}"
 
 # 2. CPU differential test: the C++ kernels and the bridge to WRF's routines in one program
 echo "Compiling CPU differential test suite..."
-CXXOPT=(-std=c++20 -DCPPWRF_DOUBLE -O3 -ffp-contract=off -fopenmp -I"${REPO_ROOT}/src" -I"${REPO_ROOT}")
+CXXOPT=(${CPPWRF_VENDOR_DEF} -std=c++20 -DCPPWRF_DOUBLE -O3 -ffp-contract=off -fopenmp -I"${REPO_ROOT}/src" -I"${REPO_ROOT}")
 # WRF's REAL*4 SINTB (TEST 1c, 3b): share/sint.o of a WRF v4.8.0 build without -r8 (WRF_R4_DIR, optional), its
 # sintb_ renamed wrf_r4_sintb_ (no clash with the -r8 library's)
 R4OBJ=()
@@ -59,9 +59,9 @@ if command -v nvcc &>/dev/null && nvidia-smi &>/dev/null; then
          --expt-relaxed-constexpr --extended-lambda -I"${REPO_ROOT}/src" -I"${REPO_ROOT}")
   # core/column_work: the device column scratch backend.cpp's CUDA path releases (release_thread_device)
   for s in dyn/lateral_bc core/halo core/backend core/column_work; do
-    "${HEAVY}" nvcc -x cu -c "${NVOPT[@]}" "${REPO_ROOT}/src/${s}.cpp" -o "$(basename "$s")_cuda.o"
+    "${HEAVY}" nvcc ${CPPWRF_VENDOR_DEF} -x cu -c "${NVOPT[@]}" "${REPO_ROOT}/src/${s}.cpp" -o "$(basename "$s")_cuda.o"
   done
-  "${HEAVY}" nvcc -c "${NVOPT[@]}" "${SCRIPT_DIR}/test_nest_cuda.cu" -o test_nest_cuda.o
+  "${HEAVY}" nvcc ${CPPWRF_VENDOR_DEF} -c "${NVOPT[@]}" "${SCRIPT_DIR}/test_nest_cuda.cu" -o test_nest_cuda.o
   wrf_fortran "${OUT_DIR}/test_nest_cuda" "${SCRIPT_DIR}/fortran_nest_bridge.f90" test_nest_cuda.o \
     lateral_bc_cuda.o halo_cuda.o backend_cuda.o column_work_cuda.o -lcudart -lstdc++
   echo "Executing CUDA FP64 device kernel test on GPU..."

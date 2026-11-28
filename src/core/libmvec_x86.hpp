@@ -5,7 +5,9 @@
 // sysdeps/x86_64/fpu/multiarch/svml_d_log2_core_sse4.S and svml_d_log102_core_sse4.S. Both take an approximate
 // reciprocal of the mantissa with `rcpps`, whose result the hardware defines (Intel and AMD differ); here it is
 // Intel's, from the table tools/libmvec_tables.py dumped (src/core/libmvec_tables.hpp), so that the results equal
-// libmvec's on an Intel CPU (where WRF's references are made) on any x86-64 CPU. Every other operation is an
+// libmvec's on an Intel CPU (where WRF's references are made) on any x86-64 CPU. With CPPWRF_LIBMVEC_AMD (CMake
+// CPPWRF_LIBMVEC_VENDOR=amd) it is AMD's (src/core/libmvec_tables_amd.hpp: Zen 3 ... Zen 5, top 12 mantissa bits),
+// so that the results equal libmvec's on an AMD CPU, on any x86-64 CPU and on the GPU. Every other operation is an
 // IEEE double operation in the assembly's order (the build has -ffp-contract=off: no FMA contraction).
 // Lanes outside the normal range (x < DBL_MIN incl. 0 and negatives, x > DBL_MAX, NaN) call the scalar libm, as
 // the assembly does. CPPWRF_PORTABLE_LOG: cppwrf::vm::log / log10 and cppwrf_real use these instead of libmvec's
@@ -20,6 +22,9 @@
 
 #include "core/gpu_runtime.hpp"
 #include "core/libmvec_tables.hpp"
+#if defined(CPPWRF_LIBMVEC_AMD)
+#include "core/libmvec_tables_amd.hpp"
+#endif
 #if defined(CPPWRF_GLIBC_MATH)
 #include "core/glibc_math_compat.hpp"
 #endif
@@ -34,18 +39,53 @@
 #define CPPWRF_MV inline
 #endif
 
+// The vendor's functions and tables in an inline namespace of their own in AMD mode (Intel mode: no namespace, the
+// names as before): an object compiled for the other vendor (a test driver built without the flag) linked into the
+// same program then has other symbols, never a COMDAT of another size or code (one definition rule)
+#if !defined(CPPWRF_MV_VENDOR_BEGIN)
+#if defined(CPPWRF_LIBMVEC_AMD)
+#define CPPWRF_MV_VENDOR_BEGIN inline namespace amd {
+#define CPPWRF_MV_VENDOR_END }
+#else
+#define CPPWRF_MV_VENDOR_BEGIN
+#define CPPWRF_MV_VENDOR_END
+#endif
+#endif
+
 namespace cppwrf::mvec {
+CPPWRF_MV_VENDOR_BEGIN
+// the CPU vendor whose rcpps (and rsqrtps) the vector functions reproduce: "intel" or "amd"
+#if defined(CPPWRF_LIBMVEC_AMD)
+inline constexpr const char* kVendor = "amd";
+#else
+inline constexpr const char* kVendor = "intel";
+#endif
 namespace detail {
-// k(t) = roundeven(rcpps(f)) on Intel, t = 0 ... 2048 (f = 2^-10 * (1 + t/2048 + ...), t = 2048: f = 2^-9)
-inline constexpr std::array<double, 2049> kRcp = [] {
-  std::array<double, 2049> a{};
+// rcpps depends on the top kRcpBits mantissa bits of f: Intel 11, AMD 12
+#if defined(CPPWRF_LIBMVEC_AMD)
+inline constexpr int kRcpBits = 12;
+#define CPPWRF_MV_RCP_STEPS ::cppwrf::mvec_tables::kAmdRcpSteps
+#else
+inline constexpr int kRcpBits = 11;
+#define CPPWRF_MV_RCP_STEPS ::cppwrf::mvec_tables::kRcpSteps
+#endif
+inline constexpr int kRcpN = (1 << kRcpBits) + 1;
+// k(t) = roundeven(rcpps(f)) of the vendor, t = 0 ... 2^kRcpBits (f = 2^-10 * (1 + t / 2^kRcpBits + ...),
+// t = 2^kRcpBits: f = 2^-9)
+inline constexpr std::array<double, kRcpN> kRcp = [] {
+  std::array<double, kRcpN> a{};
   int n = 0;
-  for (int t = 0; t <= 2048; ++t) {
-    while (n < 512 && mvec_tables::kRcpSteps[n] <= t) ++n;
+  for (int t = 0; t < kRcpN; ++t) {
+    while (n < 512 && CPPWRF_MV_RCP_STEPS[n] <= t) ++n;
     a[std::size_t(t)] = double(1024 - n);
   }
   return a;
 }();
+#undef CPPWRF_MV_RCP_STEPS
+// the index of f = (float)m, m in [2^-10, 2^-9], in kRcp
+CPPWRF_MV std::uint32_t rcp_index(std::uint32_t fb) {
+  return (fb >> (23 - kRcpBits)) - (117u << kRcpBits);
+}
 #if defined(CPPWRF_GPUCC)
 // device copies of the tables (constant-initialised from the host ones)
 template <class T, int N>
@@ -64,7 +104,7 @@ constexpr DevTable<T, N> dev_table(const T (&a)[N]) {
   for (int i = 0; i < N; ++i) t.v[i] = a[i];
   return t;
 }
-static __device__ const DevTable<double, 2049> kRcpDev = dev_table(kRcp);
+static __device__ const DevTable<double, kRcpN> kRcpDev = dev_table(kRcp);
 static __device__ const DevTable<std::uint64_t, 513> kLogLADev = dev_table(mvec_tables::kLogLA);
 static __device__ const DevTable<std::uint64_t, 513> kLog10LADev = dev_table(mvec_tables::kLog10LA);
 #endif
@@ -116,7 +156,7 @@ CPPWRF_MV double rcp_rounded(double m) {
   std::uint32_t fb;
   std::memcpy(&fb, &f, sizeof fb);
 #endif
-  return CPPWRF_MVT(kRcp, kRcpDev)[(fb >> 12) - (117u << 11)];
+  return CPPWRF_MVT(kRcp, kRcpDev)[rcp_index(fb)];
 }
 }  // namespace detail
 
@@ -185,4 +225,5 @@ CPPWRF_MV double log10(double x) {
   const double l = d(CPPWRF_MVT(kLog10LA, kLog10LADev)[int(rcp) - 512]) + p11;
   return e + l;
 }
+CPPWRF_MV_VENDOR_END
 }  // namespace cppwrf::mvec

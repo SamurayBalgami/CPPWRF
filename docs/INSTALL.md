@@ -76,6 +76,7 @@ GB per job on the large physics sources.
 | `CMAKE_CUDA_ARCHITECTURES` | `native` | The GPUs to compile for. `native` means the GPU of the build machine. For binaries that run elsewhere, list them, e.g. `80;86;89;90;120`. |
 | `CPPWRF_NATIVE` | `ON` | `-march=native`. Use `OFF` for binaries that must run on other CPUs. The values are the same either way. |
 | `CPPWRF_PORTABLE_LIBMVEC` | `ON` | See "The glibc-math options" below. |
+| `CPPWRF_LIBMVEC_VENDOR` | `intel` | `intel` or `amd`: see "The glibc-math options" below. |
 | `CPPWRF_CUDA_GLIBC_MATH` | `ON` | See "The glibc-math options" below. |
 | `CPPWRF_CUDA_FP32_IDENTITY` | `ON` | CUDA FP32 only. `ON` (default): the CPU FP32 build's results on the GPU, bit for bit (WRF real*4's on the cases of docs/FP32_IDENTITY.md). `OFF`: the opt-in fast FP32 build (FMA contraction, CUDA's math; 2 to 17 % faster in the paper benchmark; docs/FP32_ACCURACY.md). Both install as `gpu-fp32`. |
 | `CMAKE_INSTALL_PREFIX` | `/usr/local` | Where `cmake --install` puts the files. |
@@ -89,6 +90,12 @@ WRF's results depend on the exact rounding of its math functions. Three options 
   WRF references were made on Intel. `ON` computes these two functions as libmvec does on Intel, on every CPU, so
   CPPWRF matches the references on AMD too. `OFF` uses the machine's own libmvec. It then matches a WRF built and
   run on the same machine, but not the Intel-made references.
+- **`CPPWRF_LIBMVEC_VENDOR`** (`intel` by default, or `amd`). This picks the vendor whose approximate-reciprocal
+  results the portable functions use. The choice applies on every CPU and on the GPU. `amd` matches plain WRF run on
+  an AMD CPU (Zen 3, Zen 4, Zen 5) with no preload. Intel and AMD CPUs of those generations have one table each.
+  Older generations were not tested. With `CPPWRF_PORTABLE_LIBMVEC=OFF` only the CPU's double `log` / `log10` follow the
+  running CPU instead; the FP32 `powf`, the GPU and `ctest -L diff` keep the vendor's tables, so use OFF only on a
+  CPU of the chosen vendor (CMake warns).
 - **`CPPWRF_CUDA_GLIBC_MATH`** (CUDA FP64 builds only). `ON` runs ports of glibc's `exp`, `log`, `pow` and the other
   math functions on the GPU instead of CUDA's math library. That is what makes `gpu-fp64` bit-identical to WRF.
   With the rest of the FP64 bit-identity changes it moved the FP64 stepping time by -4 to +7 % (docs/STATUS.md);

@@ -22,7 +22,9 @@ depends only on the top 11 mantissa bits and rsqrtps only on the exponent's pari
 and both scale exactly with the exponent (checked here over every input; the special classes are coded and
 tests/unit/test_libmvec_trig.cpp compares both with the hardware over all 2^32 inputs on Intel). The scalar
 fallback lanes call the system libm's acos ... tanf, as the assembly does (acos@PLT ...). glibc's data are copied
-bit for bit from the sources.
+bit for bit from the sources. With CPPWRF_LIBMVEC_AMD (CMake CPPWRF_LIBMVEC_VENDOR=amd) hw_rcpps / hw_rsqrtps read
+AMD's tables instead (src/core/libmvec_tables_amd.hpp, `tools/libmvec_tables.py --amd` on an AMD CPU: the top 12
+mantissa bits, the same exponent scaling and special values).
 """
 import os
 import re
@@ -305,9 +307,9 @@ class Translator:
             d = self.x(ops[1])
             return f"{d} = _mm_castps_si128(_mm_movelh_ps(_mm_castsi128_ps({d}), _mm_castsi128_ps({self.x(ops[0])})));"
         if mn == "rcpps":
-            return f"{self.x(ops[1])} = intel_rcpps({self.x(ops[0])});"
+            return f"{self.x(ops[1])} = hw_rcpps({self.x(ops[0])});"
         if mn == "rsqrtps":
-            return f"{self.x(ops[1])} = intel_rsqrtps({self.x(ops[0])});"
+            return f"{self.x(ops[1])} = hw_rsqrtps({self.x(ops[0])});"
         if mn == "pshufd":
             return f"{self.x(ops[2])} = _mm_shuffle_epi32({self.x(ops[1])}, {int(ops[0][1:], 0)});"
         if mn == "pextrw":
@@ -426,38 +428,48 @@ class Translator:
 
 
 HELPERS = r"""
-// Intel's rcpps / rsqrtps (one lane each; tables for [1, 2) and, rsqrtps, [2, 4)): a zero or denormal input
-// gives +-Inf, +-Inf gives +-0 (rcpps) / +0 or the default NaN (rsqrtps), a NaN its quiet NaN, a negative
-// non-zero input of rsqrtps the default NaN, and rcpps of |x| >= 2^126 with a result below 2^-126 +-0.
-inline std::uint32_t intel_rcp1(std::uint32_t b) {
+// rcpps / rsqrtps of the vendor the build reproduces (one lane each; tables for [1, 2) and, rsqrtps, [2, 4)):
+// Intel's (kIntelRcp / kIntelRsqrt: the top 11 / 10 mantissa bits) or, with CPPWRF_LIBMVEC_AMD (CMake
+// CPPWRF_LIBMVEC_VENDOR=amd), AMD's (core/libmvec_tables_amd.hpp: the top 12 mantissa bits). Both vendors: a zero
+// or denormal input gives +-Inf, +-Inf gives +-0 (rcpps) / +0 or the default NaN (rsqrtps), a NaN its quiet NaN, a
+// negative non-zero input of rsqrtps the default NaN, and rcpps of |x| >= 2^126 with a result below 2^-126 +-0.
+inline std::uint32_t hw_rcp1(std::uint32_t b) {
   const std::uint32_t s = b & 0x80000000u, e = (b >> 23) & 0xffu, m = b & 0x7fffffu;
   if (e == 0) return s | 0x7f800000u;
   if (e == 255) return m ? (b | 0x400000u) : s;
+#if defined(CPPWRF_LIBMVEC_AMD)
+  const std::uint32_t r = ::cppwrf::mvec_tables::kAmdRcp[m >> 11];
+#else
   const std::uint32_t r = kIntelRcp[m >> 12];
+#endif
   const int re = int(r >> 23) - (int(e) - 127);
   return re <= 0 ? s : (s | (std::uint32_t(re) << 23) | (r & 0x7fffffu));
 }
-inline std::uint32_t intel_rsqrt1(std::uint32_t b) {
+inline std::uint32_t hw_rsqrt1(std::uint32_t b) {
   const std::uint32_t s = b & 0x80000000u, e = (b >> 23) & 0xffu, m = b & 0x7fffffu;
   if (e == 0) return s | 0x7f800000u;
   if (e == 255 && m) return b | 0x400000u;
   if (s) return 0xffc00000u;
   if (e == 255) return 0;
   const std::uint32_t odd = (e & 1u) ? 0u : 1u;  // biased exponent 128, 130 ...: the [2, 4) table
+#if defined(CPPWRF_LIBMVEC_AMD)
+  const std::uint32_t r = ::cppwrf::mvec_tables::kAmdRsqrt[(odd << 12) | (m >> 11)];
+#else
   const std::uint32_t r = kIntelRsqrt[(odd << 10) | (m >> 13)];
+#endif
   const int re = int(r >> 23) - (int(e) - 127 - int(odd)) / 2;
   return (std::uint32_t(re) << 23) | (r & 0x7fffffu);
 }
-inline __m128i intel_rcpps(__m128i v) {
+inline __m128i hw_rcpps(__m128i v) {
   alignas(16) std::uint32_t a[4];
   _mm_store_si128(reinterpret_cast<__m128i*>(a), v);
-  for (auto& w : a) w = intel_rcp1(w);
+  for (auto& w : a) w = hw_rcp1(w);
   return _mm_load_si128(reinterpret_cast<const __m128i*>(a));
 }
-inline __m128i intel_rsqrtps(__m128i v) {
+inline __m128i hw_rsqrtps(__m128i v) {
   alignas(16) std::uint32_t a[4];
   _mm_store_si128(reinterpret_cast<__m128i*>(a), v);
-  for (auto& w : a) w = intel_rsqrt1(w);
+  for (auto& w : a) w = hw_rsqrt1(w);
   return _mm_load_si128(reinterpret_cast<const __m128i*>(a));
 }
 // memory operands (unaligned, as movups / movq / movd / movhpd / movsd / movss)
@@ -505,7 +517,8 @@ def main():
         "// " + MULTIARCH + "/svml_{d_acos2,d_asin2,d_tan2,s_acosf4,s_asinf4,s_tanf4}_core_sse4.S",
         "// (each statement one instruction, its .S line in the comment; registers x0 ... x15, rax ... r14, the stack",
         "// frame stk, the branches gotos), with rcpps / rsqrtps Intel's on any x86-64 CPU (see the generator's",
-        "// docstring). Host x86-64 only (SSE2 intrinsics): tests/phys/libmvec_intel.cpp, tests/unit/test_libmvec_trig.",
+        "// docstring; AMD's with CPPWRF_LIBMVEC_AMD). Host x86-64 only (SSE2 intrinsics): tests/phys/libmvec_intel.cpp,",
+        "// tests/unit/test_libmvec_trig.",
         f"// rcpps / rsqrtps dumped on: {model}",
         "#include <emmintrin.h>",
         "",
@@ -513,7 +526,25 @@ def main():
         "#include <cstdint>",
         "#include <cstring>",
         "",
+        "#if defined(CPPWRF_LIBMVEC_AMD)",
+        '#include "core/libmvec_tables_amd.hpp"',
+        "#endif",
+        "",
+        "// The vendor's functions and tables in an inline namespace of their own in AMD mode (Intel mode: no namespace, the",
+        "// names as before): an object compiled for the other vendor (a test driver built without the flag) linked into the",
+        "// same program then has other symbols, never a COMDAT of another size or code (one definition rule)",
+        "#if !defined(CPPWRF_MV_VENDOR_BEGIN)",
+        "#if defined(CPPWRF_LIBMVEC_AMD)",
+        "#define CPPWRF_MV_VENDOR_BEGIN inline namespace amd {",
+        "#define CPPWRF_MV_VENDOR_END }",
+        "#else",
+        "#define CPPWRF_MV_VENDOR_BEGIN",
+        "#define CPPWRF_MV_VENDOR_END",
+        "#endif",
+        "#endif",
+        "",
         "namespace cppwrf::mvec_sse4 {",
+        "CPPWRF_MV_VENDOR_BEGIN",
         "",
         "// Intel rcpps of the floats [1, 2) by their top 11 mantissa bits (result bit patterns)",
         "inline constexpr std::uint32_t kIntelRcp[2048] = {",
@@ -529,7 +560,7 @@ def main():
     for name, f, vt, scalar in ROUTINES:
         out.append("")
         out += Translator(name, f"{glibc}/{MULTIARCH}/{f}", vt, scalar).emit()
-    out += ["", "}  // namespace cppwrf::mvec_sse4", ""]
+    out += ["CPPWRF_MV_VENDOR_END", "}  // namespace cppwrf::mvec_sse4", ""]
     sys.stdout.write("\n".join(out))
 
 

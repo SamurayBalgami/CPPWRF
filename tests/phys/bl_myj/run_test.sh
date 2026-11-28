@@ -21,28 +21,28 @@ echo "=== Building Fortran & C++ Differential Drivers (linking ${W}/main/libwrfl
 wrf_fortran "${OUT_DIR}/driver_sf_myjsfc_fortran" "${SCRIPT_DIR}/driver_sf_myjsfc.f90"
 wrf_fortran "${OUT_DIR}/driver_bl_myj_fortran" "${SCRIPT_DIR}/driver_bl_myj.f90"
 
-"${HEAVY}" --light g++ -std=c++20 -DCPPWRF_DOUBLE -O3 -march=native -ffp-contract=off -fopenmp \
+"${HEAVY}" --light g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -DCPPWRF_DOUBLE -O3 -march=native -ffp-contract=off -fopenmp \
   -I"${REPO_ROOT}/src" \
   "${SCRIPT_DIR}/driver_sf_myjsfc.cpp" \
   "${REPO_ROOT}/src/phys/sf_myjsfc/myjsfc.cpp" \
   "${REPO_ROOT}/src/core/backend.cpp" \
   -lmvec -lm -o driver_sf_myjsfc_cpu_fp64
 
-"${HEAVY}" --light g++ -std=c++20 -O3 -march=native -ffp-contract=off -fopenmp \
+"${HEAVY}" --light g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -O3 -march=native -ffp-contract=off -fopenmp \
   -I"${REPO_ROOT}/src" \
   "${SCRIPT_DIR}/driver_sf_myjsfc.cpp" \
   "${REPO_ROOT}/src/phys/sf_myjsfc/myjsfc.cpp" \
   "${REPO_ROOT}/src/core/backend.cpp" \
   -lmvec -lm -o driver_sf_myjsfc_cpu_fp32
 
-"${HEAVY}" --light g++ -std=c++20 -DCPPWRF_DOUBLE -O3 -march=native -ffp-contract=off -fopenmp \
+"${HEAVY}" --light g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -DCPPWRF_DOUBLE -O3 -march=native -ffp-contract=off -fopenmp \
   -I"${REPO_ROOT}/src" \
   "${SCRIPT_DIR}/driver_bl_myj.cpp" \
   "${REPO_ROOT}/src/phys/bl_myj/myjpbl.cpp" \
   "${REPO_ROOT}/src/core/backend.cpp" "${REPO_ROOT}/src/core/column_work.cpp" \
   -lmvec -lm -o driver_bl_myj_cpu_fp64
 
-"${HEAVY}" --light g++ -std=c++20 -O3 -march=native -ffp-contract=off -fopenmp \
+"${HEAVY}" --light g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -O3 -march=native -ffp-contract=off -fopenmp \
   -I"${REPO_ROOT}/src" \
   "${SCRIPT_DIR}/driver_bl_myj.cpp" \
   "${REPO_ROOT}/src/phys/bl_myj/myjpbl.cpp" \

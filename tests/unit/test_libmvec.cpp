@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The vector log / log10 of src/core/libmvec_x86.hpp (glibc 2.41 libmvec's SSE4 variants with Intel's rcpps):
-//  (a) on any x86-64 CPU their results over a fixed input set (every rcpps input class t at 13 exponents with the
-//      float-rounding boundaries, edge values, 2^16 random bit patterns, random normals, random values in [0.5, 2))
-//      hash to the values glibc's libmvec gives on Intel (`python3 tools/libmvec_tables.py --hash` on an Intel CPU);
-//  (b) on Intel also: equal to libmvec's _ZGVbN2v_log / _ZGVbN2v_log10 bit for bit on that set, and the table equals
-//      the CPU's rcpps for every input the algorithms give it (2^23 + 1 floats);
-//  (c) elsewhere (AMD) the test reports how many of libmvec's own results differ (information, no failure).
+// The vector log / log10 of src/core/libmvec_x86.hpp (glibc 2.41 libmvec's SSE4 variants with Intel's rcpps, or
+// AMD's in a CPPWRF_LIBMVEC_VENDOR=amd build):
+//  (a) on any x86-64 CPU their results over a fixed input set (every Intel rcpps input class t at 13 exponents with
+//      the float-rounding boundaries, edge values, 2^16 random bit patterns, random normals, random values in
+//      [0.5, 2)) hash to the values glibc's libmvec gives on a CPU of the build's vendor
+//      (`python3 tools/libmvec_tables.py --hash` on an Intel / AMD CPU);
+//  (b) on a CPU of that vendor also: equal to libmvec's _ZGVbN2v_log / _ZGVbN2v_log10 bit for bit on that set, and
+//      the table equals the CPU's rcpps for every input the algorithms give it (2^23 + 1 floats);
+//  (c) on the other vendor's CPUs the test reports how many of libmvec's own results differ (information, no
+//      failure).
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -61,22 +64,33 @@ static std::uint64_t hash(const std::vector<double>& y) {
   return h;
 }
 
-static bool is_intel() {
+// this CPU's vendor is the one whose rcpps the build reproduces (CPPWRF_LIBMVEC_VENDOR)
+static bool table_cpu() {
   unsigned a, b, c, d;
   char v[13] = {};
   if (!__get_cpuid(0, &a, &b, &c, &d)) return false;
   std::memcpy(v, &b, 4);
   std::memcpy(v + 4, &d, 4);
   std::memcpy(v + 8, &c, 4);
+#if defined(CPPWRF_LIBMVEC_AMD)
+  return std::strcmp(v, "AuthenticAMD") == 0;
+#else
   return std::strcmp(v, "GenuineIntel") == 0;
+#endif
 }
 
-// glibc libmvec's results on Intel (python3 tools/libmvec_tables.py --hash)
+// glibc libmvec's results on Intel and on AMD (python3 tools/libmvec_tables.py --hash on each)
+#if defined(CPPWRF_LIBMVEC_AMD)
+constexpr std::uint64_t kHashLog = 0x630f04970e0c393full, kHashLog10 = 0x9750005cbbaf3fdfull;
+constexpr const char* kVendorName = "AMD";
+#else
 constexpr std::uint64_t kHashLog = 0x0df23b47a0a5826bull, kHashLog10 = 0x6031508ce600671full;
+constexpr const char* kVendorName = "Intel";
+#endif
 
 int main() {
   int fails = 0;
-  const bool intel = is_intel();
+  const bool intel = table_cpu();  // a CPU of the build's vendor
   const std::vector<double> x = inputs();
   std::vector<double> mlog(x.size()), mlog10(x.size()), vlog(x.size()), vlog10(x.size());
   for (std::size_t i = 0; i < x.size(); ++i) {
@@ -90,17 +104,18 @@ int main() {
     dlog += bits_of(mlog[i]) != bits_of(vlog[i]);
     dlog10 += bits_of(mlog10[i]) != bits_of(vlog10[i]);
   }
-  std::printf("%s CPU, %zu inputs: hash log %016llx (Intel %016llx), log10 %016llx (Intel %016llx); this CPU's "
+  std::printf("%s%s CPU, %zu inputs: hash log %016llx (%s %016llx), log10 %016llx (%s %016llx); this CPU's "
               "libmvec differs for %ld (log) and %ld (log10)\n",
-              intel ? "Intel" : "non-Intel", x.size(), (unsigned long long)hash(mlog), (unsigned long long)kHashLog,
-              (unsigned long long)hash(mlog10), (unsigned long long)kHashLog10, dlog, dlog10);
+              intel ? "" : "non-", kVendorName, x.size(), (unsigned long long)hash(mlog), kVendorName,
+              (unsigned long long)kHashLog, (unsigned long long)hash(mlog10), kVendorName,
+              (unsigned long long)kHashLog10, dlog, dlog10);
   if (hash(mlog) != kHashLog || hash(mlog10) != kHashLog10) {
-    std::printf("FAIL: the portable log / log10 differ from Intel's libmvec\n");
+    std::printf("FAIL: the portable log / log10 differ from %s's libmvec\n", kVendorName);
     ++fails;
   }
   if (intel) {
     if (dlog || dlog10) {
-      std::printf("FAIL: differs from this Intel CPU's libmvec\n");
+      std::printf("FAIL: differs from this %s CPU's libmvec\n", kVendorName);
       ++fails;
     }
     // the table against this CPU's rcpps: every f = (float)m the algorithms give it (biased exponent 117, and 2^-9)
@@ -110,7 +125,7 @@ int main() {
       std::memcpy(&f, &fb, sizeof f);
       r = _mm_cvtss_f32(_mm_rcp_ps(_mm_set1_ps(f)));
       const double k = __builtin_roundeven(double(r));
-      dk += k != cppwrf::mvec::detail::kRcp[(fb >> 12) - (117u << 11)];
+      dk += k != cppwrf::mvec::detail::kRcp[cppwrf::mvec::detail::rcp_index(fb)];
     }
     std::printf("rcpps table: %ld of %u inputs differ from this CPU\n", dk, (1u << 23) + 1);
     if (dk) ++fails;

@@ -24,6 +24,9 @@
 // asinf), none of them a configuration CPPWRF runs; the real*8 and real*4 builds reference only the SSE2-ABI
 // variants (_ZGVb*: FCOPTIM has no -march, so the AVX2 _ZGVd* variants are never called).
 // -DCPPWRF_MVEC_INTEL_NO_ACOS, _NO_ASIN, _NO_TAN, _NO_ACOSF, _NO_ASINF, _NO_TANF leave one of them out.
+// -DCPPWRF_LIBMVEC_AMD (CMake CPPWRF_LIBMVEC_VENDOR=amd; tests/phys/wrf_fortran.sh with CPPWRF_LIBMVEC_VENDOR=amd):
+// the same functions with AMD's rcpps / rsqrtps (src/core/libmvec_tables_amd.hpp), so that WRF gives on any x86-64
+// CPU the bits it gives with its own libmvec on an AMD CPU (Zen 3 ... Zen 5).
 #include <emmintrin.h>
 #include <xmmintrin.h>
 

@@ -12,7 +12,7 @@ mkdir -p "${1:?usage: run_test.sh WORK_DIR}"
 RUN_DIR="$(cd "$1" && pwd)"
 cd "${RUN_DIR}"
 wrf_fortran "${RUN_DIR}/driver_boulac_fortran" "${SCRIPT_DIR}/driver_boulac.f90"
-g++ -std=c++20 -O3 -march=native -ffp-contract=off -DCPPWRF_DOUBLE -I"${REPO_ROOT}/src" \
+g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -O3 -march=native -ffp-contract=off -DCPPWRF_DOUBLE -I"${REPO_ROOT}/src" \
   "${SCRIPT_DIR}/driver_boulac.cpp" -o "${RUN_DIR}/driver_boulac_cpu"
 # columns, levels, dt, qc present; 44 levels: the K = 48 arrays, 60: kMaxLevels
 for cfg in "3000 44 60 1" "3000 44 180 0" "2000 60 30 1" "1500 20 60 1"; do

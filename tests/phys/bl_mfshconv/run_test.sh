@@ -17,9 +17,9 @@ wrf_fortran "${RUN_DIR}/driver_mf_fortran" "${SCRIPT_DIR}/driver_mf.f90"
 SRCS=("${SCRIPT_DIR}/driver_mf.cpp" "${REPO_ROOT}/src/phys/bl_qnse/mfshconv.cpp" "${REPO_ROOT}/src/core/backend.cpp"
       "${REPO_ROOT}/src/core/column_work.cpp")
 MARCH=${CPPWRF_TEST_MARCH--march=native}
-g++ -std=c++20 -O3 ${MARCH} -ffp-contract=off -DCPPWRF_DOUBLE -I"${REPO_ROOT}/src" "${SRCS[@]}" -lmvec -lm \
+g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -O3 ${MARCH} -ffp-contract=off -DCPPWRF_DOUBLE -I"${REPO_ROOT}/src" "${SRCS[@]}" -lmvec -lm \
   -o "${RUN_DIR}/driver_mf_cpu"
-g++ -std=c++20 -O3 ${MARCH} -ffp-contract=off -I"${REPO_ROOT}/src" "${SRCS[@]}" -lmvec -lm \
+g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -O3 ${MARCH} -ffp-contract=off -I"${REPO_ROOT}/src" "${SRCS[@]}" -lmvec -lm \
   -o "${RUN_DIR}/driver_mf_cpu_fp32"
 # tiles nx x ny (the libmvec lanes of the exner run over the tile: odd counts end with the scalar pow), levels, dt,
 # stepbl

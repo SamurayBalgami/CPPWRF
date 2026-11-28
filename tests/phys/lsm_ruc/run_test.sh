@@ -14,7 +14,7 @@ RUN_DIR="$(cd "$1" && pwd)"
 cd "${RUN_DIR}"
 for t in VEGPARM.TBL SOILPARM.TBL GENPARM.TBL; do cp -L "${W}/run/${t}" .; done
 wrf_fortran "${RUN_DIR}/driver_ruc_fortran" "${SCRIPT_DIR}/driver_ruc.f90"
-g++ -std=c++20 -O2 -ffp-contract=off -fopenmp -DCPPWRF_DOUBLE -I"${REPO_ROOT}/src" "${SCRIPT_DIR}/driver_ruc.cpp" \
+g++ ${CPPWRF_VENDOR_DEF} -std=c++20 -O2 -ffp-contract=off -fopenmp -DCPPWRF_DOUBLE -I"${REPO_ROOT}/src" "${SCRIPT_DIR}/driver_ruc.cpp" \
   "${REPO_ROOT}/src/phys/lsm_ruc/ruc_tables.cpp" "${REPO_ROOT}/src/core/backend.cpp" -o "${RUN_DIR}/driver_ruc_cpu"
 # points, soil levels, steps, myj, frpcpn, rdlai2d, MODIS land use, dt, seed
 for cfg in "3000 9 5 0 1 0 0 60 1" "3000 6 5 0 1 0 0 60 2" "3000 9 5 1 1 1 0 30 3" "3000 9 5 0 0 0 1 60 4" \
