@@ -435,6 +435,18 @@ void init_real_physics(const io::Config& cfg, Model& m) {
   o.fdda.dtramp_min = cfg.get_double("fdda.dtramp_min", 0.0);
   o.fdda.fgdt = cfg.get_double("fdda.fgdt", 0.0);
   o.fdda.fgdtzero = int(cfg.get_int("fdda.fgdtzero", 0));
+  // spectral nudging (grid_fdda = 2)
+  o.fdda.gph = cfg.get_double("fdda.gph", 0.0);
+  o.fdda.xwavenum = int(cfg.get_int("fdda.xwavenum", 0));
+  o.fdda.ywavenum = int(cfg.get_int("fdda.ywavenum", 0));
+  o.fdda.if_no_pbl_nudging_ph = int(cfg.get_int("fdda.if_no_pbl_nudging_ph", 0));
+  o.fdda.if_zfac_ph = int(cfg.get_int("fdda.if_zfac_ph", 0));
+  o.fdda.k_zfac_ph = int(cfg.get_int("fdda.k_zfac_ph", 0));
+  o.fdda.dk_zfac_uv = int(cfg.get_int("fdda.dk_zfac_uv", 1));
+  o.fdda.dk_zfac_t = int(cfg.get_int("fdda.dk_zfac_t", 1));
+  o.fdda.dk_zfac_ph = int(cfg.get_int("fdda.dk_zfac_ph", 1));
+  o.fdda.dk_zfac_q = int(cfg.get_int("fdda.dk_zfac_q", 1));
+  o.fdda.ktrop = int(cfg.get_int("fdda.ktrop", 0));
   if (int(cfg.get_int("fdda.grid_sfdda", 0)) != 0)
     throw std::runtime_error("grid_sfdda (surface analysis nudging) is not supported: it needs wrfsfdda_d0N from OBSGRID");
   if (o.fdda.grid_fdda != 0 && cfg.get_bool("time.adaptive", false))

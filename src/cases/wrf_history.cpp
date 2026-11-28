@@ -369,7 +369,7 @@ WrfHistory::WrfHistory(const io::Config& cfg, const Model& m, std::string out_di
   phy_init_["STEPBL"] = {m_.suite ? double(m_.suite->stepbl) : stepc("phys.bldt", "bldt")};
   phy_init_["STEPCU"] = {m_.suite ? double(m_.suite->stepcu) : stepc("phys.cudt", "cudt")};
   // fg_init (phy_init, every run): STEPFG = max(nint(FGDT*60./DT), 1)
-  phy_init_["STEPFG"] = {m_.suite && m_.suite->options().fdda.grid_fdda == 1 ? double(m_.suite->stepfg)
+  phy_init_["STEPFG"] = {m_.suite && m_.suite->options().fdda.grid_fdda >= 1 ? double(m_.suite->stepfg)
                                                                               : stepc("fdda.fgdt", "fgdt")};
   phy_init_["LAST_STEP_UPDATED"] = {-1.0};
   phy_init_["MIN_PTCHSZ"] = {double(std::min(g.nx, g.ny * jrep_) + 1)};  // x-z runs: WRF's e_sn = 3

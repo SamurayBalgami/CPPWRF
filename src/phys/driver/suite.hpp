@@ -77,10 +77,11 @@ class IntField2 {
   int* buf_ = nullptr;
 };
 
-// &fdda options of the analysis nudging (grid_fdda = 1: phys/module_fddagd_driver.F, module_fdda_psufddagd.F; WRF
-// Registry defaults). The analyses come from wrffdda_d0N (auxinput10, real.exe with grid_fdda = 1).
+// &fdda options of the analysis nudging (grid_fdda = 1: phys/module_fddagd_driver.F, module_fdda_psufddagd.F;
+// grid_fdda = 2: phys/module_fdda_spnudging.F; WRF Registry defaults). The analyses come from wrffdda_d0N
+// (auxinput10, real.exe with grid_fdda > 0).
 struct FddaOptions {
-  int grid_fdda = 0;                // 0 or 1 (PSUFDDAGD); 2 (spectral nudging) is not ported
+  int grid_fdda = 0;                // 0, 1 (PSUFDDAGD) or 2 (SPNUDGING, spectral nudging: FP32 builds only)
   int interval_m = 0;               // auxinput10_interval_m (gfdda_interval_m): minutes between the analyses
   int end_h = 0;                    // auxinput10_end_h (gfdda_end_h): end of the nudging, hours from the start
   int if_no_pbl_nudging_uv = 0, if_no_pbl_nudging_t = 0, if_no_pbl_nudging_q = 0;
@@ -90,6 +91,14 @@ struct FddaOptions {
   double dtramp_min = 0;
   double fgdt = 0;                  // minutes between the nudging calls (0: every step; STEPFG)
   int fgdtzero = 0;                 // 1: the tendencies are 0 between the calls
+  // spectral nudging (grid_fdda = 2) only: the geopotential coefficient, the wave numbers kept in x and y, the PBL /
+  // lowest-layer weights of the geopotential, the ramp widths of the weights (dk_zfac_*, levels) and the tropopause
+  // level above which temperature and moisture are not nudged (ktrop, 0: off)
+  double gph = 0;
+  int xwavenum = 0, ywavenum = 0;
+  int if_no_pbl_nudging_ph = 0, if_zfac_ph = 0, k_zfac_ph = 0;
+  int dk_zfac_uv = 1, dk_zfac_t = 1, dk_zfac_ph = 1, dk_zfac_q = 1;
+  int ktrop = 0;
 };
 
 // Namelist options of the P1/P2 suite (WRF Registry defaults unless noted).
@@ -327,6 +336,16 @@ class PhysicsSuite : public dyn::ColumnPhysics {
   Field3 u_ndg_old, v_ndg_old, t_ndg_old, q_ndg_old, ph_ndg_old, u_ndg_new, v_ndg_new, t_ndg_new, q_ndg_new,
       ph_ndg_new, hfx_fdda;
   Field2 mu_ndg_old, mu_ndg_new;
+  // grid_fdda = 2 (spectral nudging; allocated then): WRF's dif_analysis as the transform's rows (i fastest, nx + 1
+  // points with the zero WRF puts at ide, ny + 1 rows; the levels of the mass grid), the FFTPACK5 work arrays of
+  // the x and y transforms (wsave of rfftmi, set once on the host) and a scratch row pair (r, work) per row
+  struct SpNudging {
+    int nxf = 0, nyf = 0, nk = 0;     // FFT lengths (e_we, e_sn) and levels
+    Buffer dif, wsave_x, wsave_y, scratch;
+  };
+  std::unique_ptr<SpNudging> spn_;
+  void spnudging_alloc(const Grid& g);
+  void spectral_nudging(const dyn::State& s, const dyn::BaseState& b, real xtime, real curr_mins2);
   // sf_urban_physics = 1 (allocated then): the UCM state of urban_var_init and lsm (Registry grid% names: the
   // history and restart writers find them by name), the urban fraction FRC_URB2D and category UTYPE_URB2D, the
   // roof / wall / road layers (num_soil_layers) and the locals of surface_driver lsm fills for the urban points

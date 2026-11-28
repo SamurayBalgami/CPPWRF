@@ -1389,7 +1389,7 @@ bool DomainRunner::aux4_due(long s) const {
          std::fabs((t - aux4_first_s_) - iv * std::round((t - aux4_first_s_) / iv)) < 1e-6;
 }
 
-bool DomainRunner::aux10_on() const { return m_.suite && m_.suite->options().fdda.grid_fdda == 1; }
+bool DomainRunner::aux10_on() const { return m_.suite && m_.suite->options().fdda.grid_fdda >= 1; }
 
 bool DomainRunner::aux10_due(long s) const {
   if (s == start_step && start_step > 0 && aux10_ring_at_start_ >= 0) return aux10_ring_at_start_ == 1;

@@ -763,7 +763,7 @@ NO_EFFECT_OPTIONS = {
     "tc": "tc.exe (bogus vortex) only",
     # radiation_driver reads it only with cu_physics = 10 (KF-CuP, rejected)
     "shallowcu_forced_ra": "KF-CuP (cu_physics = 10) only",
-    # grid nudging: the spectral nudging options (grid_fdda = 2, rejected) and the surface analysis nudging ones
+    # grid nudging: the spectral nudging options (read with grid_fdda = 2) and the surface analysis nudging ones
     # (grid_sfdda, rejected; check_a_mundo zeroes the sgfdda end and interval without it)
     **{k: "spectral nudging (grid_fdda = 2) only" for k in (
         "gph", "if_no_pbl_nudging_ph", "if_zfac_ph", "k_zfac_ph", "dk_zfac_uv", "dk_zfac_t", "dk_zfac_ph",
@@ -794,6 +794,12 @@ FDDA_OPTIONS = (
     ("gfdda_interval_m", 0), ("gfdda_end_h", 0), ("guv", 0.0), ("gt", 0.0), ("gq", 0.0), ("fgdt", 0.0),
     ("fgdtzero", 0), ("if_no_pbl_nudging_uv", 0), ("if_no_pbl_nudging_t", 0), ("if_no_pbl_nudging_q", 0),
     ("if_zfac_uv", 0), ("k_zfac_uv", 0), ("if_zfac_t", 0), ("k_zfac_t", 0), ("if_zfac_q", 0), ("k_zfac_q", 0),
+)
+# spectral nudging (grid_fdda = 2, module_fdda_spnudging.F; domain 1 only in CPPWRF): its further &fdda options,
+# WRF's Registry defaults (max_domains entries but ktrop)
+SPNUDGING_OPTIONS = (
+    ("gph", 0.0), ("xwavenum", 0), ("ywavenum", 0), ("if_no_pbl_nudging_ph", 0), ("if_zfac_ph", 0), ("k_zfac_ph", 0),
+    ("dk_zfac_uv", 1), ("dk_zfac_t", 1), ("dk_zfac_ph", 1), ("dk_zfac_q", 1),
 )
 
 
@@ -1148,31 +1154,35 @@ class WrfTranslator:
                     self.get_dom_opt("time_control", "auxinput4_interval", d, 0, fallback_d0=False)
                 check("auxinput4_interval", iv, d, "wrflowinp")
         for d in range(n):
-            if self.get_dom_opt("fdda", "grid_fdda", d, 0, fallback_d0=False) == 1:
+            if self.get_dom_opt("fdda", "grid_fdda", d, 0, fallback_d0=False) in (1, 2):
                 check("gfdda_interval_m", self.get_dom_opt("fdda", "gfdda_interval_m", d, 0, fallback_d0=False), d,
                       "wrffdda")
 
     def translate_fdda(self, sections: Dict[str, Dict[str, Any]], max_dom: int, has_physics_suite: bool,
                        case_name: str):
-        """grid_fdda = 1 (analysis nudging, phys/module_fddagd_driver.F + module_fdda_psufddagd.F) to [fdda], a
-        nest's own entries to [d0N] fdda_*; the analyses come from real.exe's wrffdda_d0N (auxinput10)."""
+        """grid_fdda = 1 (analysis nudging, phys/module_fddagd_driver.F + module_fdda_psufddagd.F) and grid_fdda = 2
+        (spectral nudging, module_fdda_spnudging.F; domain 1 only, the model's FP32 build only) to [fdda], a nest's
+        own entries to [d0N] fdda_*; the analyses come from real.exe's wrffdda_d0N (auxinput10)."""
         n = max(1, max_dom)
         gf = [self.get_dom_opt("fdda", "grid_fdda", d, 0, fallback_d0=False) for d in range(n)]
         if all(v == 0 for v in gf):
             return
         for d, v in enumerate(gf):
-            if v == 2:
-                self.error(f"WRF grid_fdda = 2 (spectral nudging) is not supported by CPPWRF (domain {d + 1}).")
-            elif v not in (0, 1):
-                self.error(f"WRF grid_fdda = {v} is not supported; CPPWRF supports 0 and 1 (domain {d + 1}).")
+            if v == 2 and d > 0:
+                self.error(f"WRF grid_fdda = 2 (spectral nudging) on a nest (domain {d + 1}) is not supported by "
+                           "CPPWRF (domain 1 only).")
+            elif v not in (0, 1, 2):
+                self.error(f"WRF grid_fdda = {v} is not supported; CPPWRF supports 0, 1 and 2 (domain {d + 1}).")
+        if 2 in gf and n > 1:
+            self.error("WRF grid_fdda = 2 (spectral nudging) with nests is not supported by CPPWRF.")
         if case_name != "real" or not has_physics_suite:
-            self.error("WRF grid_fdda = 1 needs a real-data case with the physics suite in CPPWRF.")
+            self.error(f"WRF grid_fdda = {max(gf)} needs a real-data case with the physics suite in CPPWRF.")
         if self.get_opt("domains", "use_adaptive_time_step", False):
-            self.error("WRF grid_fdda = 1 with use_adaptive_time_step is not supported by CPPWRF.")
+            self.error(f"WRF grid_fdda = {max(gf)} with use_adaptive_time_step is not supported by CPPWRF.")
         if self.get_opt("fdda", "io_form_gfdda", 2) != 2:
-            self.error("WRF grid_fdda = 1 needs io_form_gfdda = 2 (NetCDF) in CPPWRF.")
+            self.error(f"WRF grid_fdda = {max(gf)} needs io_form_gfdda = 2 (NetCDF) in CPPWRF.")
         for d in range(n):
-            if gf[d] != 1:
+            if gf[d] not in (1, 2):
                 continue
             dv = lambda k, df=0: self.get_dom_opt("fdda", k, d, df, fallback_d0=False)
             # fddagd_driver's fatal checks (module_fddagd_driver.F:353-424)
@@ -1194,14 +1204,23 @@ class WrfTranslator:
             if dv("gfdda_interval_m") <= 0:
                 self.error(f"In grid FDDA, gfdda_interval_m must be > 0 (WRF stops; domain {d + 1}).")
             self.get_dom_opt("fdda", "gfdda_interval", d, 0, fallback_d0=False)  # ignored: gfdda_interval_m > 0
-            for k, name in (("guv", "Guv"), ("gt", "Gt"), ("gq", "Gq")):
+            for k, name in (("guv", "Guv"), ("gt", "Gt"), ("gq", "Gq")) + ((("gph", "Gph"),) if gf[d] == 2 else ()):
                 if float(dv(k, 0.0)) < 0.0:
                     self.error(f"In grid FDDA, {name} must be positive (WRF stops; domain {d + 1}).")
+            if gf[d] == 2:
+                for k in ("dk_zfac_uv", "dk_zfac_t", "dk_zfac_ph", "dk_zfac_q"):
+                    if dv(k, 1) == 0:  # float(k - kpbl) / float(dk_zfac) in spectral_nudging
+                        self.error(f"WRF {k} = 0 with grid_fdda = 2 divides by zero in spectral_nudging (domain "
+                                   f"{d + 1}).")
         fd: Dict[str, Any] = {"grid_fdda": gf[0]}
         for k, df in FDDA_OPTIONS:
             fd[k] = self.get_dom_opt("fdda", k, 0, df, fallback_d0=False)
         fd["if_ramping"] = self.get_opt("fdda", "if_ramping", 0)
         fd["dtramp_min"] = self.get_opt("fdda", "dtramp_min", 0.0)
+        if gf[0] == 2:
+            for k, df in SPNUDGING_OPTIONS:
+                fd[k] = self.get_dom_opt("fdda", k, 0, df, fallback_d0=False)
+            fd["ktrop"] = self.get_opt("fdda", "ktrop", 0)
         sections["fdda"] = fd
         for d in range(1, n):
             tag = f"d{d + 1:02d}"
@@ -1220,7 +1239,7 @@ class WrfTranslator:
             self.error(f"WRF gfdda_inname = '{inname}' without <domain> names one file for every domain.")
         if inname != "wrffdda_d<domain>":
             for d in range(n):
-                if gf[d] != 1:
+                if gf[d] not in (1, 2):
                     continue
                 name = inname.replace("<domain>", f"{d + 1:02d}")
                 if d == 0:

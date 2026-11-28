@@ -24,9 +24,10 @@ struct PhysicsTendencies {
   // advective forcing of New Tiedtke (WRF RTHFTEN, RQVFTEN): set_tend in rk_tendency / rk_scalar_tend
   // (advection * msfty, last RK stage), decoupled in phy_prep_part2
   Field3 rthften, rqvften;
-  // grid nudging (grid_fdda = 1; allocated by the suite then): RUNDGDTEN at u points, RVNDGDTEN at v points,
-  // RTHNDGDTEN and RQVNDGDTEN at mass points (RPHNDGDTEN and RMUNDGDTEN stay 0 with grid_fdda = 1)
-  Field3 rundgdten, rvndgdten, rthndgdten, rqvndgdten;
+  // grid nudging (grid_fdda = 1 / 2; allocated by the suite then): RUNDGDTEN at u points, RVNDGDTEN at v points,
+  // RTHNDGDTEN and RQVNDGDTEN at mass points; RPHNDGDTEN at w points with grid_fdda = 2 only (it stays 0 with
+  // grid_fdda = 1, as RMUNDGDTEN does with both)
+  Field3 rundgdten, rvndgdten, rthndgdten, rqvndgdten, rphndgdten;
 };
 
 struct CouplingFlags {
@@ -35,7 +36,7 @@ struct CouplingFlags {
   int cu_physics = 0;      // cu_physics (1 = KFETASCHEME: phy_cu_ten adds th, qv, qc, qr, qi, qs;
                            // 3 = GFLSCHEME: th, qv, qc, qi; 16 = NTIEDTKESCHEME: u, v, th, qv, qc, qi)
   bool theta_m = false;    // use_theta_m = 1 (phy_prep_part2: dry-theta RTHFTEN)
-  int grid_fdda = 0;       // 1: the grid nudging tendencies (calculate_phy_tend, phy_fg_ten, phy_prep_part2)
+  int grid_fdda = 0;       // 1 / 2: the grid nudging tendencies (calculate_phy_tend, phy_fg_ten, phy_prep_part2)
   bool pbl_qi = true;      // phy_bl_ten adds RQIBLTEN (every ported PBL scheme but BOULACSCHEME, which has no qi
                            // tendency; calculate_phy_tend still couples it)
 };
