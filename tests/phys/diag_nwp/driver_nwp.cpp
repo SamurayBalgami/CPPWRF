@@ -88,6 +88,7 @@ int main(int argc, char** argv) {
     nwp::helicity_launch(k, o[1].view(), nx, ny);
     nwp::KDiagNwp d{};
     d.w = w.cview(); d.p8w = p8w.cview(); d.ph = ph.cview(); d.rho = rho.cview(); d.refl = refl.cview();
+    d.p8w_mp = p8w.cview(); d.rho_mp = rho.cview();  // (the box is empty: p8w / rho as given)
     d.qg = qg.cview(); d.has_qg = true; d.has_ng = false;  // (a scheme without qg: the input holds zeros, as WRF's moist slot 1)
     d.phb = phb.view(); d.znw = znw.view(); d.u10 = u10.cview(); d.v10 = v10.cview();
     d.wspd10max = o[0].view(); d.up_heli_max = o[1].view(); d.w_up_max = o[2].view(); d.w_dn_max = o[3].view();

@@ -79,7 +79,10 @@ struct HailParams {
 
 // diagnostic_output_nwp for one column (i, j)
 struct KDiagNwp {
-  View3<const real> w, p8w, ph, rho, refl, qg, ng;  // qg / ng: null view when the scheme has none
+  // p8w, rho: solve_em's p8w and grid%rho at the end of the step: moist_physics_prep_em's (p8w_mp, rho_mp) over the
+  // microphysics box (mi0 <= i < mi1, mj0 <= j < mj1; empty without microphysics), phy_prep's elsewhere
+  View3<const real> w, p8w, ph, rho, refl, qg, ng, p8w_mp, rho_mp;  // qg / ng: null view when the scheme has none
+  int mi0 = 0, mi1 = 0, mj0 = 0, mj1 = 0;
   BView3<const real> phb;
   View1<const real> znw;
   View2<const real> u10, v10;
@@ -89,8 +92,11 @@ struct KDiagNwp {
   real g;
   int nz, idump;
   bool reset, mean_div, has_qg, has_ng;
+  CPPWRF_HD bool in_mp(int i, int j) const { return i >= mi0 && i < mi1 && j >= mj0 && j < mj1; }
+  CPPWRF_HD real rho_at(int i, int j, int k) const { return in_mp(i, j) ? rho_mp(i, j, k) : rho(i, j, k); }
+  CPPWRF_HD real p8w_at(int i, int j, int k) const { return in_mp(i, j) ? p8w_mp(i, j, k) : p8w(i, j, k); }
   CPPWRF_HD real temp_qg(int i, int j, int k) const {  // MAX(1.E-12, qg*rho)
-    const real q = has_qg ? qg(i, j, k) * rho(i, j, k) : real(0) * rho(i, j, k);
+    const real q = has_qg ? qg(i, j, k) * rho_at(i, j, k) : real(0) * rho_at(i, j, k);
     return q > real(1.e-12) ? q : real(1.e-12);
   }
   // temp_ng of mass level k (only read where temp_qg >= 1e-6)
@@ -117,7 +123,7 @@ struct KDiagNwp {
         return real(1.E-8) > v ? real(1.E-8) : real(v);
       }
       case HailMode::NumberConc: {  // MAX(1.E-8, ng*rho)
-        const real v = ng(i, j, k) * rho(i, j, k);
+        const real v = ng(i, j, k) * rho_at(i, j, k);
         return v > real(1.E-8) ? v : real(1.E-8);
       }
       default:
@@ -133,8 +139,9 @@ struct KDiagNwp {
     real wup = w_up_max(i, j), wdn = w_dn_max(i, j);
     for (int k = 0; k <= nz; ++k) {  // kms .. kme
       const real wk = w(i, j, k);
-      if (p8w(i, j, k) > real(40000.) && wk > wup) wup = wk;
-      if (p8w(i, j, k) > real(40000.) && wk < wdn) wdn = wk;
+      const real pw = p8w_at(i, j, k);
+      if (pw > real(40000.) && wk > wup) wup = wk;
+      if (pw > real(40000.) && wk < wdn) wdn = wk;
       if (znw(k) >= real(0.5) && znw(k) <= real(0.8)) {
         wcol = wcol + wk;
         ncol = ncol + real(1);
@@ -145,7 +152,7 @@ struct KDiagNwp {
     for (int k = 0; k < nz; ++k) {
       const real depth = ((ph(i, j, k + 1) + phb(i, j, k + 1)) / g) - ((ph(i, j, k) + phb(i, j, k)) / g);
       const real q = has_qg ? qg(i, j, k) : real(0);
-      gcol = gcol + q * depth * rho(i, j, k);
+      gcol = gcol + q * depth * rho_at(i, j, k);
     }
     w_colmean(i, j) = wcol;
     numcolpts(i, j) = ncol;

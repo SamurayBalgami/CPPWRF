@@ -484,6 +484,8 @@ Model Model::build(const io::Config& cfg) {
                                  "not ported");
     }
     if (pp.mp_physics != 0) m.rk->enable_physics(pp);
+    // nwp_diagnostics: diagnostic_output_nwp reads moist_physics_prep_em's p8w (solve_em's p8w after it)
+    if (pp.mp_physics != 0 && cfg.get_int("phys.nwp_diagnostics", 0) == 1) m.rk->physics()->want_p8w = true;
     if (pp.mp_physics == 28) init_real_aerosols(cfg, m);  // thompson_init (phy_init), also before a restart load
     if (wants_column_physics(cfg)) {
       if (cname != "real") throw std::runtime_error("phys.sf_*/bl_pbl_physics: real-data runs only");

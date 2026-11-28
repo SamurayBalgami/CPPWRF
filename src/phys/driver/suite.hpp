@@ -202,7 +202,7 @@ class PhysicsSuite : public dyn::ColumnPhysics {
   void after_all_rk_steps() override;
   // nwp_diagnostics = 1: cal_helicity (first_rk_step_part2) and diagnostic_output_nwp (diagnostics_driver)
   void nwp_helicity(const dyn::State& s, const dyn::BaseState& b, const dyn::DiffusionDriver* dd) override;
-  void nwp_diagnostics(const dyn::State& s, const dyn::BaseState& b, const Field3* refl) override;
+  void nwp_diagnostics(const dyn::State& s, const dyn::BaseState& b, const dyn::PhysicsCoupling* mp) override;
   Field3* th_forcing() override {
     return o_.cu_physics == 16 || o_.cu_physics == 3 || o_.cu_physics == 5 ? &pt.rthften : nullptr;
   }

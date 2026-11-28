@@ -3,6 +3,7 @@
 #include "phys/driver/diag_nwp.hpp"
 #include "core/constants.hpp"
 #include "dyn/diffusion_driver.hpp"
+#include "dyn/physics_coupling.hpp"
 #include "phys/driver/topo.hpp"
 #include "phys/ra_rrtmg_common/parkind.hpp"
 
@@ -1658,7 +1659,7 @@ void PhysicsSuite::nwp_helicity(const dyn::State& s, const dyn::BaseState& b, co
 // diagnostic_output_nwp (module_diag_nwp.F), diagnostics_driver at the end of the step (after diagnostic_output_calc;
 // the two touch different fields): the step-start p8w and rho of phy_prep, the new w_2 / ph_2 / qg, u10 / v10 of this
 // step's surface layer, REFL_10CM of this step's microphysics
-void PhysicsSuite::nwp_diagnostics(const dyn::State& s, const dyn::BaseState& b, const Field3* refl) {
+void PhysicsSuite::nwp_diagnostics(const dyn::State& s, const dyn::BaseState& b, const dyn::PhysicsCoupling* mp) {
   if (o_.nwp_diagnostics != 1) return;
   const Grid& g = g_;
   const real dt = real(g.dt);
@@ -1667,7 +1668,14 @@ void PhysicsSuite::nwp_diagnostics(const dyn::State& s, const dyn::BaseState& b,
                                        o_.nwp_history_interval, real(o_.nwp_max_time_step));
   nwp::KDiagNwp k{};
   k.w = s.w_2.cview(); k.p8w = prep.p8w.cview(); k.ph = s.ph_2.cview(); k.rho = prep.rho.cview();
+  const Field3* refl = mp ? &mp->refl_10cm : nullptr;
   k.refl = refl && refl->base() ? refl->cview() : nwp_rdzw0_.cview();
+  k.rho_mp = prep.rho.cview(); k.p8w_mp = prep.p8w.cview();  // (no box without microphysics)
+  if (mp && mp->p8w_mp.base()) {
+    const Range2D box = mp->mp_columns();
+    k.rho_mp = mp->mp_rho().cview(); k.p8w_mp = mp->p8w_mp.cview();
+    k.mi0 = box.i0; k.mi1 = box.i1; k.mj0 = box.j0; k.mj1 = box.j1;
+  }
   k.has_qg = s.P_QG >= 0;
   if (k.has_qg) k.qg = s.q_2[std::size_t(s.P_QG)].cview();
   k.has_ng = false;
