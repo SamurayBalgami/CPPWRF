@@ -108,6 +108,16 @@ CASES = [
      ["run.run_time=3600", "real.dir=" + f"{WR}/run_P4_r8", "output.out_interval=10", "output.diag_interval=10"],
      f"{WR}/run_RADW_r8/wrfout_d01_2026-10-12_00:00:00", 3600,  # G4: U 1.8e-4 W 4.6e-3 THM 3.1e-6 QV 1.0e-4 REFL_10CM 3.4e-3
      {"U": 0.0, "W": 0.0, "THM": 0.0, "QV": 0.0, "REFL_10CM": 0.0}),
+    # NWP1 = P4 with nwp_diagnostics = 1 (WSPD10MAX, UP_HELI_MAX, W_UP/DN_MAX, W_MEAN, GRPL_MAX, REFD_MAX,
+    # HAIL_MAXK1, HAIL_MAX2D; WRF r8d8, history every 10 min = the maxima's interval): bit-identical for 1 h
+    ("real_nwp1_r8_fp64_cpu_1h", "cpu_dp", "configs/real_nwp1_r8.ini", [],
+     f"{WR}/run_NWP1_r8/wrfout_d01_2026-10-12_00:00:00", 3600,
+     {v: 0.0 for v in ("U", "W", "THM", "QV", "QGRAUP", "REFL_10CM", "WSPD10MAX", "UP_HELI_MAX", "W_UP_MAX",
+                       "W_DN_MAX", "W_MEAN", "GRPL_MAX", "REFD_MAX", "HAIL_MAXK1", "HAIL_MAX2D")}),
+    ("real_nwp1_r8_fp64_cuda_1h", "cuda_dp", "configs/real_nwp1_r8.ini", [],
+     f"{WR}/run_NWP1_r8/wrfout_d01_2026-10-12_00:00:00", 3600,
+     {v: 0.0 for v in ("U", "W", "THM", "QV", "REFL_10CM", "WSPD10MAX", "UP_HELI_MAX", "W_UP_MAX", "W_DN_MAX",
+                       "W_MEAN", "GRPL_MAX", "REFD_MAX", "HAIL_MAXK1", "HAIL_MAX2D")}),
     ("real_radt_r8_fp64_cpu", "cpu_dp", "configs/real_radt_r8.ini", [],
      f"{WR}/run_RADT_r8/steps/wrfout_d01_2026-10-12_00:00:00", 180,
      {v: 0.0 for v in ("U", "W", "THM", "QV", "QRAIN", "QSNOW", "QGRAUP", "REFL_10CM")}),

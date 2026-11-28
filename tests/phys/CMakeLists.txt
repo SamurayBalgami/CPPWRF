@@ -103,7 +103,8 @@ foreach(t "kessler;mp_kessler;${PHYS_BIN}"
           "sf_urban;sf_urban;${PHYS_BIN}/sf_urban_test"
           "sf_lake;sf_lake;${PHYS_BIN}/sf_lake_test"
           "lsm_ruc;lsm_ruc;${PHYS_BIN}/lsm_ruc_test"
-          "topo;topo;${PHYS_BIN}/topo_test")
+          "topo;topo;${PHYS_BIN}/topo_test"
+          "diag_nwp;diag_nwp;${PHYS_BIN}/diag_nwp_test")
   list(GET t 0 name)
   list(GET t 1 dir)
   list(GET t 2 work)
