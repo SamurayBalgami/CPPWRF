@@ -152,6 +152,7 @@ environment variable `CPPWRF_DATA_DIR` overrides both.
 | `CMAKE_CUDA_ARCHITECTURES` | `native` | The GPU of the build machine; e.g. `80;89;120` for other GPUs |
 | `CPPWRF_NATIVE` | `ON` | Release builds: `-march=native`; `OFF` for portable binaries (same values either way) |
 | `CPPWRF_PORTABLE_LIBMVEC` | `ON` | glibc's vector `log` / `log10` as on Intel CPUs, on every x86-64 CPU (the WRF references are Intel-made) |
+| `CPPWRF_LIBMVEC_VENDOR` | `intel` | Whose approximate reciprocals (`rcpps` / `rsqrtps`) the portable vector functions reproduce, on the CPU and the GPU: `intel` (WRF as it runs on Intel CPUs, where the references are made) or `amd` (plain WRF as it runs on AMD Zen 3 ... Zen 5 CPUs) |
 | `CPPWRF_CUDA_GLIBC_MATH` | `ON` | CUDA FP64: glibc's math functions on the device (bit-identical to WRF); `OFF`: CUDA's math library |
 | `CPPWRF_CUDA_FP32_IDENTITY` | `ON` | CUDA FP32 only: `ON` (default) gives the CPU FP32 build's results bit for bit (WRF real*4's on docs/FP32_IDENTITY.md's cases): no FMA contraction, glibc's float and double math on the device. `OFF`: the opt-in fast FP32 build (FMA contraction, CUDA's math; 2 to 17 % faster in the paper benchmark; docs/FP32_ACCURACY.md) |
 | `CPPWRF_MPI` | `OFF` | `ON`: the program runs as MPI ranks under `mpirun` (needs an MPI library with its C API, e.g. MPICH or Open MPI; section 7, "Tiles and MPI ranks"); `OFF`: no MPI header or library is used |
@@ -182,7 +183,13 @@ enforce them:
   EPYC than on Intel (an approximate reciprocal, `rcpps`), so WRF differs between the two; the references are
   Intel-made, and CPPWRF computes these two functions as libmvec does on Intel on every CPU (CMake option
   `CPPWRF_PORTABLE_LIBMVEC`, default ON; OFF calls the machine's libmvec, which reproduces Intel-made references
-  only on Intel).
+  only on Intel). To match a WRF that was built and run without any preload on an AMD CPU, build with
+  `-DCPPWRF_LIBMVEC_VENDOR=amd`: the same functions then give AMD's bits, on any x86-64 CPU and on the GPU. The
+  tested CPUs have only two tables, one for Intel (Comet Lake, Emerald Rapids, Granite Rapids) and one for AMD
+  (Zen 3, Zen 4, Zen 5). Older generations (AMD Zen 2 and earlier, Intel before Comet Lake) were not tested. The
+  suite's references stay Intel-made, so an AMD-mode build fails the suite where these functions matter. A
+  differential test (`ctest -L diff`) of an AMD-mode build links WRF's objects to the AMD functions too
+  (`CPPWRF_LIBMVEC_VENDOR` in its environment, tests/phys/wrf_fortran.sh).
 - **Threads:** the CPU result does not depend on `OMP_NUM_THREADS`. Every kernel writes its own grid
   points, the radiation columns are independent (McICA seeds from each column's pressures), and the solution
   has no floating-point sums over the domain: the w_damping CFL maxima of the adaptive time step and the

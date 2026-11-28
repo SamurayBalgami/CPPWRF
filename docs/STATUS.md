@@ -360,6 +360,16 @@ algorithms statement by statement with Intel's rcpps from a table, src/core/libm
 tools/libmvec_tables.py; CMake option `CPPWRF_PORTABLE_LIBMVEC`, default ON), so its CPU result is the Intel one
 on AMD too. The other libmvec functions it calls (exp, pow, sin, cos, atan) and glibc's scalar libm use no
 approximate instructions (the scalar ifunc variants depend only on FMA / AVX2, which both vendors have).
+The AMD mode (CMake `CPPWRF_LIBMVEC_VENDOR=amd`, default `intel`) reproduces plain WRF as it runs on AMD CPUs instead:
+the same glibc algorithms (vector log / log10, the float powf and the SSE4 acos / asin / tan routines) with AMD's
+rcpps / rsqrtps, on the CPU of any vendor and on the GPU (the device reads the AMD table too). Measured over all 2^32
+float inputs (2026-11-27), the tested CPUs have exactly two tables: Intel (Comet Lake, Emerald Rapids, Granite
+Rapids) and AMD (Zen 3 EPYC 7763, Zen 4 EPYC 9V74, Zen 5 EPYC 9V45 and Ryzen 7 9700X). On AMD, rcpps and rsqrtps of
+a normal float depend on its top 12 mantissa bits (Intel: 11, and 10 with the exponent parity for rsqrtps) and scale
+with the exponent as on Intel. src/core/libmvec_tables_amd.hpp comes from `tools/libmvec_tables.py --amd`, run on the
+Ryzen 7 9700X. Hashed the way the hardware was fingerprinted, the emulation over all 2^32 inputs gives the AMD
+fingerprint (tools/rcpps_fingerprint.cpp). Older CPUs (Zen 2 and earlier, Intel before Comet Lake) were not tested
+and may have other tables. The proofs are listed under "AMD mode" in the Results.
 The differential tests run WRF's objects on the test machine: their Fortran drivers link
 tests/phys/libmvec_intel.cpp, whose `_ZGVbN2v_log` / `_ZGVbN2v_log10` are these Intel-equivalent functions
 (on Intel identical to libmvec), so WRF's side gives Intel's bits on AMD too (with libmvec's own log / log10 it
@@ -503,6 +513,31 @@ feedback 0, parent_time_step_ratio 2, per-domain cu_physics (cumulus off on d02)
 (cu_physics 16, 30-minute runs) on the P1, P4 (also cudt 5), P6 and P9 inputs and on the N3s (also off on d02), N3sib
 and N3gc nests, whose dx below 15 km takes the scheme's log scale factor, is bit-identical. (WRF leaves RQCBLTEN / RQIBLTEN of runs without qc / qi
 and LH with isfflx 0 uninitialised; they are not compared.)
+
+### AMD mode (`CPPWRF_LIBMVEC_VENDOR=amd`)
+
+The AMD mode reproduces plain WRF 4.8.0 as it runs on an AMD CPU: glibc's libmvec with no Intel-equivalent preload.
+Its results differ from the default (Intel) mode only through the approximate reciprocals rcpps / rsqrtps inside
+glibc's vector log / log10, the float powf and the SSE4 acos / asin / tan routines. The Intel mode is unchanged:
+the same tables, the same code path and the same unit-test hashes. What was checked (2026-11-27 / 28):
+- Tables: `tools/libmvec_tables.py --amd` on an AMD Ryzen 7 9700X (Zen 5) checked every positive normal float.
+  rcpps and rsqrtps depend only on the top 12 mantissa bits and scale with the exponent. k(t) of the log falls
+  monotonically from 1024 to 512. tools/rcpps_fingerprint.cpp hashes the emulation (src/core/libmvec_sse4_trig.hpp,
+  AMD tables) over all 2^32 inputs. It gives rcpps 87e0266d8c70ca83 and rsqrtps 1ed48778d4ae93ba, the fingerprint
+  measured on Zen 3, Zen 4 and Zen 5 hardware. The Intel tables give the Intel fingerprint.
+- Unit tests: test_libmvec, test_libmvec_f4, test_libmvec_trig and test_libm_special choose the vendor's expected
+  hashes and compare against the CPU's own libmvec on a CPU of that vendor. On the Intel workstation, the AMD-mode
+  log / log10 hash to the values glibc's libmvec gives on the Ryzen 7 9700X (630f04970e0c393f / 9750005cbbaf3fdf).
+  tan, acosf, asinf and tanf hash to the Ryzen's libmvec values (measured there earlier). acos and asin carry the
+  emulation's hashes, to be confirmed on AMD hardware (see below). The Intel-mode tests pass unchanged on Intel.
+- GPU: tools/libmvec_proof_cuda.cu runs the device's log / log10 / powf against the host's.
+- Whole model: plain WRF on an AMD EPYC 9V45 (Zen 5) GitHub runner (wrfref run 46039610661, assets
+  `amdmode-plain-3`) for P4 (Kain-Fritsch, WSM6), NMP1 (Noah-MP), RADW (WSM6 reflectivity), RADT (Thompson
+  reflectivity) and MYNN (MYNN surface layer and PBL), 3 steps and 1 h. These are compared with CPPWRF's AMD mode
+  (CPU FP64, tolerance 0) on an AMD runner (wrfref run 46126565475, the proof script in its prep). In the same run,
+  the Intel mode is checked against them as the negative control, and the unit tests run on that AMD CPU.
+- Not tested: AMD CPUs before Zen 3 and Intel CPUs before Comet Lake (their tables may differ), the CUDA FP64
+  whole-model comparison against the plain-AMD WRF references, and the HIP builds in AMD mode.
 
 ### FP32 against WRF real*4
 

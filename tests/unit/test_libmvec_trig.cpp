@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // glibc 2.41 libmvec's SSE4 acos / asin / tan (2 doubles) and acosf / asinf / tanf (4 floats) of
-// src/core/libmvec_sse4_trig.hpp (the routines instruction by instruction with Intel's rsqrtps / rcpps; used by the
-// WRF reference runs through tests/phys/libmvec_intel.cpp):
+// src/core/libmvec_sse4_trig.hpp (the routines instruction by instruction with Intel's rsqrtps / rcpps, AMD's in a
+// CPPWRF_LIBMVEC_VENDOR=amd build; used by the WRF reference runs through tests/phys/libmvec_intel.cpp):
 //  (a) on any x86-64 CPU with glibc 2.41 the ports' results over a fixed input set hash to the values glibc's
-//      libmvec gives on Intel (`test_libmvec_trig --hash` on an Intel CPU prints them);
-//  (b) on Intel also: every port equals libmvec's _ZGVbN2v_acos ... _ZGVbN4v_tanf bit for bit on that set (NaN
-//      payloads included), and the rsqrtps / rcpps emulation equals the CPU's for every 13th float bit pattern
-//      (`test_libmvec_trig all`: every float input of the float functions and of rsqrtps / rcpps);
-//  (c) elsewhere (AMD) the test reports how many of libmvec's own results and of the CPU's rsqrtps / rcpps differ
-//      (information, no failure). Run with LD_PRELOAD=libmvec_intel.so (tests/phys/libmvec_intel.cpp as a shared
-//      object), "libmvec" is the preload: on AMD it then differs for none and its hash is Intel's.
+//      libmvec gives on a CPU of the build's vendor (`test_libmvec_trig --hash` on such a CPU prints them);
+//  (b) on a CPU of that vendor also: every port equals libmvec's _ZGVbN2v_acos ... _ZGVbN4v_tanf bit for bit on
+//      that set (NaN payloads included), and the rsqrtps / rcpps emulation equals the CPU's for every 13th float
+//      bit pattern (`test_libmvec_trig all`: every float input of the float functions and of rsqrtps / rcpps);
+//  (c) on the other vendor's CPUs the test reports how many of libmvec's own results and of the CPU's rsqrtps /
+//      rcpps differ (information, no failure). Run with LD_PRELOAD=libmvec_intel.so (tests/phys/libmvec_intel.cpp
+//      as a shared object, built for the same vendor), "libmvec" is the preload: it then differs for none.
 // The double set: the special classes (zeros, denormals, DBL_MIN / MAX, +-Inf, quiet / signalling NaNs of both
 // signs), |x| at and next to 0.5 and 1, 1 - 2^-k (Y = 0.5 - 0.5|x| down to the SmallNorm mask 2^-255), every rsqrtps
 // input class of Y (float exponents 2^-60 ... 2^-2, 10-bit classes, the double neighbours of the class edges),
@@ -61,7 +61,11 @@ static bool is_intel() {
   std::memcpy(v, &b, 4);
   std::memcpy(v + 4, &d, 4);
   std::memcpy(v + 8, &c, 4);
+#if defined(CPPWRF_LIBMVEC_AMD)
+  return std::strcmp(v, "AuthenticAMD") == 0;  // the vendor whose rsqrtps / rcpps the ports reproduce
+#else
   return std::strcmp(v, "GenuineIntel") == 0;
+#endif
 }
 
 static std::vector<double> dinputs() {
@@ -208,16 +212,22 @@ static void emu_vs_cpu(std::uint64_t step, long& drs, long& drc) {
       const __m128i v = _mm_set1_epi32(int(w));
       const std::uint32_t hs = std::uint32_t(_mm_cvtsi128_si32(_mm_castps_si128(_mm_rsqrt_ps(_mm_castsi128_ps(v)))));
       const std::uint32_t hc = std::uint32_t(_mm_cvtsi128_si32(_mm_castps_si128(_mm_rcp_ps(_mm_castsi128_ps(v)))));
-      a += hs != ms::intel_rsqrt1(w);
-      b += hc != ms::intel_rcp1(w);
+      a += hs != ms::hw_rsqrt1(w);
+      b += hc != ms::hw_rcp1(w);
     }
   drs = a;
   drc = b;
 }
 
-// glibc 2.41 libmvec's results on Intel over the input sets (`test_libmvec_trig --hash` on an Intel CPU)
+// glibc 2.41 libmvec's results on Intel / AMD over the input sets (`test_libmvec_trig --hash` on such a CPU)
+#if defined(CPPWRF_LIBMVEC_AMD)
+constexpr std::uint64_t kHash[6] = {0x6b2a6ebf6e17b717ull, 0x10081a0e75195605ull, 0xfdbfebcaf8945ec8ull,
+                                    0x2a41d81bdabb5215ull, 0x9f99b5db38b48775ull, 0x995cc6937cbbfb4full};
+#else
 constexpr std::uint64_t kHash[6] = {0x630c6fc75765175full, 0x4b29829bc33ed224ull, 0x59fd5c8f53fc00f9ull,
                                     0xf2ddb04ce11cfabbull, 0x626ca38e5d10fb73ull, 0xc18562bfc674d4bbull};
+#endif
+const char* const kV = cppwrf::mvec::kVendor;
 const char* const kName[6] = {"acos", "asin", "tan", "acosf", "asinf", "tanf"};
 
 int main(int argc, char** argv) {
@@ -231,10 +241,10 @@ int main(int argc, char** argv) {
   long fails = 0;
   long drs = 0, drc = 0;
   emu_vs_cpu(all ? 1 : 13, drs, drc);
-  std::printf("%s CPU: rsqrtps differs from Intel's for %ld, rcpps for %ld of %s float bit patterns\n",
-              intel ? "Intel" : "non-Intel", drs, drc, all ? "all 2^32" : "every 13th of the 2^32");
+  std::printf("%s%s CPU: rsqrtps differs from %s's for %ld, rcpps for %ld of %s float bit patterns\n",
+              intel ? "" : "non-", kV, kV, drs, drc, all ? "all 2^32" : "every 13th of the 2^32");
   if (intel && (drs || drc)) {
-    std::printf("FAIL: the rsqrtps / rcpps emulation differs from this Intel CPU\n");
+    std::printf("FAIL: the rsqrtps / rcpps emulation differs from this %s CPU\n", kV);
     ++fails;
   }
   if (all) {
@@ -258,7 +268,7 @@ int main(int argc, char** argv) {
       run_f("tanf", xf, [](__m128i v) { return ms::tanf4_sse4(v); }, [](__m128 v) { return _ZGVbN4v_tanf(v); })};
   if (hash) {
     if (!intel || !strict) {
-      std::printf("--hash: needs an Intel CPU with glibc 2.41\n");
+      std::printf("--hash: needs an %s CPU with glibc 2.41\n", kV);
       return 1;
     }
     std::printf("constexpr std::uint64_t kHash[6] = {");
@@ -266,15 +276,15 @@ int main(int argc, char** argv) {
     std::printf("};\n");
   }
   for (int k = 0; k < 6; ++k) {
-    std::printf("%s: %zu inputs, hash %016llx (Intel %016llx), this CPU's libmvec (hash %016llx) differs for %ld\n",
-                kName[k], k < 3 ? xd.size() : xf.size(), (unsigned long long)r[k].hash_port,
+    std::printf("%s: %zu inputs, hash %016llx (%s %016llx), this CPU's libmvec (hash %016llx) differs for %ld\n",
+                kName[k], k < 3 ? xd.size() : xf.size(), (unsigned long long)r[k].hash_port, kV,
                 (unsigned long long)kHash[k], (unsigned long long)r[k].hash_mvec, r[k].differ);
     if (strict && r[k].hash_port != kHash[k]) {
-      std::printf("FAIL: %s differs from Intel's libmvec\n", kName[k]);
+      std::printf("FAIL: %s differs from %s's libmvec\n", kName[k], kV);
       ++fails;
     }
     if (intel && strict && r[k].differ) {
-      std::printf("FAIL: %s differs from this Intel CPU's libmvec\n", kName[k]);
+      std::printf("FAIL: %s differs from this %s CPU's libmvec\n", kName[k], kV);
       ++fails;
     }
   }

@@ -7,6 +7,13 @@ resumes across versions from WRF's wrfrst files.
 
 ## Unreleased
 
+### Added
+- AMD mode: CMake `CPPWRF_LIBMVEC_VENDOR=amd` (default `intel`) computes glibc libmvec's vector log / log10, float powf
+  and SSE4 acos / asin / tan with AMD's rcpps / rsqrtps (src/core/libmvec_tables_amd.hpp, `tools/libmvec_tables.py
+  --amd`; one table for Zen 3, Zen 4 and Zen 5), on the CPU and on the GPU, to reproduce plain WRF as it runs on AMD
+  CPUs. The unit tests check the vendor's libmvec hashes; tools/rcpps_fingerprint.cpp and tools/libmvec_proof_cuda.cu
+  prove the tables against the hardware fingerprints and on the device (docs/STATUS.md "AMD mode").
+
 ### Fixed
 - Nested runs: only domain 1's restart alarm writes restart files, every domain's at its ring, after the nests'
   feedback and moves (WRF's med_before_solve_io / med_restart_out); each nest's own alarm still rings on its clock

@@ -9,8 +9,8 @@
 //              WRF's rcp = 2/7, cvpm, cpovcv), and 2^22 random (x, y) pairs with x in [1e-3, 1e6) and |y| < 4;
 //              special x / y (0, negatives, denormals, Inf, NaN) with random partners.
 // sinf / cosf also every 97th bit pattern with |x| <= 2 pi. expf, logf, sinf, cosf and atanf use IEEE operations only
-// (any x86-64 CPU); powf's results equal libmvec's only on Intel (rcpps):
-// elsewhere the powf differences are reported, not failed. The ports are glibc 2.41's, and their out-of-range lanes
+// (any x86-64 CPU); powf's results equal libmvec's only on Intel (rcpps; on AMD in a CPPWRF_LIBMVEC_VENDOR=amd
+// build): elsewhere the powf differences are reported, not failed. The ports are glibc 2.41's, and their out-of-range lanes
 // call glibc 2.41's scalar functions (glibc_mathf_host.cpp) where the system's libmvec calls the system's: on another
 // glibc (an Ubuntu node of tools/amd/amd_run.sh) every difference is reported, none fails the test (as
 // test_glibc_mathf). The vm:: lane checks fail on any glibc.
@@ -51,7 +51,11 @@ static bool is_intel() {
   std::memcpy(v, &b, 4);
   std::memcpy(v + 4, &d, 4);
   std::memcpy(v + 8, &c, 4);
+#if defined(CPPWRF_LIBMVEC_AMD)
+  return std::strcmp(v, "AuthenticAMD") == 0;  // the vendor whose rcpps powf reproduces
+#else
   return std::strcmp(v, "GenuineIntel") == 0;
+#endif
 }
 // results equal as bit patterns (any NaN equals any NaN: the scalar fallback's NaN payloads are glibc's own)
 static bool same(float a, float b) { return fbits(a) == fbits(b) || (a != a && b != b); }
@@ -163,7 +167,8 @@ int main(int argc, char** argv) {
                     double(py[n + std::size_t(l)]), double(p), double(y[l]));
     }
   }
-  std::printf("powf: %zu inputs, %ld differ (%s CPU)\n", px.size() / 4 * 4, dpow, intel ? "Intel" : "non-Intel");
+  std::printf("powf: %zu inputs, %ld differ (%s%s CPU)\n", px.size() / 4 * 4, dpow, intel ? "" : "non-",
+              cppwrf::mvec::kVendor);
   if (intel) fails += dpow;
   if (!strict) fails = 0;  // (another glibc: reported above)
   // the vm:: lanes: iterations 0 ... 4*(n/4)-1 vector, the rest scalar

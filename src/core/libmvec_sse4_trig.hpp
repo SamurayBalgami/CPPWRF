@@ -6,13 +6,18 @@
 // sysdeps/x86_64/fpu/multiarch/svml_{d_acos2,d_asin2,d_tan2,s_acosf4,s_asinf4,s_tanf4}_core_sse4.S
 // (each statement one instruction, its .S line in the comment; registers x0 ... x15, rax ... r14, the stack
 // frame stk, the branches gotos), with rcpps / rsqrtps Intel's on any x86-64 CPU (see the generator's
-// docstring). Host x86-64 only (SSE2 intrinsics): tests/phys/libmvec_intel.cpp, tests/unit/test_libmvec_trig.
+// docstring; AMD's with CPPWRF_LIBMVEC_AMD). Host x86-64 only (SSE2 intrinsics): tests/phys/libmvec_intel.cpp,
+// tests/unit/test_libmvec_trig.
 // rcpps / rsqrtps dumped on: Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz
 #include <emmintrin.h>
 
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+
+#if defined(CPPWRF_LIBMVEC_AMD)
+#include "core/libmvec_tables_amd.hpp"
+#endif
 
 namespace cppwrf::mvec_sse4 {
 
@@ -534,38 +539,48 @@ inline constexpr std::uint32_t kIntelRsqrt[2048] = {
     0x3f008000, 0x3f007800, 0x3f007000, 0x3f006800, 0x3f006000, 0x3f005800, 0x3f005000, 0x3f004800,
     0x3f004000, 0x3f003800, 0x3f003000, 0x3f002800, 0x3f002000, 0x3f001800, 0x3f001000, 0x3f000800,
 };
-// Intel's rcpps / rsqrtps (one lane each; tables for [1, 2) and, rsqrtps, [2, 4)): a zero or denormal input
-// gives +-Inf, +-Inf gives +-0 (rcpps) / +0 or the default NaN (rsqrtps), a NaN its quiet NaN, a negative
-// non-zero input of rsqrtps the default NaN, and rcpps of |x| >= 2^126 with a result below 2^-126 +-0.
-inline std::uint32_t intel_rcp1(std::uint32_t b) {
+// rcpps / rsqrtps of the vendor the build reproduces (one lane each; tables for [1, 2) and, rsqrtps, [2, 4)):
+// Intel's (kIntelRcp / kIntelRsqrt: the top 11 / 10 mantissa bits) or, with CPPWRF_LIBMVEC_AMD (CMake
+// CPPWRF_LIBMVEC_VENDOR=amd), AMD's (core/libmvec_tables_amd.hpp: the top 12 mantissa bits). Both vendors: a zero
+// or denormal input gives +-Inf, +-Inf gives +-0 (rcpps) / +0 or the default NaN (rsqrtps), a NaN its quiet NaN, a
+// negative non-zero input of rsqrtps the default NaN, and rcpps of |x| >= 2^126 with a result below 2^-126 +-0.
+inline std::uint32_t hw_rcp1(std::uint32_t b) {
   const std::uint32_t s = b & 0x80000000u, e = (b >> 23) & 0xffu, m = b & 0x7fffffu;
   if (e == 0) return s | 0x7f800000u;
   if (e == 255) return m ? (b | 0x400000u) : s;
+#if defined(CPPWRF_LIBMVEC_AMD)
+  const std::uint32_t r = ::cppwrf::mvec_tables::kAmdRcp[m >> 11];
+#else
   const std::uint32_t r = kIntelRcp[m >> 12];
+#endif
   const int re = int(r >> 23) - (int(e) - 127);
   return re <= 0 ? s : (s | (std::uint32_t(re) << 23) | (r & 0x7fffffu));
 }
-inline std::uint32_t intel_rsqrt1(std::uint32_t b) {
+inline std::uint32_t hw_rsqrt1(std::uint32_t b) {
   const std::uint32_t s = b & 0x80000000u, e = (b >> 23) & 0xffu, m = b & 0x7fffffu;
   if (e == 0) return s | 0x7f800000u;
   if (e == 255 && m) return b | 0x400000u;
   if (s) return 0xffc00000u;
   if (e == 255) return 0;
   const std::uint32_t odd = (e & 1u) ? 0u : 1u;  // biased exponent 128, 130 ...: the [2, 4) table
+#if defined(CPPWRF_LIBMVEC_AMD)
+  const std::uint32_t r = ::cppwrf::mvec_tables::kAmdRsqrt[(odd << 12) | (m >> 11)];
+#else
   const std::uint32_t r = kIntelRsqrt[(odd << 10) | (m >> 13)];
+#endif
   const int re = int(r >> 23) - (int(e) - 127 - int(odd)) / 2;
   return (std::uint32_t(re) << 23) | (r & 0x7fffffu);
 }
-inline __m128i intel_rcpps(__m128i v) {
+inline __m128i hw_rcpps(__m128i v) {
   alignas(16) std::uint32_t a[4];
   _mm_store_si128(reinterpret_cast<__m128i*>(a), v);
-  for (auto& w : a) w = intel_rcp1(w);
+  for (auto& w : a) w = hw_rcp1(w);
   return _mm_load_si128(reinterpret_cast<const __m128i*>(a));
 }
-inline __m128i intel_rsqrtps(__m128i v) {
+inline __m128i hw_rsqrtps(__m128i v) {
   alignas(16) std::uint32_t a[4];
   _mm_store_si128(reinterpret_cast<__m128i*>(a), v);
-  for (auto& w : a) w = intel_rsqrt1(w);
+  for (auto& w : a) w = hw_rsqrt1(w);
   return _mm_load_si128(reinterpret_cast<const __m128i*>(a));
 }
 // memory operands (unaligned, as movups / movq / movd / movhpd / movsd / movss)
@@ -625,7 +640,7 @@ inline __m128i acos2_sse4(__m128i x0) {
   x9 = _mm_castps_si128(_mm_cvtpd_ps(_mm_castsi128_pd(x6)));  // 61: cvtpd2ps %xmm6, %xmm9
   x9 = _mm_castps_si128(_mm_movelh_ps(_mm_castsi128_ps(x9), _mm_castsi128_ps(x9)));  // 62: movlhps %xmm9, %xmm9
   x0 = x4;  // 65: movaps %xmm4, %xmm0
-  x10 = intel_rsqrtps(x9);  // 66: rsqrtps %xmm9, %xmm10
+  x10 = hw_rsqrtps(x9);  // 66: rsqrtps %xmm9, %xmm10
   x0 = _mm_castpd_si128(_mm_mul_pd(_mm_castsi128_pd(x0), _mm_castsi128_pd(x4)));  // 67: mulpd %xmm4, %xmm0
   x11 = _mm_castpd_si128(_mm_cvtps_pd(_mm_castsi128_ps(x10)));  // 68: cvtps2pd %xmm10, %xmm11
   x0 = _mm_castpd_si128(_mm_min_pd(_mm_castsi128_pd(x0), _mm_castsi128_pd(x6)));  // 69: minpd %xmm6, %xmm0
@@ -774,7 +789,7 @@ inline __m128i asin2_sse4(__m128i x0) {
   x2 = _mm_castpd_si128(_mm_min_pd(_mm_castsi128_pd(x2), _mm_castsi128_pd(x14)));  // 65: minpd %xmm14, %xmm2
   x9 = _mm_castps_si128(_mm_movelh_ps(_mm_castsi128_ps(x9), _mm_castsi128_ps(x9)));  // 66: movlhps %xmm9, %xmm9
   x15 = x14;  // 67: movaps %xmm14, %xmm15
-  x10 = intel_rsqrtps(x9);  // 68: rsqrtps %xmm9, %xmm10
+  x10 = hw_rsqrtps(x9);  // 68: rsqrtps %xmm9, %xmm10
   x15 = _mm_castpd_si128(_mm_cmplt_pd(_mm_castsi128_pd(x15), _mm_castsi128_pd(ld128((reinterpret_cast<const unsigned char*>(asin2_k___svml_dasin_data_internal) + 32)))));  // 69: cmpltpd SmallNorm+__svml_dasin_data_internal(%rip), %xmm15
   x14 = _mm_castpd_si128(_mm_add_pd(_mm_castsi128_pd(x14), _mm_castsi128_pd(x14)));  // 70: addpd %xmm14, %xmm14
   x11 = _mm_castpd_si128(_mm_cvtps_pd(_mm_castsi128_ps(x10)));  // 71: cvtps2pd %xmm10, %xmm11
@@ -3583,7 +3598,7 @@ L_AUX_BRANCH:;
   x5 = _mm_castps_si128(_mm_cvtpd_ps(_mm_castsi128_pd(x1)));  // 558: cvtpd2ps %xmm1, %xmm5
   x5 = _mm_castps_si128(_mm_movelh_ps(_mm_castsi128_ps(x5), _mm_castsi128_ps(x5)));  // 559: movlhps %xmm5, %xmm5
   x2 = _mm_and_si128(x2, x1);  // 565: andps %xmm1, %xmm2
-  x6 = intel_rcpps(x5);  // 566: rcpps %xmm5, %xmm6
+  x6 = hw_rcpps(x5);  // 566: rcpps %xmm5, %xmm6
   x1 = _mm_castpd_si128(_mm_sub_pd(_mm_castsi128_pd(x1), _mm_castsi128_pd(x2)));  // 567: subpd %xmm2, %xmm1
   x6 = _mm_castpd_si128(_mm_cvtps_pd(_mm_castsi128_ps(x6)));  // 568: cvtps2pd %xmm6, %xmm6
   x2 = _mm_castpd_si128(_mm_mul_pd(_mm_castsi128_pd(x2), _mm_castsi128_pd(x6)));  // 569: mulpd %xmm6, %xmm2
@@ -3675,7 +3690,7 @@ inline __m128i acosf4_sse4(__m128i x0) {
   x13 = x4;  // 68: movaps %xmm4, %xmm13
   x13 = _mm_castps_si128(_mm_mul_ps(_mm_castsi128_ps(x13), _mm_castsi128_ps(x4)));  // 69: mulps %xmm4, %xmm13
   x5 = _mm_castps_si128(_mm_add_ps(_mm_castsi128_ps(x5), _mm_castsi128_ps(x6)));  // 70: addps %xmm6, %xmm5
-  x8 = intel_rsqrtps(x5);  // 73: rsqrtps %xmm5, %xmm8
+  x8 = hw_rsqrtps(x5);  // 73: rsqrtps %xmm5, %xmm8
   x13 = _mm_castps_si128(_mm_min_ps(_mm_castsi128_ps(x13), _mm_castsi128_ps(x5)));  // 74: minps %xmm5, %xmm13
   x2 = x5;  // 75: movaps %xmm5, %xmm2
   x1 = x13;  // 76: movaps %xmm13, %xmm1
@@ -3791,7 +3806,7 @@ inline __m128i asinf4_sse4(__m128i x0) {
   x14 = _mm_castps_si128(_mm_mul_ps(_mm_castsi128_ps(x14), _mm_castsi128_ps(x0)));  // 62: mulps %xmm0, %xmm14
   x8 = _mm_castps_si128(_mm_sub_ps(_mm_castsi128_ps(x8), _mm_castsi128_ps(x3)));  // 63: subps %xmm3, %xmm8
   x15 = _mm_castps_si128(_mm_cmpnlt_ps(_mm_castsi128_ps(x15), _mm_castsi128_ps(x5)));  // 64: cmpnltps %xmm5, %xmm15
-  x6 = intel_rsqrtps(x8);  // 67: rsqrtps %xmm8, %xmm6
+  x6 = hw_rsqrtps(x8);  // 67: rsqrtps %xmm8, %xmm6
   x14 = _mm_castps_si128(_mm_min_ps(_mm_castsi128_ps(x14), _mm_castsi128_ps(x8)));  // 68: minps %xmm8, %xmm14
   x9 = x8;  // 69: movaps %xmm8, %xmm9
   x10 = x14;  // 70: movaps %xmm14, %xmm10
@@ -4629,7 +4644,7 @@ L_AUX_BRANCH:;
   x9 = _mm_castps_si128(_mm_sub_ps(_mm_castsi128_ps(x9), _mm_castsi128_ps(x0)));  // 766: subps %xmm0, %xmm9
   x12 = ld32((reinterpret_cast<const unsigned char*>(rcx + rdi) + (0)));  // 767: movd (%rcx, %rdi), %xmm12
   x15 = _mm_castps_si128(_mm_add_ps(_mm_castsi128_ps(x15), _mm_castsi128_ps(x9)));  // 768: addps %xmm9, %xmm15
-  x9 = intel_rcpps(x0);  // 775: rcpps %xmm0, %xmm9
+  x9 = hw_rcpps(x0);  // 775: rcpps %xmm0, %xmm9
   x1 = _mm_castps_si128(_mm_add_ps(_mm_castsi128_ps(x1), _mm_castsi128_ps(x15)));  // 776: addps %xmm15, %xmm1
   x9 = _mm_and_si128(x9, x14);  // 777: andps %xmm14, %xmm9
   x0 = _mm_castps_si128(_mm_mul_ps(_mm_castsi128_ps(x0), _mm_castsi128_ps(x9)));  // 778: mulps %xmm9, %xmm0

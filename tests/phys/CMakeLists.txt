@@ -109,8 +109,10 @@ foreach(t "kessler;mp_kessler;${PHYS_BIN}"
   list(GET t 2 work)
   add_test(NAME test_phys_${name} COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/${dir}/run_test.sh ${work}
            WORKING_DIRECTORY ${PHYS_BIN})
-  set_tests_properties(test_phys_${name} PROPERTIES LABELS diff SKIP_RETURN_CODE 77)
+  # CPPWRF_LIBMVEC_VENDOR: WRF's side links the vector functions of the same vendor (tests/phys/wrf_fortran.sh)
+  set_tests_properties(test_phys_${name} PROPERTIES LABELS diff SKIP_RETURN_CODE 77
+                       ENVIRONMENT "CPPWRF_LIBMVEC_VENDOR=${CPPWRF_LIBMVEC_VENDOR}")
 endforeach()
 # the QNSE, EDKF and lake drivers build with the parent's -march choice (CPPWRF_NATIVE)
 set_tests_properties(test_phys_bl_qnse test_phys_bl_mfshconv test_phys_sf_lake PROPERTIES ENVIRONMENT
-                     "CPPWRF_TEST_MARCH=${CPPWRF_TEST_MARCH}")
+                     "CPPWRF_TEST_MARCH=${CPPWRF_TEST_MARCH};CPPWRF_LIBMVEC_VENDOR=${CPPWRF_LIBMVEC_VENDOR}")
