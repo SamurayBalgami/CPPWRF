@@ -530,7 +530,7 @@ def run_main(argv: Optional[Sequence[str]] = None) -> int:
     written = sorted(f for f in os.listdir(path)
                      if f.startswith(("wrfout_", "wrfrst_", "auxhist")) and
                      os.path.getmtime(os.path.join(path, f)) >= t0 - 1)
-    print(f"cppwrf-run: done, {len(written)} files written in {path}" +
+    print(f"cppwrf-run: done, {len(written)} file{'' if len(written) == 1 else 's'} written in {path}" +
           ("".join(f"\n  {f}" for f in written[:20])) + ("\n  ..." if len(written) > 20 else ""), flush=True)
     return 0
 
