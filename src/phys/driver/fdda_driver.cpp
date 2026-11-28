@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/tiles.hpp"
 #include "core/wrf_time.hpp"
 #include "phys/driver/suite.hpp"
 #include "phys/fdda/fftpack5.hpp"
