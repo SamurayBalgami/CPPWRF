@@ -177,7 +177,6 @@ Range2D mp_box(const Grid& g) {
 }
 }  // namespace
 
-Range2D PhysicsCoupling::mp_columns() const { return mp_box(g_); }
 
 PhysicsCoupling::PhysicsCoupling(const Grid& g, const PhysicsParams& p)
     : rainnc(g, Stagger::M, "rainnc"), rainncv(g, Stagger::M, "rainncv"), g_(g), p_(p),

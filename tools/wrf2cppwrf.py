@@ -3639,12 +3639,12 @@ class WrfTranslator:
                     iv3 = self.auxhist3_minutes(d, child_dt)
                     if iv3 != sections["phys"].get("auxhist3_interval"):
                         sections[tag]["phys_auxhist3_interval"] = iv3
-                if sections["phys"].get("nwp_diagnostics") == 1:
+                if sections.get("phys", {}).get("nwp_diagnostics") == 1:
                     hi = self.get_dom_opt("time_control", "history_interval", d, 0) or 0
                     if hi <= 0:
                         self.error(f"Domain {tag}: WRF nwp_diagnostics = 1 with history_interval = 0: "
                                    "diagnostic_output_nwp divides by history_interval*60/dt, wrf.exe stops.")
-                    elif hi != sections["phys"].get("nwp_history_interval"):
+                    elif hi != sections.get("phys", {}).get("nwp_history_interval"):
                         sections[tag]["phys_nwp_history_interval"] = hi
 
                 if self.has_opt("dynamics", "non_hydrostatic"):
