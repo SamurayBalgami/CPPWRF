@@ -82,12 +82,15 @@ CASES += [(c[0].replace("_fp64_cpu", "_fp64_cuda"), "cuda_dp") + tuple(c[2:]) fo
 #   SN4C: wave numbers 2 / 6, if_zfac_* with k_zfac 8 / 5 / 6 / 4 and dk_zfac 4 / 2 / 3 / 2, the nudging ending at 1 h
 #         with if_ramping = 1, dtramp_min = 30
 _SNT = {"U": 0.0, "V": 0.0, "W": 0.0, "PH": 0.0, "THM": 0.0, "QV": 0.0, "MU": 0.0}
-# (cpu_sp cases; wrf_suite.py runs every cpu_sp case on the GPU as cuda_sp_id too)
+# The references are WRF's serial build, whose q differences are not filtered (fdda.spnudging_serial_q: its
+# transposes are empty stubs under STUBMPI). (cpu_sp cases; wrf_suite.py runs every cpu_sp case on the GPU as cuda_sp_id
+# too)
+_SERIAL_Q = ["fdda.spnudging_serial_q=true"]
 for _sn in ("SN4A", "SN4B", "SN4C"):
     CASES += [
-        (f"real_{_sn.lower()}_r4_fp32_cpu", "cpu_sp", f"dropin:{WR}/run_{_sn}/steps", [],
+        (f"real_{_sn.lower()}_r4_fp32_cpu", "cpu_sp", f"dropin:{WR}/run_{_sn}/steps", _SERIAL_Q,
          f"{WR}/run_{_sn}/steps/wrfout_d01_{_D}", 180, _SNT),
-        (f"real_{_sn.lower()}_r4_fp32_cpu_1h", "cpu_sp", f"dropin:{WR}/run_{_sn}", [],
+        (f"real_{_sn.lower()}_r4_fp32_cpu_1h", "cpu_sp", f"dropin:{WR}/run_{_sn}", _SERIAL_Q,
          f"{WR}/run_{_sn}/wrfout_d01_{_D}", 3600, _SNT),
     ]
 
