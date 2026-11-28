@@ -2110,8 +2110,7 @@ class TestWrfNamelistSemantics(unittest.TestCase):
 
     def test_output_and_nwp_diagnostics(self):
         # output_diagnostics = 1 (clwrf_output_calc): every domain's auxhist3_interval (minutes; a domain without one
-        # stops wrf.exe), the auxhist3 files with io_form_auxhist3 = 2 (wrfout format only); nwp_diagnostics stays an
-        # error (check_a_mundo also sets do_radar_ref = 1)
+        # stops wrf.exe), the auxhist3 files with io_form_auxhist3 = 2 (wrfout format only); nwp_diagnostics = 1
         phys = "&physics mp_physics = 2*6, sf_sfclay_physics = 2*1, sf_surface_physics = 2*2, bl_pbl_physics = 2*1 /\n"
 
         def run(tc, physics=phys, fmt="wrfout"):
@@ -2142,8 +2141,26 @@ class TestWrfNamelistSemantics(unittest.TestCase):
         self.assertTrue(any("io_form_auxhist3 = 2" in e for e in t.errors), t.errors)
         t, _ = run(ok, physics="&physics mp_physics = 2*6 /\n")
         self.assertTrue(any("output_diagnostics = 1 needs the column physics" in e for e in t.errors), t.errors)
-        t, _ = run("nwp_diagnostics = 1")
-        self.assertTrue(any("nwp_diagnostics = 1" in e and "do_radar_ref" in e for e in t.errors), t.errors)
+        # nwp_diagnostics = 1: [phys] nwp_diagnostics, the namelist history_interval (minutes, WRF's
+        # grid%history_interval: the maxima's period) and do_radar_ref = 1 (check_a_mundo); a nest's other interval
+        t, sec = run("nwp_diagnostics = 1")
+        self.assertEqual(t.errors, [])
+        self.assertEqual((sec["phys"]["nwp_diagnostics"], sec["phys"]["nwp_history_interval"], sec["phys"]["do_radar_ref"]),
+                         (1, 10, 1))
+        self.assertNotIn("phys_nwp_history_interval", sec["d02"])
+        text = self.NEST.replace("&time_control ", "&time_control history_interval = 10, 20, nwp_diagnostics = 1, ") + phys
+        t = WrfTranslator(parse_namelist(complete(text)), output_format="wrfout")
+        sec = t.translate()
+        self.assertEqual(t.errors, [])
+        self.assertEqual(sec["d02"]["phys_nwp_history_interval"], 20)
+        # history_interval 0 (the interval from history_interval_m): WRF's idump = 0, wrf.exe stops
+        text = self.NEST.replace("&time_control ", "&time_control history_interval = 2*0, history_interval_m = 2*10, "
+                                 "nwp_diagnostics = 1, ") + phys
+        t = WrfTranslator(parse_namelist(complete(text)), output_format="wrfout")
+        t.translate()
+        self.assertTrue(any("nwp_diagnostics = 1 with history_interval = 0" in e for e in t.errors), t.errors)
+        t, _ = run("nwp_diagnostics = 1", physics="&physics mp_physics = 2*6 /\n")
+        self.assertTrue(any("nwp_diagnostics = 1 needs the column physics" in e for e in t.errors), t.errors)
 
     def test_mynn_options_of_every_domain(self):
         text = self.NEST + ("&physics mp_physics = 2*8, sf_sfclay_physics = 2*5, sf_surface_physics = 2*2, bl_pbl_physics = 2*5,"
