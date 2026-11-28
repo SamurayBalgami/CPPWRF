@@ -99,6 +99,10 @@ struct FddaOptions {
   int if_no_pbl_nudging_ph = 0, if_zfac_ph = 0, k_zfac_ph = 0;
   int dk_zfac_uv = 1, dk_zfac_t = 1, dk_zfac_ph = 1, dk_zfac_q = 1;
   int ktrop = 0;
+  // WRF's serial build (-DDM_PARALLEL -DSTUBMPI) filters q through its transposes (XPOSE_SPECTRAL_NUDGING_*.inc,
+  // #ifdef DM_PARALLEL), which are empty stubs there (trans_z2x / trans_x2y: return): the q differences reach the
+  // tendency unfiltered. Its dm build filters them as u, v, t and ph (one rank). true: the serial build's result.
+  bool spn_q_unfiltered = false;
 };
 
 // Namelist options of the P1/P2 suite (WRF Registry defaults unless noted).

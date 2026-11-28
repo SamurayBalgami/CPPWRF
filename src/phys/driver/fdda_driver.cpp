@@ -18,7 +18,7 @@
 #include "core/tiles.hpp"
 #include "core/wrf_time.hpp"
 #include "phys/driver/suite.hpp"
-#include "phys/fdda/fftpack5.hpp"
+#include "phys/fdda/spnudging_filter.hpp"
 
 namespace cppwrf::phys::driver {
 
@@ -201,13 +201,9 @@ struct KFddagdTQ {
 
 
 // ---- spectral nudging (module_fdda_spnudging.F, the serial path; WRF's real*4 build) -----------------------------
-// dif(i, j, k) of WRF's dif_analysis on the transform's grid: nxf = e_we points per row (i = 0..nx-1 used, i = nx the
-// zero WRF's filter puts at ide), nyf = e_sn rows (j = ny likewise)
-struct SnGrid {
-  real* dif;
-  int nxf, nyf;
-  CPPWRF_HD real& at(int i, int j, int k) const { return dif[i + std::size_t(nxf) * (j + std::size_t(nyf) * k)]; }
-};
+// The weights of spectral_nudging, WRF array wpbl(:,:,:,v) (1 where not set): v = 0 u, 1 v, 2 t, 3 ph, 4 q
+using fdda::SnGrid;
+using fdda::KSnFilter;
 
 // val_analysis = old * (1 - coef) + new * coef; dif = val_analysis - model (+ 300 for theta), i < nx, j < ny
 struct KSnDif {
@@ -221,32 +217,7 @@ struct KSnDif {
   }
 };
 
-// spectral_nudging_filter_3dx / _3dy + spectralnudgingfilterfft2dncar for one row (x: row j of level k; y: column
-// i of level k): the sheet (n values, the last 0), rfftmf, the wave numbers above nwave times 0 (fp = 0.), rfftmb.
-// Each sequence of FFTPACK5's multiple transform is computed on its own (lot 1 here, the levels in WRF).
-struct KSnFilter {
-  SnGrid d;
-  float* scratch;           // 2 n per row: the sheet and FFTPACK's work array
-  float* wsave;             // rfftmi of n (n + 15)
-  int n, nwave, ny_rows;    // ny_rows: the rows (x: ny, y: nx) of one level
-  bool along_x;
-  CPPWRF_HD void operator()(int row, int k) const {
-    float* r = scratch + std::size_t(2) * n * (row + std::size_t(ny_rows) * k);
-    float* w = r + n;
-    for (int m = 0; m < n - 1; ++m) r[m] = along_x ? d.at(m, row, k) : d.at(row, m, k);
-    r[n - 1] = 0.f;
-    namespace fp = ::cppwrf::phys::fftpack5;
-    fp::rfftmf<float>(1, n, n, 1, r, n, wsave, n + 15, w, n, 0);
-    int nh = 1 + 2 * nwave;
-    nh = nh > 0 ? nh : 0;
-    nh = nh < n ? nh : n;
-    for (int m = nh; m < n; ++m) r[m] = 0.f * r[m];  // fin = fp * fin with fp = 0. (fp = 1. leaves fin as it is)
-    fp::rfftmb<float>(1, n, n, 1, r, n, wsave, n + 15, w, n, 0);
-    for (int m = 0; m < n - 1; ++m) (along_x ? d.at(m, row, k) : d.at(row, m, k)) = r[m];
-  }
-};
 
-// The weights of spectral_nudging, WRF array wpbl(:,:,:,v) (1 where not set): v = 0 u, 1 v, 2 t, 3 ph, 4 q
 struct SnWeights {
   int no_pbl_uv, no_pbl_t, no_pbl_ph, no_pbl_q;
   int if_zfac_uv, k_zfac_uv, dk_zfac_uv, if_zfac_t, k_zfac_t, dk_zfac_t, if_zfac_ph, k_zfac_ph, dk_zfac_ph;
@@ -502,7 +473,7 @@ void PhysicsSuite::spectral_nudging(const dyn::State& s, const dyn::BaseState& b
   };
   auto one = [&](int var, const Field3& old_a, const Field3& new_a, const Field3& model, Field3& ten, real g) {
     parallel_for(mr, KSnDif{d, old_a.cview(), new_a.cview(), model.cview(), coef, var == 2});
-    filter();
+    if (!(var == 4 && f.spn_q_unfiltered)) filter();  // (WRF's serial build: q through its empty transposes)
     column_for(Range2D{0, nx, 0, ny},
                KSnTend{w, d, ten.view(), prep.z_at_w.cview(), pblh.cview(), b.ht.view(), g, tfac, var});
   };

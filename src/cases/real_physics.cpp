@@ -447,6 +447,7 @@ void init_real_physics(const io::Config& cfg, Model& m) {
   o.fdda.dk_zfac_ph = int(cfg.get_int("fdda.dk_zfac_ph", 1));
   o.fdda.dk_zfac_q = int(cfg.get_int("fdda.dk_zfac_q", 1));
   o.fdda.ktrop = int(cfg.get_int("fdda.ktrop", 0));
+  o.fdda.spn_q_unfiltered = cfg.get_bool("fdda.spnudging_serial_q", false);
   if (int(cfg.get_int("fdda.grid_sfdda", 0)) != 0)
     throw std::runtime_error("grid_sfdda (surface analysis nudging) is not supported: it needs wrfsfdda_d0N from OBSGRID");
   if (o.fdda.grid_fdda != 0 && cfg.get_bool("time.adaptive", false))
