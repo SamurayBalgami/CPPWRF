@@ -530,7 +530,8 @@ the same tables, the same code path and the same unit-test hashes. What was chec
   log / log10 hash to the values glibc's libmvec gives on the Ryzen 7 9700X (630f04970e0c393f / 9750005cbbaf3fdf).
   tan, acosf, asinf and tanf hash to the Ryzen's libmvec values (measured there earlier). acos and asin carry the
   emulation's hashes, to be confirmed on AMD hardware (see below). The Intel-mode tests pass unchanged on Intel.
-- GPU: tools/libmvec_proof_cuda.cu runs the device's log / log10 / powf against the host's.
+- GPU: tools/libmvec_proof_cuda.cu checks the device's log / log10 / powf against the host's and against the vendor's
+  hashes. It has not been compiled or run yet (no GPU slot).
 - Whole model: plain WRF on an AMD EPYC 9V45 (Zen 5) GitHub runner (wrfref run 46039610661, assets
   `amdmode-plain-3`) for P4 (Kain-Fritsch, WSM6), NMP1 (Noah-MP), RADW (WSM6 reflectivity), RADT (Thompson
   reflectivity) and MYNN (MYNN surface layer and PBL), 3 steps and 1 h. These are compared with CPPWRF's AMD mode
