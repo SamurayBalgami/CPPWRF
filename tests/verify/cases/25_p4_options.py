@@ -229,6 +229,8 @@ DATA = {
     'real_c01_fp32_cpu_1h': 'fp32id3_data.tar',
     'real_radw_r8_fp64_cpu': 'suite_data.tar,port_a10_data.tar,v05_files_links.tar',
     'real_radw_r8_fp64_cpu_1h': 'suite_data.tar,port_a10_data.tar',
+    'real_nwp1_r8_fp64_cpu_1h': 'v17out_data.tar',
+    'real_nwp1_r8_fp64_cuda_1h': 'v17out_data.tar',
     'real_radw_r8_fp64_cuda_1h': 'suite_data.tar,port_a10_data.tar',
     'real_radt_r8_fp64_cpu': 'port_a06_data.tar,port_c01_data.tar,port_a10_data.tar',
     'real_radt_r8_fp64_cpu_1h': 'port_a06_data.tar,port_c01_data.tar,port_a10_data.tar',
