@@ -195,4 +195,6 @@ port_c01_diff.tar
 port_c09_diff.tar
 # WRF real.exe's runs of ctest real_vs_wrf (wrf_runs/real/run_*, tests/verify/ctest_data.txt)
 real_exe_data.tar
+# nwp_diagnostics = 1 (NWP1: WRF r8d8's run with P4's inputs, tables and namelist; feat/V17OUT)
+v17out_data.tar
 # not here: the slow cases' data (gcp_run.sh --slow --data ...,long_data.tar,long72_data.tar,long72n3_data.tar)

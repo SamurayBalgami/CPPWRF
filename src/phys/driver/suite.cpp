@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "phys/driver/suite.hpp"
+#include "phys/driver/diag_nwp.hpp"
+#include "core/constants.hpp"
+#include "dyn/diffusion_driver.hpp"
+#include "dyn/physics_coupling.hpp"
 #include "phys/driver/topo.hpp"
 #include "phys/ra_rrtmg_common/parkind.hpp"
 
@@ -829,6 +833,22 @@ PhysicsSuite::PhysicsSuite(const Grid& g, const SuiteOptions& o)
     for (std::size_t k = 0; k < clwrf_.size(); ++k) *clwrf_[k] = Field2(g, Stagger::M, names[k]);
   }
   if (o.sf_lake_physics == 1) lake_ = std::make_unique<LakeFields>(g);
+  if (o.nwp_diagnostics == 1) {  // Registry package nwp_output, REFD_MAX (radar_refl), UH and the per-step sums
+    static const char* const names[] = {"wspd10max", "w_up_max", "w_dn_max", "up_heli_max", "w_mean", "grpl_max",
+                                        "hail_maxk1", "hail_max2d", "refd_max", "uh"};
+    nwp_ = {&wspd10max, &w_up_max, &w_dn_max, &up_heli_max, &w_mean, &grpl_max, &hail_maxk1, &hail_max2d, &refd_max,
+            &uh};
+    for (std::size_t k = 0; k < nwp_.size(); ++k) *nwp_[k] = Field2(g, Stagger::M, names[k]);
+    w_colmean = Field2(g, Stagger::M, "w_colmean");
+    numcolpts = Field2(g, Stagger::M, "numcolpts");
+    grpl_colint = Field2(g, Stagger::M, "grpl_colint");
+    uh_ok_ = Field2(g, Stagger::M, "uh_ok");
+    Grid gp = g;
+    gp.nz = g.nz + 1;
+    nwp_zx0_ = Field3(gp, Stagger::U, "nwp_zx0");
+    nwp_zy0_ = Field3(gp, Stagger::V, "nwp_zy0");
+    nwp_rdzw0_ = Field3(g, Stagger::M, "nwp_rdzw0");  // also the zero REFL_10CM of a run without one
+  }
 }
 
 PhysicsSuite::LakeFields::LakeFields(const Grid& g) {
@@ -1311,6 +1331,7 @@ std::vector<std::pair<std::string, Field2*>> PhysicsSuite::carried2() {
   if (o_.cu_physics != 0) v.emplace_back("sfc_akpbl", &akpbl);
   if (o_.topo_shading == 1) v.emplace_back("sfc_ht_shad", &topo_->ht_shad);
   for (Field2* f : clwrf_) v.emplace_back("sfc_" + f->name(), f);  // output_diagnostics (Registry rh3)
+  for (Field2* f : nwp_) v.emplace_back("sfc_" + f->name(), f);  // nwp_diagnostics (Registry r)
   if (o_.fdda.grid_fdda == 1)  // fdda2d members (Registry i{10}r)
     for (Field2* f : {&mu_ndg_old, &mu_ndg_new}) v.emplace_back("sfc_" + f->name(), f);
   if (o_.cu_physics == 2)  // package bmjscheme and CLDEFI (Registry r)
@@ -1613,6 +1634,68 @@ void PhysicsSuite::after_all_rk_steps() {
   column_for(g_.columns(), c);
 }
 
+// cal_helicity (module_diffusion_em.F), called by first_rk_step_part2 after compute_diff_metrics with the step-start
+// u_2, v_2, w_2, ph_2: specified / nested boundaries, one patch (model.cpp refuses the rest)
+void PhysicsSuite::nwp_helicity(const dyn::State& s, const dyn::BaseState& b, const dyn::DiffusionDriver* dd) {
+  if (o_.nwp_diagnostics != 1) return;
+  const Grid& g = g_;
+  const int nx = g.nx, ny = g.ny, nz = g.nz;
+  const bool metrics = dd && dd->has_metrics();
+  nwp::KHelicity k{};
+  k.u = s.u_2.cview(); k.v = s.v_2.cview(); k.w = s.w_2.cview(); k.ph = s.ph_2.cview();
+  k.zx = metrics ? dd->zx().cview() : nwp_zx0_.cview();
+  k.zy = metrics ? dd->zy().cview() : nwp_zy0_.cview();
+  k.rdzw = metrics ? dd->rdzw().cview() : nwp_rdzw0_.cview();
+  k.phb = b.phb.view(); k.ht = b.ht.view(); k.msfux = b.msfux.view(); k.msfvy = b.msfvy.view();
+  k.fnm = b.fnm.view(); k.fnp = b.fnp.view();
+  k.rdx = real(b.rdx); k.rdy = real(b.rdy);
+  k.cf1 = real(b.cf1); k.cf2 = real(b.cf2); k.cf3 = real(b.cf3);
+  nwp::helicity_coefs(k, b.dnw[nz - 1], b.dn[nz - 1], nz);
+  k.g = real(cst::g);
+  k.uh = uh.view(); k.ok = uh_ok_.view();
+  nwp::helicity_launch(k, up_heli_max.view(), nx, ny);
+}
+
+// diagnostic_output_nwp (module_diag_nwp.F), diagnostics_driver at the end of the step (after diagnostic_output_calc;
+// the two touch different fields): the step-start p8w and rho of phy_prep, the new w_2 / ph_2 / qg, u10 / v10 of this
+// step's surface layer, REFL_10CM of this step's microphysics
+void PhysicsSuite::nwp_diagnostics(const dyn::State& s, const dyn::BaseState& b, const dyn::PhysicsCoupling* mp) {
+  if (o_.nwp_diagnostics != 1) return;
+  const Grid& g = g_;
+  const real dt = real(g.dt);
+  const int idump = nwp::idump(o_.nwp_history_interval, dt);
+  const bool reset = nwp::reset_arrays(adapt_step_flag, itimestep, idump, wrf_time::minutes<real>(clock_since_start()),
+                                       o_.nwp_history_interval, real(o_.nwp_max_time_step));
+  nwp::KDiagNwp k{};
+  k.w = s.w_2.cview(); k.p8w = prep.p8w.cview(); k.ph = s.ph_2.cview(); k.rho = prep.rho.cview();
+  const Field3* refl = mp ? &mp->refl_10cm : nullptr;
+  k.refl = refl && refl->base() ? refl->cview() : nwp_rdzw0_.cview();
+  k.rho_mp = prep.rho.cview(); k.p8w_mp = prep.p8w.cview();  // (no box without microphysics)
+  if (mp && mp->p8w_mp.base()) {
+    const Range2D box = mp->mp_columns();
+    k.rho_mp = mp->mp_rho().cview(); k.p8w_mp = mp->p8w_mp.cview();
+    k.mi0 = box.i0; k.mi1 = box.i1; k.mj0 = box.j0; k.mj1 = box.j1;
+  }
+  k.has_qg = s.P_QG >= 0;
+  if (k.has_qg) k.qg = s.q_2[std::size_t(s.P_QG)].cview();
+  k.has_ng = false;
+  k.phb = b.phb.view();
+  k.znw = b.znw.view();
+  k.u10 = u10.cview(); k.v10 = v10.cview();
+  k.wspd10max = wspd10max.view(); k.up_heli_max = up_heli_max.view(); k.w_up_max = w_up_max.view();
+  k.w_dn_max = w_dn_max.view(); k.w_mean = w_mean.view(); k.grpl_max = grpl_max.view(); k.refd_max = refd_max.view();
+  k.hail_maxk1 = hail_maxk1.view(); k.hail_max2d = hail_max2d.view(); k.w_colmean = w_colmean.view();
+  k.numcolpts = numcolpts.view(); k.grpl_colint = grpl_colint.view();
+  k.hp = nwp::hail_params(o_.nwp_mp_physics);  // mp_select
+  k.set_bins();
+  k.g = real(cst::g);
+  k.nz = g.nz;
+  k.idump = idump;
+  k.reset = reset;
+  k.mean_div = itimestep % idump == 0;
+  column_for(g.columns(), k);
+}
+
 std::vector<const Field2*> PhysicsSuite::fields2() const {
   std::vector<const Field2*> v = {&lwcf, &swcf, &hrang, &uratx, &vratx, &tratx, &ra, &rs, &shall, &lwupt, &lwuptc, &lwdnt, &lwdntc, &lwupb, &lwupbc, &lwdnb, &lwdnbc, &swupt, &swuptc, &swdnt, &swdntc, &swupb, &swupbc, &swdnb, &swdnbc, &swvisdir, &swvisdif, &swnirdir, &swnirdif, &swddir, &swddni, &swddif, &swddirc, &swddnic, &diffuse_frac, &aclwupt, &aclwuptc, &aclwdnt, &aclwdntc, &aclwupb, &aclwupbc, &aclwdnb, &aclwdnbc, &acswupt, &acswuptc, &acswdnt, &acswdntc, &acswupb, &acswupbc, &acswdnb, &acswdnbc, &olr, &tsk, &xland, &xice, &lakemask, &water_depth, &mavail, &tmn, &vegfra, &shdmin, &shdmax, &snoalb, &albbck, &albedo, &emiss, &embck, &znt, &z0, &ust, &ustm, &mol, &rmol, &pblh, &hfx, &qfx, &lh, &grdflx, &qsfc, &flhc, &flqc, &wspd, &br, &fm, &fh, &zol, &regime, &u10, &v10, &t2, &th2, &q2, &psfc, &ch, &snow, &snowh, &snowc, &canwat, &lai, &snotime, &qz0, &rainbl, &raincv, &raincv_a, &raincv_b, &rainncv, &rainshv, &rainc, &rainsh, &pratec, &pratesh, &nca, &htop, &hbot, &cutop, &cubot, &cuppt, &sr, &glw, &swdown, &gsw, &smstav, &smstot, &sfcrunoff, &udrunoff, &acsnom, &acsnow, &snopcx, &potevp, &noahres, &sfcevp, &sfcexc, &achfx, &aclhf, &acgrdflx, &dx2d, &var2d, &uoce, &voce, &ctopo, &ctopo2, &ck, &cka, &cd, &cda, &wstar, &delta, &hol, &thz0, &uz0, &vz0, &akhs, &akms, &ct, &tshltr, &th10, &qshltr, &q10, &pshltr, &u10e, &v10e, &mixht};
   if (o_.sf_surface_physics == 4) {
@@ -1639,6 +1722,7 @@ std::vector<const Field2*> PhysicsSuite::fields2() const {
   if (o_.tmn_update == 1) v.insert(v.end(), {&tyr, &tyra, &tdly});
   if (o_.prec_acc_opt) v.insert(v.end(), {&prec_acc_c, &prec_acc_nc, &snow_acc_nc});
   v.insert(v.end(), clwrf_.begin(), clwrf_.end());
+  v.insert(v.end(), nwp_.begin(), nwp_.end());
   if (o_.sf_surface_physics == 1) v.push_back(&capg);  // THC: phy_init's landuse_init value (WrfHistory)
   if (o_.sf_surface_physics == 3) {
     v.insert(v.end(), {&soilt1, &tsnav, &qvg, &qsg, &qcg, &dew, &rhosnf, &snowfallac, &precipfr, &acrunoff});

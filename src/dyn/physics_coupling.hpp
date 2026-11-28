@@ -88,6 +88,18 @@ class PhysicsCoupling {
   Field3 th_old, qv_old, vmi3d, di3d, rhopo3d;
   // solve_em's diag_flag: the history alarm rings at the end of this step (set before each step)
   bool diagflag = false;
+  // nwp_diagnostics = 1: moist_physics_prep_em's p8w (solve_em's p8w after it, over the microphysics box; the rest
+  // keeps phy_prep's) for diagnostic_output_nwp; the box (mp_columns)
+  bool want_p8w = false;
+  Field3 p8w_mp;
+  Range2D mp_columns() const {  // mp_box (inline: the standalone suite drivers do not link physics_coupling.cpp)
+    const int sz = g_.bc_x == BC::Specified || g_.bc_y == BC::Specified ? 1 : 0;
+    const int si = g_.bc_x == BC::Periodic ? 0 : sz;
+    return Range2D{si, g_.nx - si, sz, g_.ny - sz};
+  }
+  const Field3& mp_rho() const { return rho; }  // moist_physics_prep_em's rho (grid%rho) over mp_columns
+  // solve_em's ke_diag: the whole column (the history alarm rings) or kms only (diag_flag set by nwp_diagnostics)
+  bool diag_full = false;
 
  private:
   Grid g_;

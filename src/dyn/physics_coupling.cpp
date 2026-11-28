@@ -61,6 +61,30 @@ struct KPrep {
   }
 };
 
+// moist_physics_prep_em's p8w (nwp_diagnostics): interior levels from fzm / fzp, the surface by linear and the top
+// by log-linear extrapolation in height; the top's i loop runs libmvec's 2-lane log / exp (lane i - i0 of ni)
+struct KPrepP8w {
+  C3 ph, z, pf; B3 phb; View1<const real> fnm, fnp;
+  V3 p8w;
+  int nz, i0, ni;
+  CPPWRF_HD void operator()(int i, int j) const {
+    for (int k = 1; k < nz; ++k) p8w(i, j, k) = fnm(k) * pf(i, j, k) + fnp(k) * pf(i, j, k - 1);
+    real z0 = (ph(i, j, 0) + phb(i, j, 0)) / real(cst::g);
+    real z1 = z(i, j, 0);
+    real z2 = z(i, j, 1);
+    real w1 = (z0 - z2) / (z1 - z2);
+    real w2 = real(1.) - w1;
+    p8w(i, j, 0) = w1 * pf(i, j, 0) + w2 * pf(i, j, 1);
+    z0 = (ph(i, j, nz) + phb(i, j, nz)) / real(cst::g);
+    z1 = z(i, j, nz - 1);
+    z2 = z(i, j, nz - 2);
+    w1 = (z0 - z2) / (z1 - z2);
+    w2 = real(1.) - w1;
+    const int t = i - i0;
+    p8w(i, j, nz) = vm::exp(w1 * vm::log(pf(i, j, nz - 1), t, ni) + w2 * vm::log(pf(i, j, nz - 2), t, ni), t, ni);
+  }
+};
+
 // moist_physics_finish_em, use_theta_m = 1: new theta_m - t0 and the heating rate h_diabatic
 struct KFinish {
   V3 t, hd; C3 th_phy, qv; V3 qvd; C3 qc; V3 qcd; real dt, lim; bool has_qc;
@@ -152,6 +176,7 @@ Range2D mp_box(const Grid& g) {
   return Range2D{si, g.nx - si, sz, g.ny - sz};
 }
 }  // namespace
+
 
 PhysicsCoupling::PhysicsCoupling(const Grid& g, const PhysicsParams& p)
     : rainnc(g, Stagger::M, "rainnc"), rainncv(g, Stagger::M, "rainncv"), g_(g), p_(p),
@@ -351,6 +376,12 @@ void PhysicsCoupling::step(State& s, const BaseState& b, real dt) {
                                      b.phb.view(), b.alb.view(), b.pb.view(), th_phy.view(), s.h_diabatic.view(),
                                      qv_diabatic.view(), rho.view(), pii.view(), z.view(), dz8w.view(), p_phy.view(), pi0, mp_cols.i1 - pi0});
   if (s.P_QC >= 0) parallel_for(mp_tile, KSaveQc{s.q_2[s.P_QC].cview(), qc_diabatic.view()});
+  if (want_p8w) {
+    if (!p8w_mp.base()) p8w_mp = Field3(g, Stagger::W, "p8w_mp");
+    column_for(Range2D{mp_cols.i0, mp_cols.i1, mp_cols.j0, mp_cols.j1},
+               KPrepP8w{s.ph_2.cview(), z.cview(), p_phy.cview(), b.phb.view(), b.fnm.view(), b.fnp.view(),
+                        p8w_mp.view(), g.nz, pi0, mp_cols.i1 - pi0});
+  }
   namespace pc = phys::cst;
   // microphysics_driver: with specified boundaries the spec zone is skipped (sz = spec_zone): mp_cols above
   const int sx = mp_cols.i0, sy = mp_cols.j0;
@@ -576,7 +607,7 @@ void PhysicsCoupling::step(State& s, const BaseState& b, real dt) {
     A.nz = g.nz;
     A.itimestep = int(itimestep);
     A.diagflag = diagflag;
-    A.ke_diag = diagflag ? g.nz : 1;  // solve_em: kms, or min(k_end, kde-1) at a history step
+    A.ke_diag = diag_full ? g.nz : 1;  // solve_em: kms, or min(k_end, kde-1) at a history step
     A.dtp = dt;
     A.flag_ccn = true;  // F_QNN (nssl_ccn_on = 1)
     A.cu_used = p_.cu_used;

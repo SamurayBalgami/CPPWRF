@@ -169,6 +169,12 @@ struct SuiteOptions {
   // (minutes, WRF's clwrfH)
   int output_diagnostics = 0;
   int auxhist3_interval = 0;
+  // nwp_diagnostics = 1 (module_diag_nwp.F, cal_helicity): this domain's history_interval (namelist minutes,
+  // grid%history_interval), its microphysics and hail_opt, the adaptive step's max_time_step (seconds)
+  int nwp_diagnostics = 0;
+  int nwp_history_interval = 0;
+  int nwp_mp_physics = 0, nwp_hail_opt = 0;
+  double nwp_max_time_step = 0;
   FddaOptions fdda;  // grid nudging (fddagd_driver)
   ObsNudgeOptions obs;  // observation nudging (obs_nudge_opt = 1: fddaobs_driver)
   // terrain options (src/phys/driver/topo.hpp): topo_wind 1 / 2 (start_em's CTOPO / CTOPO2, read by YSU), slope_rad 1
@@ -194,6 +200,9 @@ class PhysicsSuite : public dyn::ColumnPhysics {
   void after_rk(const dyn::State& s, const dyn::BaseState& b) override;
   // diagnostics_driver: diagnostic_output_calc (buckets and prec_acc_dt accumulations), clwrf_output_calc
   void after_all_rk_steps() override;
+  // nwp_diagnostics = 1: cal_helicity (first_rk_step_part2) and diagnostic_output_nwp (diagnostics_driver)
+  void nwp_helicity(const dyn::State& s, const dyn::BaseState& b, const dyn::DiffusionDriver* dd) override;
+  void nwp_diagnostics(const dyn::State& s, const dyn::BaseState& b, const dyn::PhysicsCoupling* mp) override;
   Field3* th_forcing() override {
     return o_.cu_physics == 16 || o_.cu_physics == 3 || o_.cu_physics == 5 ? &pt.rthften : nullptr;
   }
@@ -408,6 +417,14 @@ class PhysicsSuite : public dyn::ColumnPhysics {
       raincvmean, rainncvmean, raincvstd, rainncvstd;
   int nsteps = 0;
   std::vector<Field2*> clwrf_;  // the fields above in Registry order (empty when the package is off)
+  // nwp_diagnostics = 1: package nwp_output (Registry rh02 / rh) and REFD_MAX (radar_refl), UH (r) and the per-step
+  // W_COLMEAN, NUMCOLPTS, GRPL_COLINT; uh_ok: cal_helicity's use_column (scratch); zero diffusion metrics for a run
+  // without them (WRF's zx, zy, rdzw stay 0 without diff_opt 1 / 2)
+  Field2 wspd10max, w_up_max, w_dn_max, up_heli_max, w_mean, grpl_max, hail_maxk1, hail_max2d, refd_max, uh,
+      w_colmean, numcolpts, grpl_colint;
+  Field2 uh_ok_;
+  Field3 nwp_zx0_, nwp_zy0_, nwp_rdzw0_;
+  std::vector<Field2*> nwp_;  // the history / restart fields above (empty when the package is off)
   std::unique_ptr<RadiationDriver> rad_;
   Field3 *re_cloud_ = nullptr, *re_ice_ = nullptr, *re_snow_ = nullptr;
   // radiation needs latitude/longitude (wrfinput XLAT/XLONG, i + nx*j); call before the first step

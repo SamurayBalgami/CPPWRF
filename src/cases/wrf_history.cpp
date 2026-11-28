@@ -215,6 +215,7 @@ WrfHistory::WrfHistory(const io::Config& cfg, const Model& m, std::string out_di
     c.set("bucket_mm", str(o.bucket_mm)); c.set("bucket_j", str(o.bucket_j));
     c.set("prec_acc_dt", str(o.prec_acc_dt));
     c.set("output_diagnostics", std::to_string(o.output_diagnostics));
+    c.set("nwp_diagnostics", std::to_string(o.nwp_diagnostics));  // package nwp_output (schema: do_radar_ref too)
     c.set("obs_nudge_opt", std::to_string(o.obs.obs_nudge_opt));  // OBS_NUDGE_OPT and the OBS_* attributes
     if (o.obs.obs_nudge_opt == 1) {
       c.set("fdda_end", str(o.obs.fdda_end));

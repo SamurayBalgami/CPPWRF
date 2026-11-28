@@ -66,6 +66,11 @@ class DiffusionDriver {
   // without column physics), by WRF name
   std::vector<const Field3*> fields() const;
   std::vector<const Field2*> fields2() const;  // hfx without column physics (wrfout HFX)
+  // compute_diff_metrics' zx, zy, rdzw (first_rk_step_part2 computes them with diff_opt 1 or 2 only): cal_helicity
+  bool has_metrics() const { return c_.diff_opt == 1 || c_.diff_opt == 2; }
+  const Field3& zx() const { return zx_; }
+  const Field3& zy() const { return zy_; }
+  const Field3& rdzw() const { return rdzw_; }
 
  private:
   Grid g_, gp_;  // gp_: one more level (fields on w levels at u / v points)

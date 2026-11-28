@@ -19,6 +19,11 @@ resumes across versions from WRF's wrfrst files.
   --amd`; one table for Zen 3, Zen 4 and Zen 5), on the CPU and on the GPU, to reproduce plain WRF as it runs on AMD
   CPUs. The unit tests check the vendor's libmvec hashes; tools/rcpps_fingerprint.cpp and tools/libmvec_proof_cuda.cu
   prove the tables against the hardware fingerprints and on the device (docs/STATUS.md "AMD mode").
+- nwp_diagnostics = 1 (WRF's module_diag_nwp.F diagnostic_output_nwp and cal_helicity): WSPD10MAX, UP_HELI_MAX,
+  W_UP_MAX, W_DN_MAX, W_MEAN, GRPL_MAX, REFD_MAX, HAIL_MAXK1 and HAIL_MAX2D in the history (and UH in the restart),
+  the maxima over the namelist history_interval; check_a_mundo's do_radar_ref = 1, the reflectivity every step at the
+  lowest level. Specified boundaries, one patch, not with Thompson. Suite case NWP1 (P4, WRF -r8 -fdefault-double-8)
+  and the column test diag_nwp against WRF's compiled routines.
 
 ### Fixed
 - FP32 nests whose time step is not a whole number (d01 20 s, ratio 3: 20 / 3 s): solve_em's dt_rk and dts and
