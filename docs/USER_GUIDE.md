@@ -1032,6 +1032,18 @@ runtime requests can get an account's Colab runtimes blocked as abusive):
   The tool opens its own kernel session there, keeps its files in `/content/cppwrf_<session>`, and on exit kills
   its processes, removes that directory and closes its session. An attached runtime is never deleted.
   `colab_run.sh --gpu T4` creates a runtime as before; other accelerators need `--create`.
+- Case data for GPU proofs: `colab_run.sh --release-data` takes the tars the cases need (`wrf_suite.py --data-for`)
+  from the Drive mirror of the cppwrf-data release by default (`--data-source drive`; `--data-source release` reads
+  GitHub, which took 7042 s for the 11 tars of one proof). The mirror is the Drive folder `cppwrf-data` of the rclone
+  remote `cppwrf-drive`: each release tar whole (its 512 MiB parts joined), the release's `NAME.links`,
+  `RELEASE_SHA256SUMS` and `MANIFEST.tsv` (per tar the size, the digest of its `SHA256SUMS` lines, Drive's MD5, the
+  SHA256, when and how it was checked). On the runtime, `tools/colab/drive_data.py` downloads a few tars ahead of
+  the unpacking and checks each one part by part against the release's current `SHA256SUMS` before `tar -x`; a tar
+  that the manifest lacks for the current `SHA256SUMS`, or whose download or check fails, comes from the release.
+  After new data tars are released, `tools/colab/drive_release_sync.sh` brings the mirror up to date (`--check` lists
+  what it would do): it runs `drive_data.py sync` on the cloud box (`~/bin/cppbox`), so the data go GitHub -> GCP ->
+  Drive and never through the workstation; each copy is streamed with every part's SHA256 checked and Drive's MD5
+  compared with the streamed bytes, and a Drive copy of the release's size is read back and checked instead of copied.
 
 The suite's cases are defined in `tests/verify/cases/` (one file per group, `NN_<group>.py`, loaded in the order of
 their names; `wrf_suite.py --list` prints them all). A group file defines `CASES`, `DATA` (the data tars each case

@@ -59,7 +59,7 @@ SRC = f"{R}/cppwrf"
 WR = f"{R}/data/wrf_runs"
 
 
-def fetch_release_data(tars, url, dest, log):
+def fetch_release_data(tars, url, dest, log, links=True):
     """CPPWRF_JOB_DATA_TARS (colab_run.sh --release-data): the cases' data tars of the cppwrf-data release (as
     tools/kaggle/kg_proof_body.py fetch_tar): each tar's assets (NAME or NAME.partNNN in order) checked against the
     release's SHA256SUMS and streamed into tar -x in DEST, then NAME.links where the release has one."""
@@ -104,8 +104,31 @@ def fetch_release_data(tars, url, dest, log):
     for name in tars:
         stream(assets(name))
     for name in tars:
-        if name + ".links" in sums:
+        if links and name + ".links" in sums:
             stream([name + ".links"])
+
+
+def fetch_drive_data(tars, url, dest, log):
+    """CPPWRF_JOB_DATA_SOURCE=drive (colab_run.sh --release-data, the default source): the same tars from the Drive
+    mirror of the release (tools/colab/drive_data.py fetch: rclone with {R}/rclone.conf, several downloads ahead of
+    the unpacking, each tar checked part by part against the release's SHA256SUMS before tar -x); a tar the mirror
+    does not have for this SHA256SUMS, or whose download or check fails, comes from the release. rclone.conf is
+    deleted afterwards. Returns {name: (source, bytes, seconds)}."""
+    sys.path.insert(0, R)
+    import drive_data
+    conf = f"{R}/rclone.conf"
+    try:
+        if subprocess.call("command -v rclone > /dev/null", shell=True):
+            sh("apt-get -qq install -y rclone > /dev/null", log)
+        sums = subprocess.run(["curl", "-fsSL", "--retry", "3", f"{url}/SHA256SUMS"], capture_output=True, text=True,
+                              check=True).stdout
+        with open(os.path.join(JOB, log), "a") as f:
+            return drive_data.fetch(tars, dest, f"{R}/data_dl", conf, sums,
+                                    lambda t: fetch_release_data([t], url, dest, log, links=False), f,
+                                    par=int(os.environ.get("CPPWRF_JOB_DATA_PAR", "3")))
+    finally:
+        for p in (conf, f"{R}/data_dl"):
+            subprocess.call(["rm", "-rf", p])
 
 
 def sh(cmd, log, cwd=None, env=None):
@@ -464,7 +487,13 @@ def job(note):
     rel = [t for t in os.environ.get("CPPWRF_JOB_DATA_TARS", "").split(",") if t]
     sh(f"rm -rf {SRC} {R}/data && mkdir -p {SRC} {R}/data && tar xzf {R}/src.tar.gz -C {SRC} "
        + ("" if rel else f"&& tar xf {R}/data.tar -C {R}/data"), "setup.log")
-    if rel:
+    if rel and os.environ.get("CPPWRF_JOB_DATA_SOURCE") == "drive":
+        t = time.time()
+        got = fetch_drive_data(rel, os.environ["CPPWRF_JOB_DATA_URL"], f"{R}/data", "setup.log")
+        by = {k: [n for n, v in got.items() if v[0] == k] for k in ("drive", "release")}
+        note(f"data: drive tars {', '.join(by['drive']) or '-'} ({sum(got[n][1] for n in by['drive']) / 1e9:.1f} GB); "
+             f"release tars {', '.join(by['release']) or '-'} ({time.time() - t:.0f} s)")
+    elif rel:
         t = time.time()
         fetch_release_data(rel, os.environ["CPPWRF_JOB_DATA_URL"], f"{R}/data", "setup.log")
         note(f"data: release tars {', '.join(rel)} ({time.time() - t:.0f} s)")

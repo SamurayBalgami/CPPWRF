@@ -54,3 +54,8 @@ set_tests_properties(fp32_double_rounding_tool PROPERTIES LABELS unit)
 add_test(NAME colab_guard COMMAND python3 -m unittest discover -v -s tests/tools -p test_colab_guard.py
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 set_tests_properties(colab_guard PROPERTIES LABELS unit)
+# tools/colab/drive_data.py (the Drive mirror of the cppwrf-data release): SHA256SUMS parts, the part-by-part check,
+# the sync plan, and the GPU runtime's fetch with a fake rclone (Drive tars checked before unpacking, release fallback)
+add_test(NAME drive_data COMMAND python3 -m unittest discover -v -s tests/tools -p test_drive_data.py
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+set_tests_properties(drive_data PROPERTIES LABELS unit)

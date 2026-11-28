@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # NOTE: Colab is for GPU work only; tools/colab/colab_guard.sh refuses the CPU runtime this tool asks for, so it
 # stops before any request. Kept for its Drive and bucket checks.
+# The Drive folder is now kept up to date from the GitHub release by tools/colab/drive_release_sync.sh.
 #
 # Copy the suite's data tars from the bucket to Google Drive (folder cppwrf-data of the rclone remote
 # cppwrf-drive), on a Colab CPU runtime: the data never pass through the workstation, and tools/colab/colab_suite.sh
