@@ -79,7 +79,9 @@ struct Entry {
 struct Registry {
   std::vector<Entry> e;
   std::unordered_map<const void*, int> idx;  // live allocations by base
-  std::map<const char*, int> by_addr;        // live allocations by the address of element (0, 0, 0) (a view's data)
+  // live allocations by the address of element (0, 0, 0) (a view's data; with a patch it lies outside the
+  // allocation): one field per address (tile::data_taken gives a new field another allocation)
+  std::map<std::uintptr_t, int> by_addr;
 };
 
 struct Iv {
@@ -137,8 +139,17 @@ thread_local std::unique_lock<std::mutex>* held_serial = nullptr;  // the Serial
 bool worker() { return W != nullptr; }
 Registry* my_reg() { return W ? &W->reg : ref_reg; }
 
+// the address of a field's element (0, 0, 0) (integer arithmetic: the pointer would lie outside the allocation)
+std::uintptr_t view_addr(const void* base, const Layout& L, int esz) {
+  return reinterpret_cast<std::uintptr_t>(base) + std::uintptr_t(L.offset * std::ptrdiff_t(esz));
+}
 void reg_add(const void* base, const Layout& L, int esz, const std::string& name) {
   Registry* reg = my_reg();
+  const std::uintptr_t a = view_addr(base, L, esz);
+  // two live fields with one view data pointer: an exchange by view (exchange_ptrs) could not tell them apart
+  if (reg->by_addr.count(a))
+    throw std::logic_error("decomposition: " + name + " has the view data pointer of the live field " +
+                           reg->e[std::size_t(reg->by_addr[a])].name);
   Entry e;
   e.base = static_cast<char*>(const_cast<void*>(base));
   e.L = L;
@@ -146,7 +157,7 @@ void reg_add(const void* base, const Layout& L, int esz, const std::string& name
   e.name = name;
   e.live = true;
   reg->idx[base] = int(reg->e.size());
-  reg->by_addr[e.base + L.offset * std::ptrdiff_t(esz)] = int(reg->e.size());
+  reg->by_addr[a] = int(reg->e.size());
   reg->e.push_back(std::move(e));
 }
 void reg_remove(const void* base) {
@@ -155,10 +166,16 @@ void reg_remove(const void* base) {
   if (it == reg->idx.end()) return;
   Entry& e = reg->e[std::size_t(it->second)];
   e.live = false;
-  reg->by_addr.erase(e.base + e.L.offset * std::ptrdiff_t(e.esz));
+  const auto a = reg->by_addr.find(view_addr(e.base, e.L, e.esz));
+  if (a != reg->by_addr.end() && a->second == it->second) reg->by_addr.erase(a);
   reg->idx.erase(it);
 }
 const Track kTrack{&reg_add, &reg_remove};
+// tile::data_taken: a live field of the thread's registry has the view data pointer `data`
+bool reg_taken(std::uintptr_t data) {
+  const Registry* reg = my_reg();
+  return reg && reg->by_addr.count(data) != 0;
+}
 
 // a field of a decomposed domain
 bool domain_field(const Entry& e) { return e.live && e.L.dom >= 0 && e.L.si == 1; }
@@ -891,7 +908,7 @@ int index_of(const void* p, bool data = false) {
     auto it = reg->idx.find(p);
     if (it != reg->idx.end()) return it->second;
   } else {
-    auto it = reg->by_addr.find(static_cast<const char*>(p));
+    auto it = reg->by_addr.find(reinterpret_cast<std::uintptr_t>(p));
     if (it != reg->by_addr.end()) return it->second;
   }
   throw std::logic_error("decomposition: exchange of a field the worker did not allocate");
@@ -1498,6 +1515,7 @@ int run_worker(Comm& c, int id, const Options& o, const std::function<int(int)>&
   w.dev = current_device();
   W = &w;
   track = &kTrack;
+  data_taken = &reg_taken;
   struct Reset {
     ~Reset() {
       if (W && W->halo) {
@@ -1514,6 +1532,7 @@ int run_worker(Comm& c, int id, const Options& o, const std::function<int(int)>&
       if (W && W->dbuf) dev_free(W->dbuf);
 #endif
       track = nullptr;
+      data_taken = nullptr;
       W = nullptr;
       ctx = Ctx{};
     }
@@ -1540,6 +1559,25 @@ Options options(const std::string& run_tiles) {
   if (o.check) throw std::runtime_error("CPPWRF_TILE_CHECK: the CPU build only");
 #endif
   return o;
+}
+
+bool parse_ranks(const std::string& t, int& px, int& py) {
+  std::size_t at = 0;
+  auto number = [&](int& v) {
+    long n = 0;
+    const std::size_t from = at;
+    while (at < t.size() && t[at] >= '0' && t[at] <= '9' && at - from < 6) n = 10 * n + (t[at++] - '0');
+    if (at == from || (at < t.size() && t[at] >= '0' && t[at] <= '9') || n < 1 || n > 65536) return false;
+    v = int(n);
+    return true;
+  };
+  int a = 0, b = 0;
+  if (!number(a) || at >= t.size() || (t[at] != 'x' && t[at] != 'X')) return false;
+  ++at;
+  if (!number(b) || at != t.size()) return false;
+  px = a;
+  py = b;
+  return true;
 }
 
 int id() { return W ? W->id : (ref_reg ? -1 : 0); }
@@ -1911,16 +1949,19 @@ int first_code(int code) {
 void max_each(double* v, std::size_t n) {
   if (!W) return;
   const std::vector<char> b = all_values(kMaxEach, v, n * sizeof(double));
-  // the other workers' values in worker order, as they were received one by one
-  for (int o = 0; o < W->n; ++o)
-    if (o != W->id) {
-      const char* m = b.data() + std::size_t(o) * n * sizeof(double);
-      for (std::size_t q = 0; q < n; ++q) {
-        double p;
-        std::memcpy(&p, m + q * sizeof(double), sizeof p);
-        v[q] = p > v[q] ? p : v[q];
-      }
+  // every worker folds the same values in worker order (worker 0's first), so that all end with the same bits: a NaN
+  // wins (the callers' entries have one owner and -inf elsewhere: the owner's value, NaN too, as with one patch), and
+  // of equal values (+0 and -0) the first in worker order
+  for (std::size_t q = 0; q < n; ++q) {
+    double r;
+    std::memcpy(&r, b.data() + q * sizeof(double), sizeof r);
+    for (int o = 1; o < W->n; ++o) {
+      double p;
+      std::memcpy(&p, b.data() + (std::size_t(o) * n + q) * sizeof(double), sizeof p);
+      if (r == r && (p != p || p > r)) r = p;
     }
+    v[q] = r;
+  }
 }
 
 PatchBox input_window(int nx, int ny) {
@@ -2034,8 +2075,10 @@ int run(const Options& o, const std::function<int(int)>& body) {
       } else {  // the check's reference run: one patch, its own fields
         ref_reg = &ref;
         track = &kTrack;
+        data_taken = &reg_taken;
         r = body(t);
         track = nullptr;
+        data_taken = nullptr;
       }
       if (r != 0) fail(std::make_exception_ptr(std::runtime_error("a tile stopped")), false);
     } catch (const Aborted&) {
@@ -2044,6 +2087,7 @@ int run(const Options& o, const std::function<int(int)>& body) {
       fail(std::current_exception(), true);
     }
     track = nullptr;
+    data_taken = nullptr;
     ref_reg = nullptr;
     release_host_staging();  // the thread ends: its upload buffer is not kept for the process
   };

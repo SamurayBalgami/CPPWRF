@@ -63,6 +63,7 @@ DiffusionDriver::DiffusionDriver(const Grid& g, const DiffusionConfig& c)
   p_.periodic_y = g.bc_y == BC::Periodic;
   p_.halo_x = tile::hooks.wraps && tile::hooks.wraps(g.dom, 0);
   p_.halo_y = tile::hooks.wraps && tile::hooks.wraps(g.dom, 1);
+  p_.two_d = g.two_d();
   p_.specified = g.specified();
   p_.open_xs = p_.open_xe = g.open_x();
   p_.open_ys = p_.open_ye = g.open_y();

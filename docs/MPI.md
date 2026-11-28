@@ -258,7 +258,9 @@ CPPWRF_TILES=2x2 build/cppwrf CONFIG.ini
   says so (an Open MPI built without CUDA had every rank crash in its shared-memory transport, `mca_btl_vader`, at the
   first exchange); a library that cannot say (no query: an MPI without `MPIX_Query_cuda_support` /
   `MPIX_GPU_query_support`) is taken at the setting's word, so `on` is the way to force device buffers with such a
-  library. `off`: pinned host buffers. Rank 0 prints
+  library. HIP: Open MPI before 5.0 has no ROCm query (`MPIX_Query_rocm_support` came with 5.0), whether or not
+  its UCX was built with ROCm (the usual ROCm-aware Open MPI 4 setup); `on` is then trusted, so give it only when
+  the library takes device memory. `off`: pinned host buffers. Rank 0 prints
   the choice: `cppwrf: halo exchanges from and into device buffers (GPU-aware MPI)` or `... through pinned host
   buffers`, with what the library reported. To see what an installation offers: `ompi_info --parsable --all | grep
   mpi_built_with_cuda_support:value` (Open MPI), `mpichversion` / `MPIR_CVAR_ENABLE_GPU` (MPICH). The values do not
@@ -311,7 +313,7 @@ CUDA FP32 build as one process writes the base revision's files (5 of 6 cases ev
 differs, a file that carries the build's commit). **On the Colab runtime several MPI ranks on one GPU have not been run** (they were on the workstation, below): the runtime's
 Ubuntu MPICH package (4.2.0, built for PMIx) starts every process as a world of one under its own `mpirun`, so the
 "2 rank" runs there were two one-process runs writing the same files. A CPPWRF_MPI build now stops when
-`CPPWRF_RANKS` asks for several ranks and the process is alone, and `tools/colab/mpi_gpu.sh` uses the runtime's
+`CPPWRF_RANKS` or `run.ranks` asks for several ranks and the process is alone (a build without MPI too), and `tools/colab/mpi_gpu.sh` uses the runtime's
 Open MPI (whose `mpirun` starts two ranks there); that run has not been made.
 
 **Several CUDA FP64 ranks on one GPU** (the workstation's RTX 2060, 6 GB; MPICH 5.0.2 from its PyPI wheel, whose

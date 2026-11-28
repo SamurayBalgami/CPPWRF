@@ -195,6 +195,8 @@ int library_takes_device_memory() {
 #if defined(CPPWRF_USE_HIP)
 #if defined(MPIX_ROCM_AWARE_SUPPORT) && MPIX_ROCM_AWARE_SUPPORT
   return MPIX_Query_rocm_support() ? 1 : 0;
+#elif defined(OPEN_MPI) && OPEN_MPI && defined(MPIX_ROCM_AWARE_SUPPORT)
+  return 0;  // Open MPI built without ROCm (its mpi-ext.h defines MPIX_ROCM_AWARE_SUPPORT 0)
 #elif defined(MPICH_NUMVERSION) && defined(MPIX_GPU_SUPPORT_HIP)
   int yes = 0;
   return MPIX_GPU_query_support(MPIX_GPU_SUPPORT_HIP, &yes) == MPI_SUCCESS ? (yes ? 1 : 0) : -1;
@@ -324,11 +326,10 @@ int mpi_run(const std::string& run_ranks, const std::string& gpu_aware, const st
         if (n % p == 0) o.px = p;
       o.py = n / o.px;
     } else {
-      char c = 0;
-      if (std::sscanf(t.c_str(), "%d%c%d", &o.px, &c, &o.py) != 3 || (c != 'x' && c != 'X') || o.px < 1 || o.py < 1)
+      if (!parse_ranks(t, o.px, o.py))
         throw std::runtime_error("run.ranks: PxQ (patches along x and y), not '" + t + "'");
-      if (o.px * o.py != n)
-        throw std::runtime_error("run.ranks = " + t + " needs " + std::to_string(o.px * o.py) + " MPI ranks, this run has " +
+      if (long(o.px) * o.py != n)
+        throw std::runtime_error("run.ranks = " + t + " needs " + std::to_string(long(o.px) * o.py) + " MPI ranks, this run has " +
                                  std::to_string(n));
     }
     if (rank == 0) std::printf("cppwrf: %d MPI ranks as %d x %d patches\n", n, o.px, o.py);

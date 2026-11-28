@@ -154,7 +154,13 @@ void check_member(const io::Config& m, int i) {
   if (has_nests(m)) throw io::ConfigError(who + "nested domains are not supported in an ensemble (yet)");
   if (tile::options(m.get_string("run.tiles", "1")).on())
     throw io::ConfigError(who + "run.tiles / CPPWRF_TILES are not supported in an ensemble");
-  m.get_string("run.ranks", "");
+  // a member runs in this process: a layout of several MPI ranks (ensemble.memberN = run.ranks=PxQ) is an error
+  if (const std::string r = m.get_string("run.ranks", ""); !r.empty()) {
+    int px = 0, py = 0;
+    if (!tile::parse_ranks(r, px, py)) throw io::ConfigError(who + "run.ranks: PxQ (patches along x and y), not '" + r + "'");
+    if (long(px) * py != 1)
+      throw io::ConfigError(who + "run.ranks = " + r + ": the members run in one process (no MPI ranks); leave it out or 1x1");
+  }
 }
 
 struct Shared {
