@@ -578,6 +578,8 @@ std::vector<NestDomainSpec> parse_nest_specs(const io::Config& root_cfg) {
   const int def_blend = static_cast<int>(root_cfg.get_int("domains.blend_width", 5));
 
   std::vector<NestDomainSpec> specs(max_dom);
+  // WRF's REAL grid%dt of each domain (set_timekeeping.F: a nest's = its parent's grid%dt / parent_time_step_ratio)
+  std::vector<real> wrf_dt(max_dom, real(0));
 
   for (int id = 1; id <= max_dom; ++id) {
     NestDomainSpec& sp = specs[id - 1];
@@ -626,6 +628,21 @@ std::vector<NestDomainSpec> parse_nest_specs(const io::Config& root_cfg) {
       const NestDomainSpec& parent_sp = specs[sp.parent_id - 1];
       const double parent_dt = parent_sp.cfg.get_double("time.dt", 60.0);
       child_dt = parent_dt / sp.parent_time_step_ratio;
+      // The FP32 build keeps the exact dt (the clock, alarms and step counts) and rounds it to real where WRF uses
+      // grid%dt. That equals WRF's real*4 grid%dt when the parent's dt is a real*4 value (domain 1, a nest of domain
+      // 1); a deeper nest under a parent whose dt is not (d01 20 s, ratios 3, 3: real(20 / 9) != real(real(20 / 3) /
+      // 3)) would run with a dt 1 ulp off WRF's in every scheme
+      wrf_dt[id - 1] = (sp.parent_id == 1 ? real(parent_dt) : wrf_dt[sp.parent_id - 1]) / real(sp.parent_time_step_ratio);
+      if (wrf_dt[id - 1] != real(child_dt)) {
+        if (!root_cfg.get_bool("cppwrf.allow_unverified", false))
+          throw std::runtime_error(sp.tag + ": the FP32 build's time step (" + std::to_string(child_dt) +
+                                   " s rounded to real) differs from WRF real*4's (the parent's real dt / "
+                                   "parent_time_step_ratio) in the last bit; unverified, set cppwrf.allow_unverified = "
+                                   "true to run it anyway (or choose time steps the parent's dt divides into a "
+                                   "real*4 value, e.g. d01 dt a multiple of 9 s for ratios 3, 3)");
+        std::fprintf(stderr, "cppwrf: warning: %s: FP32 time step differs from WRF real*4's in the last bit "
+                             "(unverified), run because cppwrf.allow_unverified is set\n", sp.tag.c_str());
+      }
       const long long parent_out_iv = parent_sp.cfg.get_int("output.out_interval", 1);
       const long long parent_diag_iv = parent_sp.cfg.get_int("output.diag_interval", 10);
 
@@ -899,7 +916,7 @@ void med_nest_force(Model& parent, Model& child, const NestDomainSpec& child_spe
   const int jpos = child_spec.j_parent_start;
   const int nri = child_spec.parent_grid_ratio;
   const int nrj = child_spec.parent_grid_ratio;
-  const double cdt = pg.dt;
+  const double cdt = double(real(pg.dt));  // bdy_interp's REAL cdt (rdt = 1.D0 / cdt): the parent's dt as real
 
   // A decomposed run (nest/nest_whole.hpp): each domain's kernels run on its own patch (tile::Use). Of the boundary
   // slabs (whole edges on every worker) a worker computes the entries of the nest's points it holds (its patch and
@@ -1380,6 +1397,12 @@ int run_nested(const io::Config& root_cfg, const std::string& out_dir) {
 
   auto feedback = [&](DomInstance& d, DomInstance& c) {
     if (c.spec.feedback == 0) return;
+#ifdef CPPWRF_HAVE_NETCDF
+    // med_feedback_domain: parent%ht_coarse = parent%ht before the feedback overwrites ht. A stationary nest feeds
+    // back the same terrain at every step, so HT_COARSE after the feedback (WrfHistory::feedback_from) is that value;
+    // after a move the newly covered points still hold the parent's own terrain here
+    if (d.runner->history() && d.runner->history()->move_build()) d.runner->history()->keep_ht_coarse();
+#endif
     {
       StepScope graph(&c.feedback_graph);  // CUDA: as graphs, like a time step's launches
       med_nest_feedback(d.model, c.model, c.spec, &d.fb_scratch);
@@ -1489,6 +1512,15 @@ int run_nested(const io::Config& root_cfg, const std::string& out_dir) {
         if (!advance_domain(c_idx)) return false;
       }
       if (stop_time) feedback(d, c);
+      // integrate.F's should_do_last_io: domain 1 is at its stop time, so a nest of a nest runs med_nest_feedback and
+      // med_last_solve_io at the end of every one of its parent's steps; at one that is not its last, the ringing
+      // history / auxhist3 frame is written now, before the parent's next med_nest_force, and again by the next
+      // med_before_solve_io (the deferred frame: med_last_solve_io leaves the ringer on)
+      if (stop_time && c.step != c.model.nsteps) {
+        const tile::Use use(c.model.g);
+        const auto s = move_scope(c_idx);
+        c.runner->last_solve_io(c.step);
+      }
     }
     if (!stop_time)
       for (int c_idx : d.children) {

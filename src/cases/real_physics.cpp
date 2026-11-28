@@ -973,6 +973,17 @@ void check_phy_init_moved(const io::Config& cfg, const Model& m, const std::stri
   // points (module_fdda_psufddagd.F:1516-1530); not ported
   if (o.fdda.grid_fdda != 0)
     throw std::runtime_error(tag + ": moving nests with grid_fdda (analysis nudging) are not supported");
+  // passive tracers (tracers.names, a CPPWRF option: WRF's tracer_opt is not ported) are not interpolated onto the
+  // strip a move uncovers (the nest_interpdown list has no row for them); the strip would keep shifted halo values
+  if (!cfg.get_string("tracers.names", "").empty())
+    throw std::runtime_error(tag + ": moving nests with passive tracers (tracers.names) are not supported: the "
+                             "tracers are not interpolated onto the points a move uncovers");
+  // WRF's should_not_move (mediation_nest_move.F): a nest with obs_nudge_opt = 1 never moves ("Observation nudging
+  // can not be specified with moving nests. Movement disabled."); a move here would shift the nest under observation
+  // positions that ObsNudging keeps on the old grid
+  if (o.obs.obs_nudge_opt == 1)
+    throw std::runtime_error(tag + ": moving nests with observation nudging (obs_nudge_opt = 1) are not supported: "
+                             "WRF disables this nest's movement; give the nest no moves (or obs_nudge_opt = 0)");
 }
 
 std::vector<double> phy_init_moved(const io::Config& cfg, Model& m, const std::vector<unsigned char>& strip,

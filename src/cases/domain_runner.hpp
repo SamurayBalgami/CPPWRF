@@ -48,6 +48,9 @@ class DomainRunner {
   // of step n+1 (after the parent's next med_nest_force, whose couple/uncouple round trip changes
   // the state by an ulp); the last frame after the last step (med_last_solve_io).
   void set_defer_output(bool d) { defer_output_ = d; }
+  // med_last_solve_io of a deferred nest at step n before its last (an ancestor at its stop time): the history /
+  // auxhist3 frame whose alarm rings, written now; the deferred frame of n is still written at the next step
+  void last_solve_io(long n);
   // two-way nests: the WRF-field view (WrfHistory) carries the physics feedback, also when no wrfout is written
   void set_need_history(bool h) { need_history_ = h; }
   // Nests: only domain 1's restart alarm writes restart files (med_before_solve_io: "Only the parent initiates the
