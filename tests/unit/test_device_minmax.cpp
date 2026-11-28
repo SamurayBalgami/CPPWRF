@@ -3,9 +3,9 @@
 // in double and float: c_min / c_max (a < b ? a : b, a > b ? a : b), std_min / std_max and CPPWRF_STD_MIN /
 // CPPWRF_STD_MAX (libstdc++'s std::min / std::max), fmin_x86 / fmax_x86 / fmin_x86_k / fmax_x86_k (glibc's fmin /
 // fmax, the constant second), each with two variables and with the constants +0, -0, 1 and -1 written in the call,
-// where nvcc folds a C++ conditional into PTX min / max (which order -0 below +0 and return the non-NaN operand). Inputs: every ordered pair of edge values
-// (zeros of both signs, subnormals, infinities, quiet and signaling NaNs, ordinary numbers) and pseudo-random bit
-// patterns. Two NaNs count as equal (exact.py compares NaN with NaN alike).
+// where nvcc folds a C++ conditional into PTX min / max (which order -0 below +0 and return the non-NaN operand).
+// Inputs: every ordered pair of edge values (zeros of both signs, subnormals, infinities, quiet and signaling NaNs,
+// ordinary numbers) and pseudo-random bit patterns. Two NaNs count as equal (exact.py compares NaN with NaN alike).
 // Besides, the plain C++ forms (x < 0 ? x : 0, std::min(0, x), std::fmin(x, 0)) are evaluated on the device and
 // their differences from the host counted and printed, not failed: they show what the helpers prevent.
 #include <algorithm>
