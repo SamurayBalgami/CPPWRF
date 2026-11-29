@@ -1104,6 +1104,14 @@ void med_nest_force(Model& parent, Model& child, const NestDomainSpec& child_spe
   }
   lbc.dtbc = 0.0;
 
+  // topo_shading: HT_SHAD_B* = the nest's HT_SHAD (bdy_interp1 stores nfld; the parent's value only enters the
+  // tendency, which spec_bdyfield does not use); the nest's toposhad then keeps them at its boundary
+  if (child.suite && child.suite->topo_) {
+    const tile::Use use(cg);
+    child.suite->topo_nested = true;
+    child.suite->topo_shading_force();
+  }
+
   // o3rad (Registry rdf=(p2c)): the child's whole field from the parent's, which only domain 1 computes
   if (parent.suite && child.suite && parent.suite->radiation() && child.suite->radiation()) {
     {
@@ -1249,19 +1257,28 @@ int run_nested(const io::Config& root_cfg, const std::string& out_dir) {
     }
     // the single-layer UCM on nests: proven in FP64 with the old URBPARM.TBL classes (suite case UCN3); the LCZ
     // classes (the nest's FRC_URB2D is the parent cell's, interp_fcnm, which urban_var_init keeps where nonzero) and
-    // FP32 are not. The terrain options' nest fields (start_em's CTOPO / CTOPO2 from topo_wind, which the reset to 1
-    // after the initial feedback assumes 0) are not ported
+    // FP32 are not
     if (sp.cfg.get_int("phys.sf_urban_physics", 0) != 0 &&
         (std::is_same_v<real, float> || sp.cfg.get_int("phys.use_wudapt_lcz", 0) != 0))
       throw std::runtime_error(sp.tag + ": phys.sf_urban_physics with nests is supported in FP64 without "
                                "use_wudapt_lcz only");
-    // topo_wind on nests: proven in FP64 (suite cases TWN3, TW2N3: start_em's CTOPO / CTOPO2 on the nest's blended
-    // and the parent's fed-back terrain); slope_rad / topo_shading (the nest's HT_SHAD boundary from the parent) are
-    // not ported
-    if (sp.cfg.get_int("phys.slope_rad", 0) != 0 || sp.cfg.get_int("phys.topo_shading", 0) != 0)
-      throw std::runtime_error(sp.tag + ": phys.slope_rad / topo_shading with nests are not supported");
-    if (sp.cfg.get_int("phys.topo_wind", 0) != 0 && std::is_same_v<real, float>)
-      throw std::runtime_error(sp.tag + ": phys.topo_wind with nests is supported in FP64 only (no real*4 reference)");
+    // terrain options on nests: proven in FP64 with the same values on every domain (suite cases TWN3, TW2N3, SRN3,
+    // TSN3: start_em's arrays on the nest's blended and the parent's fed-back terrain, toposhad's nested branches)
+    {
+      const io::Config& c0 = specs[0].cfg;
+      bool any = false, same = true;
+      for (const char* k : {"phys.topo_wind", "phys.slope_rad", "phys.topo_shading"}) {
+        any = any || sp.cfg.get_int(k, 0) != 0 || c0.get_int(k, 0) != 0;
+        same = same && sp.cfg.get_int(k, 0) == c0.get_int(k, 0);
+      }
+      same = same && sp.cfg.get_double("phys.shadlen", 25000.) == c0.get_double("phys.shadlen", 25000.);
+      if (any && std::is_same_v<real, float>)
+        throw std::runtime_error(sp.tag + ": phys.topo_wind / slope_rad / topo_shading with nests are supported in "
+                                 "FP64 only (no real*4 reference)");
+      if (any && !same)
+        throw std::runtime_error(sp.tag + ": phys.topo_wind / slope_rad / topo_shading / shadlen with nests are "
+                                 "supported the same on every domain only");
+    }
   }
   // module_configure.F / module_check_a_mundo.F: every domain runs one mp_physics (WRF takes the innermost
   // domain's), sf_surface_physics, sf_sfclay_physics, ra_lw_physics and ra_sw_physics; a nest's cu_physics and

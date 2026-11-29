@@ -390,8 +390,6 @@ void init_real_physics(const io::Config& cfg, Model& m) {
   o.slope_rad = int(cfg.get_int("phys.slope_rad", 0));
   o.topo_shading = int(cfg.get_int("phys.topo_shading", 0));
   o.shadlen = cfg.get_double("phys.shadlen", 25000.);
-  if ((o.slope_rad != 0 || o.topo_shading != 0) && cfg.get_bool("real.nested", false))
-    throw std::runtime_error("slope_rad / topo_shading on a nest are not supported");
   if ((o.slope_rad != 0 || o.topo_shading != 0) && cfg.get_bool("time.adaptive", false))
     throw std::runtime_error("slope_rad / topo_shading with the adaptive time step (use_adaptive_time_step) are not "
                              "supported");

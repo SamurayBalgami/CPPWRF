@@ -3306,20 +3306,18 @@ class WrfTranslator:
                 terrain_ok = False
         if any(v != 0 for v in tw + sr + ts):
             if max(1, self._max_dom) > 1:
-                # nests: topo_wind proven with the same value on every domain (a domain without a value has the
-                # Registry default 0); slope_rad / topo_shading (the nest's HT_SHAD boundary) are not ported
+                # nests: proven with the same values on every domain (a domain without a value has the Registry
+                # default: 0, shadlen 25000)
                 nd = self._max_dom
-                twd = (list(self.get_opt_list("physics", "topo_wind")) + [0] * nd)[:nd]
-                if any(v != 0 for v in sr + ts):
-                    self.error("WRF slope_rad / topo_shading with nests (max_dom > 1) are not supported by CPPWRF.")
-                    terrain_ok = False
-                elif len(set(twd)) > 1:
-                    self.error(f"WRF topo_wind = {twd} differing between the domains is not supported by CPPWRF "
-                               "(proven with the same value on every domain only).")
+                diff = [k for k, dflt in (("topo_wind", 0), ("slope_rad", 0), ("topo_shading", 0), ("shadlen", 25000.))
+                        if len({float(v) for v in (list(self.get_opt_list("physics", k)) + [dflt] * nd)[:nd]}) > 1]
+                if diff:
+                    self.error(f"WRF {', '.join(diff)} differing between the domains with nests is not supported by "
+                               "CPPWRF (proven with the same values on every domain only).")
                     terrain_ok = False
                 else:
-                    self.warn("WRF topo_wind with nests: CPPWRF matches WRF in FP64 only (the FP32 build refuses it: "
-                              "no real*4 reference).")
+                    self.warn("WRF topo_wind / slope_rad / topo_shading with nests: CPPWRF matches WRF in FP64 only "
+                              "(the FP32 build refuses them: no real*4 reference).")
             if case_name != "real":
                 self.error("WRF topo_wind / slope_rad / topo_shading are ported for real-data runs only.")
                 terrain_ok = False

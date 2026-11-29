@@ -942,9 +942,22 @@ void PhysicsSuite::topo_shading_step() {
   const real xt24 = std::fmod(xtime + radfrq * real(0.5), real(1440.));
   const real dx = real(g_.dx), dy = real(g_.dy);
   const int gpshad = int(real(o_.shadlen) / dx + real(1.));
+  if (topo_nested) {
+    // spec_bdyfield (spec_zone 2): the boundary's HT_SHAD from HT_SHAD_B*; toposhad_init (iter 1, nested): HT_SHAD
+    // of the interior, and at the boundary's 2 rows a higher HT_SHAD raises the call's ht_loc (shadowmask 1)
+    t.ht_loc_call.copy_from(t.ht_loc);
+    column_for(g_.columns(), topo::KTopoShadInitNested{t.ht_shad_b.cview(), t.ht_loc_call.view(), t.ht_shad.view(),
+                                                       t.shadowmask.view(), g_.nx, g_.ny});
+  }
+  Field2& hl = topo_nested ? t.ht_loc_call : t.ht_loc;
   column_for(g_.columns(), topo::KTopoShad{t.xlat.cview(), t.xlong.cview(), t.sina.cview(), t.cosa.cview(),
-                                           t.ht_loc.cview(), t.ht_shad.view(), t.shadowmask.view(), xt24,
-                                           real(o_.rad.gmt), real(declin), dx, dy, gpshad, g_.nx, g_.ny});
+                                           hl.cview(), t.ht_shad.view(), t.shadowmask.view(), xt24,
+                                           real(o_.rad.gmt), real(declin), dx, dy, gpshad, g_.nx, g_.ny,
+                                           topo_nested});
+}
+
+void PhysicsSuite::topo_shading_force() {
+  if (topo_ && o_.topo_shading == 1) topo_->ht_shad_b.copy_from(topo_->ht_shad);
 }
 
 namespace {
@@ -1262,7 +1275,8 @@ PhysicsSuite::TopoFields::TopoFields(const Grid& g)
     : slope(g, Stagger::M, "topo_slope"), slp_azi(g, Stagger::M, "topo_slp_azi"), ht_loc(g, Stagger::M, "topo_ht_loc"),
       xlat(g, Stagger::M, "topo_xlat"), xlong(g, Stagger::M, "topo_xlong"), sina(g, Stagger::M, "topo_sina"),
       cosa(g, Stagger::M, "topo_cosa"), ht_shad(g, Stagger::M, "ht_shad"), swnorm(g, Stagger::M, "swnorm"),
-      gswsave(g, Stagger::M, "topo_gswsave"), shadowmask(g, "shadowmask") {}
+      gswsave(g, Stagger::M, "topo_gswsave"), shadowmask(g, "shadowmask"), ht_shad_b(g, Stagger::M, "ht_shad_b"),
+      ht_loc_call(g, Stagger::M, "topo_ht_loc_call") {}
 
 PhysicsSuite::SeaIceFields::SeaIceFields(const Grid& g) {
   for (Field2* f : {&tsk_local, &tsk_sea, &xland_sea, &mavail_sea, &znt_sea, &z0base_sea, &br_sea, &chs_sea, &chs2_sea,
@@ -1353,6 +1367,12 @@ std::vector<std::pair<std::string, Field2*>> PhysicsSuite::carried2() {
   if (o_.cu_physics == 1) v.emplace_back("sfc_shall", &shall);
   if (o_.cu_physics != 0) v.emplace_back("sfc_akpbl", &akpbl);
   if (o_.topo_shading == 1) v.emplace_back("sfc_ht_shad", &topo_->ht_shad);
+  // SLOPE / SLP_AZI (Registry rdu): a restart reads them (start_em computes them only when not a restart); on a
+  // two-way parent the feedback left the nest's values under the nest, not those of the parent's terrain
+  if (topo_) {
+    v.emplace_back("sfc_topo_slope", &topo_->slope);
+    v.emplace_back("sfc_topo_slp_azi", &topo_->slp_azi);
+  }
   for (Field2* f : clwrf_) v.emplace_back("sfc_" + f->name(), f);  // output_diagnostics (Registry rh3)
   for (Field2* f : nwp_) v.emplace_back("sfc_" + f->name(), f);  // nwp_diagnostics (Registry r)
   if (o_.fdda.grid_fdda == 1)  // fdda2d members (Registry i{10}r)

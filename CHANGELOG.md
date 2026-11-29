@@ -11,8 +11,13 @@ resumes across versions from WRF's wrfrst files.
 - YSU's topographic wind correction (topo_wind = 1, 2) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8:
   start_em's CTOPO / CTOPO2 on the nest's blended terrain and on the parent's fed-back terrain, CTOPO / CTOPO2 fed
   back after every parent step, restart (suite cases TWN3, TWN3R, TW2N3). Refused on nests: FP32 (no real*4
-  reference), topo_wind differing between the domains, decomposed runs; slope_rad / topo_shading stay unported on
-  nests.
+  reference), topo_wind differing between the domains, decomposed runs.
+- Slope-dependent radiation (slope_rad = 1) and terrain shadows (topo_shading = 1) on two-way nests, CPU FP64,
+  identical to WRF 4.8.0 -r8: start_em's SLOPE / SLP_AZI on the nest's blended and the parent's fed-back terrain,
+  SLOPE / SLP_AZI fed back after every parent step and read from the restart file, the nest's HGT_SHAD boundary
+  rows from its own values at the nest force (bdy_interp) and toposhad_init's nested branch (suite cases SRN3,
+  SRN3R, TSN3, TSN3R: 5 h through sunrise, restarted at 150 min). Refused on nests: FP32, terrain options or shadlen
+  differing between the domains, decomposed runs.
 - WDM6 and WDM5 (mp_physics = 16, 14) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8: QNCCN / QNCLOUD /
   QNRAIN interpolated, fed back and smoothed as the other scalars, the nest's QNCCN boundaries from the parent,
   restart (suite cases D6N3, D6N3R, D5N3; hail_opt 1 and ccn_conc: D6HN3, D6CN3). The FP32 build refuses WDM on nests (no real*4 reference).

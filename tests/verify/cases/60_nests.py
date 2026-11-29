@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Nesting: N1 (one-way), N2 / N2S1 / N2S2 (two-way, smoothers), N3 (two-way with the P4 physics), NMPN3 (N3 with
-Noah-MP), TAN3 (N3 with the aerosol-aware Thompson), P3N3 (N3 with P3), RUCN3 (N3 with RUC), UCN3 (N3 with the UCM), LKN3 (N3 with the lake model), NSN3 (N3 with NSSL), D6N3 / D5N3 (N3 with WDM6 / WDM5), TWN3 / TW2N3 (N3 with topo_wind).
+Noah-MP), TAN3 (N3 with the aerosol-aware Thompson), P3N3 (N3 with P3), RUCN3 (N3 with RUC), UCN3 (N3 with the UCM), LKN3 (N3 with the lake model), NSN3 (N3 with NSSL), D6N3 / D5N3 (N3 with WDM6 / WDM5), TWN3 / TW2N3 (N3 with topo_wind), SRN3 / TSN3 (N3 with slope_rad / topo_shading).
 
 CASES: see tests/verify/cases/__init__.py."""
 from cases.common import WR  # noqa: F401
@@ -51,6 +51,15 @@ _TWV = ("U", "V", "W", "THM", "QV", "TSK", "HFX", "LH", "UST", "PBLH", "U10", "V
 def _tw(run, steps, tw):
     d = f"{WR}/run_{run}_r8" + ("/steps" if steps else "")
     return ["real.dir=" + d, "phys.table_dir=" + d, f"phys.topo_wind={tw}"]
+
+
+_SRV = ("U", "V", "W", "THM", "QV", "TSK", "HFX", "LH", "SWDOWN", "GSW", "SWNORM")
+_5HN = ["run.run_time=18000", "output.out_interval=30", "output.diag_interval=30", "d02.out_interval=90"]
+
+
+def _sr(run, steps, shading):
+    d = f"{WR}/run_{run}_r8" + ("/steps" if steps else "")
+    return ["real.dir=" + d, "phys.table_dir=" + d, "phys.slope_rad=1"] + (["phys.topo_shading=1"] if shading else [])
 
 
 _TAV = ("U", "W", "THM", "QV", "QCLOUD", "QNCLOUD", "QNWFA", "QNIFA", "QNWFA2D")
@@ -285,6 +294,31 @@ CASES = [
     ("real_tw2n3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _tw("TW2N3", False, 2),
      {d: f"{WR}/run_TW2N3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
      {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _TWV}),
+    # SRN3 / TSN3 = N3 with slope_rad 1 / slope_rad 1 + topo_shading 1 on both domains, 5 h from 00 UTC (sunrise
+    # over the domain near 03-04 UTC): SLOPE / SLP_AZI on the nest's blended and the parent's fed-back terrain;
+    # toposhad_init's nested branch (the nest's boundary HT_SHAD from HT_SHAD_B*), SLOPE / SLP_AZI fed back after every
+    # parent step and read from the restart file; 3 parent steps / 5 h, *R restarted at
+    # 150 min. Reference WRF-4.8.0-r8 (wrfref v17srn, v17srn_data.tar run_SRN3_r8 / run_TSN3_r8)
+    ("real_srn3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _sr("SRN3", True, False),
+     {d: f"{WR}/run_SRN3_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _SRV}),
+    ("real_srn3_r8_fp64_cpu_5h", "cpu_dp", "configs/real_n3.ini", _sr("SRN3", False, False) + _5HN,
+     {d: f"{WR}/run_SRN3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 18000,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _SRV}),
+    ("real_srn3r_r8_fp64_cpu_5h", "cpu_dp", "configs/real_n3.ini",
+     _sr("SRN3", False, False) + _5HN + ["suite.restart_at=9000"],
+     {d: f"{WR}/run_SRN3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 18000,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _SRV}),
+    ("real_tsn3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _sr("TSN3", True, True),
+     {d: f"{WR}/run_TSN3_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _SRV}),
+    ("real_tsn3_r8_fp64_cpu_5h", "cpu_dp", "configs/real_n3.ini", _sr("TSN3", False, True) + _5HN,
+     {d: f"{WR}/run_TSN3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 18000,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _SRV}),
+    ("real_tsn3r_r8_fp64_cpu_5h", "cpu_dp", "configs/real_n3.ini",
+     _sr("TSN3", False, True) + _5HN + ["suite.restart_at=9000"],
+     {d: f"{WR}/run_TSN3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 18000,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _SRV}),
 ]
 
 # the rows of docs/STATUS.md's table of the CPU FP64 cases (wrf_suite.py --status-table): case, configuration,
@@ -306,6 +340,7 @@ STATUS = [
     ('D6N3 / D6N3R / D5N3', 'N3 with WDM6 / WDM5 (mp_physics 16 / 14) on both domains; D6N3R restarted at 30 min', '3 parent steps, 1 h'),
     ('D6HN3 / D6CN3', 'D6N3 with hail_opt 1 / ccn_conc 3e8', '3 parent steps'),
     ('TWN3 / TWN3R / TW2N3', 'N3 with topo_wind 1 (VAR_SSO = VAR**2) / 2 on both domains; TWN3R restarted at 30 min', '3 parent steps, 1 h'),
+    ('SRN3 / SRN3R / TSN3 / TSN3R', 'N3 with slope_rad 1 / slope_rad 1 + topo_shading 1 on both domains through sunrise; *R restarted at 150 min', '3 parent steps, 5 h'),
 ]
 
 # the data tars (tests/verify/vm_data.txt) each case reads, in that file's order (tests/verify/case_data.py
@@ -365,4 +400,10 @@ DATA = {
     'real_twn3r_r8_fp64_cpu_1h': 'v17topn_data.tar',
     'real_tw2n3_r8_fp64_cpu': 'v17topn_data.tar',
     'real_tw2n3_r8_fp64_cpu_1h': 'v17topn_data.tar',
+    'real_srn3_r8_fp64_cpu': 'v17srn_data.tar',
+    'real_srn3_r8_fp64_cpu_5h': 'v17srn_data.tar',
+    'real_srn3r_r8_fp64_cpu_5h': 'v17srn_data.tar',
+    'real_tsn3_r8_fp64_cpu': 'v17srn_data.tar',
+    'real_tsn3_r8_fp64_cpu_5h': 'v17srn_data.tar',
+    'real_tsn3r_r8_fp64_cpu_5h': 'v17srn_data.tar',
 }
