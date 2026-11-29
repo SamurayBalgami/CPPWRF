@@ -8,7 +8,7 @@
 #                            [--fallback T4|L4|G4|A100|H100] (one request for it when --gpu has no capacity)
 #                            [--cases NAME,...] [--files NAME,...] [--bench NAME[@cuda|@cuda_dp],...]
 #                            [--env K=V]... [--nsys] [--ncu REGEX|top] [--base REV] [--device-mib N]
-#                            [--wrf-tables] [--keep] [--out DIR]
+#                            [--wrf-tables] [--keep] [--out DIR] [--release-data [--data-source drive|release]]
 #
 #   --attach a GPU runtime the owner opened in the Colab web UI (G4 is the fastest per credit): RUNTIME (an ID from
 #            `tools/colab/colab_api.py runtimes`), else $CPPWRF_COLAB_RUNTIME, else the only free one (see
@@ -41,6 +41,12 @@
 #   --out    local results directory (default: ${CPPWRF_SCRATCH:-~/cppwrf_scratch}/colab/<date>_<gpu>)
 #   --release-data  the VM fetches the cases' data tars of the cppwrf-data release (wrf_suite.py --data-for, SHA256SUMS
 #            checked, as the Kaggle proof) instead of staging them from ${CPPWRF_WRF_RUNS} and uploading them
+#   --data-source drive|release  where --release-data takes the tars from (default drive): the Drive mirror of the
+#            release (cppwrf-drive:cppwrf-data, kept up to date by tools/colab/drive_release_sync.sh; the VM gets
+#            only that rclone section, deleted when the data are in place), several tars downloading while the
+#            earlier ones unpack, each checked part by part against the release's SHA256SUMS before tar -x; a tar the
+#            mirror's MANIFEST.tsv lacks for the current SHA256SUMS, or whose download or check fails, comes from the
+#            release. release: every tar from GitHub (slow on Colab: 7042 s for the 11 tars of the PERF16 proof)
 #   MAX_UPLOAD_MIN (environment, default 20): stop when the upload would take longer (slow regions)
 #
 # The source is the committed HEAD (git archive); the data come from ${CPPWRF_WRF_RUNS} through
@@ -52,7 +58,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 . "$REPO/tools/colab/colab_guard.sh"  # the only way to ask for a runtime: one request per spec, 2 runtimes at most, block lock
 SCRATCH=${CPPWRF_SCRATCH:-$HOME/cppwrf_scratch}
-GPU= ATTACH= ATTACH_RT= CREATE= FALLBACK= KEEP=0 OUT= FILES= NSYS= NCU= BASE= DEVMIB= ENVS=() KEYS= MAX_UPLOAD_MIN=${MAX_UPLOAD_MIN:-20} TABLES=--no-thompson-tables WT= RELDATA=
+GPU= ATTACH= ATTACH_RT= CREATE= FALLBACK= KEEP=0 OUT= FILES= NSYS= NCU= BASE= DEVMIB= ENVS=() KEYS= MAX_UPLOAD_MIN=${MAX_UPLOAD_MIN:-20} TABLES=--no-thompson-tables WT= RELDATA= DSRC=drive
 CASES=real_r1_fp64_cuda,real_p1_r8_fp64_cuda_1h,real_p1_fp32_1h,real_p4_r8_fp64_cuda_1h,real_p8_r8_fp64_cuda_1h,real_t6_r8_fp64_cuda_1h,real_d0_r8_fp64_cuda_1h,real_nmp1_r8_fp64_cuda_1h
 BENCH=real_p1_r8_fp64_cuda_1h,real_p1_fp32_1h,real_d0_r8_fp64_cuda_1h
 while [ $# -gt 0 ]; do
@@ -73,8 +79,9 @@ while [ $# -gt 0 ]; do
     --wrf-tables) TABLES= WT=wrf-tables; shift ;;
     --keep) KEEP=1; shift ;;
     --release-data) RELDATA=1; shift ;;
+    --data-source) DSRC=$2; shift 2; case $DSRC in drive|release) ;; *) echo "--data-source drive|release"; exit 2 ;; esac ;;
     --out) OUT=$2; shift 2 ;;
-    *) sed -n '3,44p' "$0"; exit 2 ;;
+    *) sed -n '3,50p' "$0"; exit 2 ;;
   esac
 done
 if [ -n "$ATTACH" ]; then
@@ -112,7 +119,10 @@ DATA=$SCRATCH/colab/cache/data_$key.tar
 DATA_URL=https://github.com/Xassemblianist/cppwrf-data/releases/download/data-v1
 if [ -n "$RELDATA" ]; then
   RELTARS=$(cd "$REPO" && python3 tests/verify/wrf_suite.py --data-for "$STAGE")
-  echo "[colab_run] release data: $RELTARS"
+  if [ "$DSRC" = drive ] && ! rclone listremotes 2>/dev/null | grep -x "cppwrf-drive:" > /dev/null; then
+    echo "[colab_run] no rclone remote cppwrf-drive here: the tars come from the release"; DSRC=release
+  fi
+  echo "[colab_run] release data ($DSRC): $RELTARS"
 else
   : "${CPPWRF_WRF_RUNS:?set CPPWRF_WRF_RUNS (or --release-data)}"
 fi
@@ -130,6 +140,7 @@ fi
 timeout 120 $COLAB_API usage | tail -3 || true
 echo "[colab_run] session $S (${GPU:-attach})"
 cleanup() {
+  rm -f "$OUT/rclone.conf"
   [ -z "$ATTACH" ] || [ "${COLAB_GUARD_ATTACHED:-0}" = 1 ] || return 0  # no attach happened: nothing of ours remote
   if [ "$KEEP" = 1 ]; then echo "[colab_run] --keep: session $S left running ($COLAB_API stop -s $S)"
   else timeout 300 $COLAB_API stop -s "$S" || echo "[colab_run] WARNING: could not stop $S, check: $COLAB_API sessions"; fi
@@ -186,6 +197,12 @@ upload() {
 upload "$OUT/src.tar.gz" "$RR/src.tar.gz" || exit 1
 [ -z "$BASE" ] || upload "$OUT/base.tar.gz" "$RR/base.tar.gz" || exit 1
 [ -n "$RELDATA" ] || upload "$DATA" "$RR/data.tar" || exit 1
+if [ -n "$RELDATA" ] && [ "$DSRC" = drive ]; then  # only the Drive remote's section; remote_job.py deletes it after the data
+  (umask 077; rclone config show cppwrf-drive > "$OUT/rclone.conf")
+  upload "$OUT/rclone.conf" "$RR/rclone.conf" || { rm -f "$OUT/rclone.conf"; exit 1; }
+  rm -f "$OUT/rclone.conf"
+  upload "$REPO/tools/colab/drive_data.py" "$RR/drive_data.py" || exit 1
+fi
 upload "$OUT/commit.txt" "$RR/commit.txt" || exit 1
 upload "$REPO/tools/colab/remote_job.py" "$RR/remote_job.py" || exit 1
 fenv=("${ENVS[@]}" --env CPPWRF_JOB_ROOT="$RR"); [ -z "$FILES" ] || fenv+=(--env CPPWRF_JOB_FILES="$FILES")
@@ -194,7 +211,7 @@ fenv=("${ENVS[@]}" --env CPPWRF_JOB_ROOT="$RR"); [ -z "$FILES" ] || fenv+=(--env
 [ -z "$NCU" ] || fenv+=(--env CPPWRF_JOB_NCU="$NCU")
 [ -z "$BASE" ] || fenv+=(--env CPPWRF_JOB_BASE=1)
 [ -z "$DEVMIB" ] || fenv+=(--env CPPWRF_JOB_DEVICE_MIB="$DEVMIB")
-[ -z "$RELDATA" ] || fenv+=(--env CPPWRF_JOB_DATA_TARS="$RELTARS" --env CPPWRF_JOB_DATA_URL="$DATA_URL")
+[ -z "$RELDATA" ] || fenv+=(--env CPPWRF_JOB_DATA_TARS="$RELTARS" --env CPPWRF_JOB_DATA_URL="$DATA_URL" --env CPPWRF_JOB_DATA_SOURCE="$DSRC")
 timeout 300 $COLAB_API exec -s "$S" --timeout 120 --env CPPWRF_JOB_CASES="$CASES" --env CPPWRF_JOB_BENCH="$BENCH" "${fenv[@]}" <<'EOF'
 import os, subprocess
 env = dict(os.environ)
