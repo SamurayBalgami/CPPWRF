@@ -564,6 +564,10 @@ std::vector<NestDomainSpec> parse_nest_specs(const io::Config& root_cfg) {
         throw std::runtime_error("nested runs with Noah-MP (sf_surface_physics = 4) are supported in FP64 only (the "
                                  "FP64 build matches WRF 4.8.0 with the Registry fix of the Noah-MP integer fields' nest "
                                  "interpolation; no real*4 reference)");
+  // aerosol-aware Thompson with nests: proven in FP64 against WRF -r8d8 (suite case TAN3); no real*4 reference
+  if (std::is_same_v<real, float> && max_dom > 1 && root_cfg.get_int("phys.mp_physics", 0) == 28)
+    throw std::runtime_error("nested runs with mp_physics = 28 (aerosol-aware Thompson) are supported in FP64 only (no "
+                             "real*4 reference)");
   // RUC LSM with nests: the nest interpolation / feedback of the ruclsmscheme fields is not ported
   for (const std::string& k : root_cfg.keys())
     if ((k == "phys.sf_surface_physics" || (k.size() > 18 && k.compare(k.size() - 18, 18, "sf_surface_physics") == 0)) &&
@@ -577,9 +581,6 @@ std::vector<NestDomainSpec> parse_nest_specs(const io::Config& root_cfg) {
           root_cfg.get_int(k, 0) != 0)
         throw std::runtime_error("nested runs with the lake model (sf_lake_physics = " +
                                  std::to_string(root_cfg.get_int(k, 0)) + ") are not supported");
-  // aerosol-aware Thompson: the nest's QNWFA2D / QNIFA2D (Registry "d" / "u") are not interpolated / fed back
-  if (max_dom > 1 && root_cfg.get_int("phys.mp_physics", 0) == 28)
-    throw std::runtime_error("nested runs with mp_physics = 28 (aerosol-aware Thompson) are not supported");
   const int def_feedback = static_cast<int>(root_cfg.get_int("domains.feedback", 1));
   const int def_smooth = static_cast<int>(root_cfg.get_int("domains.smooth_option", 2));  // WRF Registry default
   const int def_spec_bdy = static_cast<int>(root_cfg.get_int("domains.spec_bdy_width", 5));
@@ -885,6 +886,57 @@ void med_nest_initial(const io::Config& parent_cfg, Model& parent,
                                child_spec.blend_width);
   }
 
+  // 3b. aerosol-aware Thompson (mp_physics 28): med_interp_domain gives the nest the parent's QNWFA, QNIFA, QNBCA
+  // (scalars, Registry i0rhusdf: interp_fcn) and QNWFA2D / QNIFA2D (i01rhdu: interp_fcn); the nest's input then
+  // replaces the variables wrfinput_d0N holds, and the nest's thompson_init (start_domain) keeps nonzero aerosols
+  // (MAXVAL(nwfa) >= eps). The child's own init (init_real_aerosols) made its profiles from its input: the
+  // variables missing from wrfinput_d0N come from the parent instead, and a present QNWFA2D / QNIFA2D is the file's
+  // (the child's init may have replaced it with the emission of its own profile)
+  if (dyn::PhysicsCoupling* cpc = child.rk->physics(); cpc && cpc->params().mp_physics == 28) {
+    dyn::PhysicsCoupling* ppc = parent.rk->physics();
+    if (!ppc || ppc->params().mp_physics != 28)
+      throw std::runtime_error(child_spec.tag + ": mp_physics = 28 on a nest needs it on the parent");
+    int nc = -1;
+    const bool open = nc_open(wi.c_str(), NC_NOWRITE, &nc) == NC_NOERR;
+    auto in_file = [&](const char* name) {
+      int v = 0;
+      return open && nc_inq_varid(nc, name, &v) == NC_NOERR;
+    };
+    const tile::Use use(cg);
+    for (auto [pq, cq, name] : {std::tuple{parent.st->P_QNWFA, child.st->P_QNWFA, "QNWFA"},
+                                std::tuple{parent.st->P_QNIFA, child.st->P_QNIFA, "QNIFA"},
+                                std::tuple{parent.st->P_QNBCA, child.st->P_QNBCA, "QNBCA"}}) {
+      if (pq < 0 || cq < 0 || in_file(name)) continue;
+      const nest::WholeField<3> P(parent.st->q_2[std::size_t(pq)]);
+      auto c = nest::const_view3(P);
+      auto n = nest::mut_view3(child.st->q_2[std::size_t(cq)]);
+      parallel_for(Range3D{0, nx, 0, ny, 0, nz},
+                   nest::KSintView3D<decltype(c), decltype(n)>{c, n, ipos, jpos, nri, nrj, false, false});
+      nest::exchange_field(child.st->q_2[std::size_t(cq)]);
+    }
+    for (auto [pf, cf, name] : {std::tuple{&ppc->qnwfa2d, &cpc->qnwfa2d, "QNWFA2D"},
+                                std::tuple{&ppc->qnifa2d, &cpc->qnifa2d, "QNIFA2D"}}) {
+      if (in_file(name)) {
+        if (tile::tiled())
+          throw std::runtime_error(child_spec.tag + ": mp_physics = 28 with " + name + " in the nest's input is not "
+                                   "supported in a decomposed run");
+        std::vector<double> v(std::size_t(nx) * ny, 0.0);
+        int id = 0;
+        nc_inq_varid(nc, name, &id);
+        nc_get_var_double(nc, id, v.data());
+        cf->fill_host([&v, nx](int i, int j, int) { return v[std::size_t(j) * nx + i]; });
+        continue;
+      }
+      const nest::WholeField<2> P(*pf);
+      auto c = nest::const_view2(P);
+      auto n = nest::mut_view2(*cf);
+      parallel_for(Range3D{0, nx, 0, ny, 0, 1},
+                   nest::KSintView2D<decltype(c), decltype(n)>{c, n, ipos, jpos, nri, nrj, false, false});
+      nest::exchange_field(*cf);
+    }
+    if (open) nc_close(nc);
+  }
+
   // 4. adjust_tempqv on child t_2 and qv
   const int use_theta_m = child.st->P_QV >= 0 ? 1 : 0;
   if (child.st->P_QV >= 0) {
@@ -1098,9 +1150,6 @@ int run_nested(const io::Config& root_cfg, const std::string& out_dir) {
       throw std::runtime_error(sp.tag + ": phys.mp_physics = " + std::to_string(mp) + " (P3) with nests is not ported");
     if (mp == 18)  // NSSL: the scalars' nest interpolation and feedback with the hail species are not proven
       throw std::runtime_error(sp.tag + ": phys.mp_physics = 18 (NSSL) with nests is not ported");
-    // aerosol-aware Thompson: the nest's QNWFA2D / QNIFA2D (Registry "d" / "u") are not interpolated / fed back
-    if (mp == 28)
-      throw std::runtime_error(sp.tag + ": phys.mp_physics = 28 (aerosol-aware Thompson) with nests is not supported");
     // the UCM's and the terrain options' nest fields (tr_urb2d..., utype_urb2d; start_em's CTOPO / CTOPO2 from
     // topo_wind, which the reset to 1 after the initial feedback assumes 0) are not ported; WRF gives every domain
     // the innermost domain's sf_urban_physics (check_a_mundo)
