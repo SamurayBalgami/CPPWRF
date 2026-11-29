@@ -1578,6 +1578,13 @@ class TestValidationAndWarnings(unittest.TestCase):
         self.assertEqual(t.errors, [])
         self.assertEqual(out["phys"]["sf_surface_physics"], 3)
         self.assertTrue(any("(RUC) with nests" in x and "FP64 only" in x for x in t.warnings), t.warnings)
+        for phys in ("num_soil_layers = 6, mp_physics = 6, 6", "num_soil_layers = 9, mp_physics = 6, 6, "
+                     "sf_sfclay_physics = 2, 2, bl_pbl_physics = 2, 2"):
+            t = WrfTranslator(parse_namelist(complete(base.format(e_we=121, e_vert=45, i_start=40, extra="") +
+                                                      f"&physics sf_surface_physics = 3, 3, {phys} /\n")))
+            t.translate()
+            self.assertTrue(any("(RUC) with nests is supported with num_soil_layers = 9" in x for x in t.errors),
+                            (phys, t.errors))
 
 
 class TestWrfNamelistSemantics(unittest.TestCase):

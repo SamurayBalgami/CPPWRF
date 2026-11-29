@@ -3531,6 +3531,13 @@ class WrfTranslator:
                 # the RUC fields fed back (Registry), RUCLSMINIT on the parent after the feedback (suite case RUCN3)
                 self.warn("WRF sf_surface_physics = 3 (RUC) with nests: CPPWRF matches WRF in FP64 only (the FP32 "
                           "build refuses it: no real*4 reference).")
+                # proven with 9 soil levels and the revised MM5 surface layer (RUCN3) only
+                if (self.get_opt("physics", "num_soil_layers", 6) != 9
+                        or self.get_dom_opt("physics", "sf_sfclay_physics", 0, 0) != 1
+                        or self.get_dom_opt("physics", "bl_pbl_physics", 0, 0) == 2):
+                    self.error("WRF sf_surface_physics = 3 (RUC) with nests is supported with num_soil_layers = 9 and "
+                               "sf_sfclay_physics = 1 only (MYJSFC / the MYJ PBL and 6 soil levels are not proven on "
+                               "nests).")
 
             feedback = self.get_dom_opt("domains", "feedback", 0, 1)
             if feedback not in (0, 1):

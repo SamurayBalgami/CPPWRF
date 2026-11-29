@@ -575,6 +575,13 @@ std::vector<NestDomainSpec> parse_nest_specs(const io::Config& root_cfg) {
           root_cfg.get_int(k, 0) == 3)
         throw std::runtime_error("nested runs with the RUC LSM (sf_surface_physics = 3) are supported in FP64 only (no "
                                  "real*4 reference)");
+  // the proven RUC nest: 9 soil levels with the revised MM5 surface layer (RUCN3); MYJSFC / the MYJ PBL and 6 levels
+  // are not proven on nests
+  if (max_dom > 1 && root_cfg.get_int("phys.sf_surface_physics", 0) == 3 &&
+      (root_cfg.get_int("phys.num_soil_layers", 0) != 9 || root_cfg.get_int("phys.sf_sfclay_physics", 0) != 1 ||
+       root_cfg.get_int("phys.bl_pbl_physics", 0) == 2))
+    throw std::runtime_error("nested runs with the RUC LSM (sf_surface_physics = 3) are supported with 9 soil levels "
+                             "and sf_sfclay_physics = 1 only (not MYJSFC / the MYJ PBL or 6 levels: not proven on nests)");
   // lake model with nests: the lake fields' nest interpolation (interp_mask_water_field with ISLAKE), lakeini on the
   // parent after the feedback and the per-domain lake options are not ported (also with the lake on domain 1 only)
   if (max_dom > 1)
