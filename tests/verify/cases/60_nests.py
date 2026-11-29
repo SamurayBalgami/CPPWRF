@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Nesting: N1 (one-way), N2 / N2S1 / N2S2 (two-way, smoothers), N3 (two-way with the P4 physics), NMPN3 (N3 with
-Noah-MP), TAN3 (N3 with the aerosol-aware Thompson), P3N3 (N3 with P3), RUCN3 (N3 with RUC), UCN3 (N3 with the UCM), LKN3 (N3 with the lake model), NSN3 (N3 with NSSL).
+Noah-MP), TAN3 (N3 with the aerosol-aware Thompson), P3N3 (N3 with P3), RUCN3 (N3 with RUC), UCN3 (N3 with the UCM), LKN3 (N3 with the lake model), NSN3 (N3 with NSSL), D6N3 / D5N3 (N3 with WDM6 / WDM5).
 
 CASES: see tests/verify/cases/__init__.py."""
 from cases.common import WR  # noqa: F401
@@ -35,6 +35,16 @@ _NSN3 = ["real.dir=" + f"{WR}/run_NSN3_r8d8", "phys.table_dir=" + f"{WR}/run_NSN
 _NSN3S = ["real.dir=" + f"{WR}/run_NSN3_r8d8/steps", "phys.table_dir=" + f"{WR}/run_NSN3_r8d8/steps"] + _NS
 _NSV = ("U", "W", "THM", "QV", "QCLOUD", "QRAIN", "QGRAUP", "QHAIL", "QNDROP", "QNRAIN", "QNHAIL", "QNCCN",
         "QVGRAUPEL", "QVHAIL", "RAINNC", "HAILNC")
+_D6 = ["phys.mp_physics=16", "moist.species=qv,qc,qr,qi,qs,qg,qnn,qnc,qnr"]
+_D5 = ["phys.mp_physics=14", "moist.species=qv,qc,qr,qi,qs,qnn,qnc,qnr"]
+_WDV = ("U", "W", "THM", "QV", "QCLOUD", "QRAIN", "QICE", "QSNOW", "QGRAUP", "QNCCN", "QNCLOUD", "QNRAIN", "RAINNC")
+
+
+def _wd(run, steps, mp):
+    d = f"{WR}/run_{run}_r8" + ("/steps" if steps else "")
+    return ["real.dir=" + d, "phys.table_dir=" + d] + mp
+
+
 _TAV = ("U", "W", "THM", "QV", "QCLOUD", "QNCLOUD", "QNWFA", "QNIFA", "QNWFA2D")
 _NMPN3 = ["real.dir=" + f"{WR}/run_NMPN3_r8", "phys.table_dir=" + f"{WR}/run_NMPN3_r8"] + _NMP
 _NMPN3S = ["real.dir=" + f"{WR}/run_NMPN3_r8/steps", "phys.table_dir=" + f"{WR}/run_NMPN3_r8/steps"] + _NMP
@@ -221,6 +231,25 @@ CASES = [
     ("real_nsn3r_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _NSN3 + ["suite.restart_at=1800"],
      {d: f"{WR}/run_NSN3_r8d8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
      {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _NSV}),
+    # D6N3 / D6N3R / D5N3 = N3 with WDM6 / WDM5 (mp_physics 16 / 14) on both domains: QNCCN / QNCLOUD / QNRAIN
+    # interpolated, fed back and smoothed as the other scalars (NN = ccn_conc at each domain's first step, the nest's
+    # QNCCN boundaries from the parent); 3 parent steps / 1 h, D6N3R restarted at 30 min. Reference WRF-4.8.0-r8
+    # (wrfref, v17wdmn_data.tar run_D6N3_r8 / run_D5N3_r8)
+    ("real_d6n3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _wd("D6N3", True, _D6),
+     {d: f"{WR}/run_D6N3_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _WDV}),
+    ("real_d6n3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _wd("D6N3", False, _D6),
+     {d: f"{WR}/run_D6N3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _WDV}),
+    ("real_d6n3r_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _wd("D6N3", False, _D6) + ["suite.restart_at=1800"],
+     {d: f"{WR}/run_D6N3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _WDV}),
+    ("real_d5n3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _wd("D5N3", True, _D5),
+     {d: f"{WR}/run_D5N3_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _WDV}),
+    ("real_d5n3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _wd("D5N3", False, _D5),
+     {d: f"{WR}/run_D5N3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _WDV}),
 ]
 
 # the rows of docs/STATUS.md's table of the CPU FP64 cases (wrf_suite.py --status-table): case, configuration,
@@ -239,6 +268,7 @@ STATUS = [
     ('LKN3 / LKN3R', 'N3 with the CLM lake model (sf_lake_physics 1) on both domains (lakeini on the parent after the feedback); LKN3R restarted at 30 min', '3 parent steps, 1 h'),
     ('LKN3M', 'LKN3 with lake points of one domain only under the nest (the nest LAKEMASK changed at three points)', '3 parent steps, 1 h'),
     ('NSN3 / NSN3R', 'N3 with the NSSL 2-moment microphysics (mp_physics 18) on both domains; NSN3R restarted at 30 min', '3 parent steps, 1 h'),
+    ('D6N3 / D6N3R / D5N3', 'N3 with WDM6 / WDM5 (mp_physics 16 / 14) on both domains; D6N3R restarted at 30 min', '3 parent steps, 1 h'),
 ]
 
 # the data tars (tests/verify/vm_data.txt) each case reads, in that file's order (tests/verify/case_data.py
@@ -286,4 +316,9 @@ DATA = {
     'real_nsn3_r8_fp64_cpu': 'v17nssln_data.tar',
     'real_nsn3_r8_fp64_cpu_1h': 'v17nssln_data.tar',
     'real_nsn3r_r8_fp64_cpu_1h': 'v17nssln_data.tar',
+    'real_d6n3_r8_fp64_cpu': 'v17wdmn_data.tar',
+    'real_d6n3_r8_fp64_cpu_1h': 'v17wdmn_data.tar',
+    'real_d6n3r_r8_fp64_cpu_1h': 'v17wdmn_data.tar',
+    'real_d5n3_r8_fp64_cpu': 'v17wdmn_data.tar',
+    'real_d5n3_r8_fp64_cpu_1h': 'v17wdmn_data.tar',
 }

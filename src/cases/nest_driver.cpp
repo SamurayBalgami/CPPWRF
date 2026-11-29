@@ -1224,6 +1224,10 @@ int run_nested(const io::Config& root_cfg, const std::string& out_dir) {
     if ((mp == 50 || mp == 51) && std::is_same_v<real, float>)
       throw std::runtime_error(sp.tag + ": phys.mp_physics = " + std::to_string(mp) + " (P3) with nests is supported in "
                                "FP64 only (no real*4 reference)");
+    // WDM5 / WDM6 in a nest: proven in FP64 against WRF -r8 (suite cases D6N3, D6N3R, D5N3); no real*4 reference
+    if ((mp == 14 || mp == 16) && std::is_same_v<real, float>)
+      throw std::runtime_error(sp.tag + ": phys.mp_physics = " + std::to_string(mp) + " (WDM" +
+                               (mp == 14 ? "5" : "6") + ") with nests is supported in FP64 only (no real*4 reference)");
     // NSSL in a nest: proven in FP64 against WRF -r8d8 (suite cases NSN3, NSN3R); no real*4 reference
     if (mp == 18 && std::is_same_v<real, float>)
       throw std::runtime_error(sp.tag + ": phys.mp_physics = 18 (NSSL) with nests is supported in FP64 only (no real*4 "

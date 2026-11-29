@@ -1044,6 +1044,19 @@ class TestValidationAndWarnings(unittest.TestCase):
                                                    "&physics mp_physics = 16 /\n")), override_case="quarter_ss")
         t.translate()
         self.assertIn("mp_physics = 16 (WDM6) is supported for real-data runs only", " ".join(t.errors))
+        # WDM5 / WDM6 on nests: translated with the FP64-only warning
+        for mp in (14, 16):
+            t = WrfTranslator(parse_namelist(real_case(
+                "&time_control input_from_file = .true., .true. /\n&domains time_step = 60, max_dom = 2, "
+                "e_we = 100, 61, e_sn = 100, 61, e_vert = 45, 45, parent_id = 0, 1, i_parent_start = 1, 30, "
+                "j_parent_start = 1, 30, parent_grid_ratio = 1, 3, parent_time_step_ratio = 1, 3 /\n"
+                f"&physics mp_physics = {mp}, {mp}, sf_sfclay_physics = 1, 1, sf_surface_physics = 2, 2, "
+                "bl_pbl_physics = 1, 1 /\n")))
+            g = t.translate()
+            self.assertEqual(t.errors, [])
+            self.assertEqual(g["phys"]["mp_physics"], mp)
+            self.assertTrue(any(f"WDM{5 if mp == 14 else 6}) with nests" in x and "FP64 only" in x for x in t.warnings),
+                            t.warnings)
 
     def test_ruc_lsm(self):
         # sf_surface_physics = 3 (module_sf_ruclsm.F): 6 or 9 soil levels (check_a_mundo), sfclayrev or MYJSFC, a

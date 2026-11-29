@@ -2436,7 +2436,8 @@ class WrfTranslator:
                     self.error(f"WRF do_radar_ref = 1 with {wdm}'s refl10cm_wdm{5 if mp_physics == 14 else 6}) is "
                                f"not supported by CPPWRF.")
                 if self._max_dom > 1:
-                    self.error(f"WRF {wdm}) with nests is not supported by CPPWRF.")
+                    self.warn(f"WRF {wdm}) with nests: CPPWRF matches WRF in FP64 only (the FP32 build refuses it: no "
+                              "real*4 reference).")
                 if mp_physics == 16 and not has_physics_suite:
                     self.error("WRF mp_physics = 16 (WDM6) needs the column physics (surface layer, land surface, "
                                "PBL or cumulus) in CPPWRF.")
