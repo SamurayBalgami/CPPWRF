@@ -2387,6 +2387,11 @@ class WrfTranslator:
                 # wif_input_opt 0 and 1 run wrf.exe alike (real.exe needs 1); 2 adds the black-carbon aerosols
                 if wif == 1:  # 2 and other values: error above
                     sections["phys"]["wif_input_opt"] = wif
+                if self._max_dom > 1 and wif == 1:
+                    # wrfinput_d0N with QNWFA / QNIFA / QNWFA2D (the nest's input replaces the interpolated aerosols):
+                    # not proven
+                    self.error("WRF mp_physics = 28 with nests and wif_input_opt = 1 is not supported by CPPWRF "
+                               "(proven with wif_input_opt = 0: the nest's aerosols from the parent).")
                 if self._max_dom > 1:
                     # the nest's aerosols interpolated from the parent, fed back; proven in FP64 (suite case TAN3)
                     self.warn("WRF mp_physics = 28 (aerosol-aware Thompson) with nests: CPPWRF matches WRF in FP64 only "

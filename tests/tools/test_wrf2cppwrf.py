@@ -1552,6 +1552,12 @@ class TestValidationAndWarnings(unittest.TestCase):
         self.assertEqual(t.errors, [])
         self.assertEqual(out["phys"]["mp_physics"], 28)
         self.assertTrue(any("mp_physics = 28" in x and "FP64 only" in x for x in t.warnings), t.warnings)
+        t = WrfTranslator(parse_namelist(complete(base.format(e_we=121, e_vert=45, i_start=40,
+                                                              extra=",\n         wif_input_opt = 1") +
+                                                  "&physics mp_physics = 28, 28, sf_sfclay_physics = 1, 1, "
+                                                  "sf_surface_physics = 2, 2 /\n")))
+        t.translate()
+        self.assertTrue(any("wif_input_opt = 1" in x for x in t.errors), t.errors)
 
 
 class TestWrfNamelistSemantics(unittest.TestCase):
