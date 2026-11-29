@@ -250,6 +250,14 @@ CASES = [
     ("real_d5n3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _wd("D5N3", False, _D5),
      {d: f"{WR}/run_D5N3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
      {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _WDV}),
+    # D6HN3 / D6CN3 = D6N3 with hail_opt 1 / ccn_conc 3e8 (one value for all domains), 3 parent steps (wrfref
+    # v17wdmo, v17wdmn_data.tar run_D6HN3_r8 / run_D6CN3_r8)
+    ("real_d6hn3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _wd("D6HN3", True, _D6 + ["phys.hail_opt=1"]),
+     {d: f"{WR}/run_D6HN3_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _WDV}),
+    ("real_d6cn3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _wd("D6CN3", True, _D6 + ["phys.ccn_conc=3.e8"]),
+     {d: f"{WR}/run_D6CN3_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _WDV}),
 ]
 
 # the rows of docs/STATUS.md's table of the CPU FP64 cases (wrf_suite.py --status-table): case, configuration,
@@ -269,6 +277,7 @@ STATUS = [
     ('LKN3M', 'LKN3 with lake points of one domain only under the nest (the nest LAKEMASK changed at three points)', '3 parent steps, 1 h'),
     ('NSN3 / NSN3R', 'N3 with the NSSL 2-moment microphysics (mp_physics 18) on both domains; NSN3R restarted at 30 min', '3 parent steps, 1 h'),
     ('D6N3 / D6N3R / D5N3', 'N3 with WDM6 / WDM5 (mp_physics 16 / 14) on both domains; D6N3R restarted at 30 min', '3 parent steps, 1 h'),
+    ('D6HN3 / D6CN3', 'D6N3 with hail_opt 1 / ccn_conc 3e8', '3 parent steps'),
 ]
 
 # the data tars (tests/verify/vm_data.txt) each case reads, in that file's order (tests/verify/case_data.py
@@ -321,4 +330,6 @@ DATA = {
     'real_d6n3r_r8_fp64_cpu_1h': 'v17wdmn_data.tar',
     'real_d5n3_r8_fp64_cpu': 'v17wdmn_data.tar',
     'real_d5n3_r8_fp64_cpu_1h': 'v17wdmn_data.tar',
+    'real_d6hn3_r8_fp64_cpu': 'v17wdmo_data.tar',
+    'real_d6cn3_r8_fp64_cpu': 'v17wdmo_data.tar',
 }

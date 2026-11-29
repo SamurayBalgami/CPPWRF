@@ -10,7 +10,7 @@ resumes across versions from WRF's wrfrst files.
 ### Added
 - WDM6 and WDM5 (mp_physics = 16, 14) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8: QNCCN / QNCLOUD /
   QNRAIN interpolated, fed back and smoothed as the other scalars, the nest's QNCCN boundaries from the parent,
-  restart (suite cases D6N3, D6N3R, D5N3). The FP32 build refuses WDM on nests (no real*4 reference).
+  restart (suite cases D6N3, D6N3R, D5N3; hail_opt 1 and ccn_conc: D6HN3, D6CN3). The FP32 build refuses WDM on nests (no real*4 reference).
 - The NSSL 2-moment microphysics (mp_physics = 18 with its defaults, and 17) on two-way nests, CPU FP64, identical
   to WRF 4.8.0 -r8d8: the NSSL species interpolated, fed back and smoothed as the other scalars, restart (suite cases
   NSN3, NSN3R). The FP32 build refuses NSSL on nests (no real*4 reference).
