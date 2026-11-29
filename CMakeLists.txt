@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 cmake_minimum_required(VERSION 3.24)
-project(CPPWRF VERSION 1.6.0 LANGUAGES C CXX)  # C: FindHDF5 try_compiles a C source (CMake 3.25 on Debian 12 fails with CXX only)
+project(CPPWRF VERSION 1.6.1 LANGUAGES C CXX)  # C: FindHDF5 try_compiles a C source (CMake 3.25 on Debian 12 fails with CXX only)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

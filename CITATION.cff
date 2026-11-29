@@ -5,8 +5,8 @@ type: software
 authors:
   - family-names: "Yılmaz"
     given-names: "Ömer Kaan"
-version: "1.6.0"
-date-released: "2026-11-27"
+version: "1.6.1"
+date-released: "2026-11-29"
 license: GPL-3.0-or-later
 repository-code: "https://github.com/Xassemblianist/CPPWRF"
 url: "https://cppwrf.org"

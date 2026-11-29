@@ -7,6 +7,8 @@ resumes across versions from WRF's wrfrst files.
 
 ## Unreleased
 
+## 1.6.1 (2026-11-29)
+
 ### Added
 - P3 (mp_physics = 50, 51) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8d8: TH_OLD / QV_OLD fed back and
   smoothed with the state (Registry rusd), the other P3 scalars as before (suite cases P3N3, P3N3R, P3NCN3). The FP32
