@@ -1585,6 +1585,23 @@ class TestValidationAndWarnings(unittest.TestCase):
             t.translate()
             self.assertTrue(any("(RUC) with nests is supported with num_soil_layers = 9" in x for x in t.errors),
                             (phys, t.errors))
+        # 8. the lake model with nests: translated with the FP64-only warning when the lake options are the same on
+        # every domain; the lake on d01 only (d02 has the Registry default 0) or other per-domain values are errors
+        lk = ("&physics sf_surface_physics = 2, 2, sf_sfclay_physics = 1, 1, mp_physics = 6, 6, "
+              "use_lakedepth = 0, 0, {lake} /\n")
+        t = WrfTranslator(parse_namelist(complete(base.format(e_we=121, e_vert=45, i_start=40, extra="") +
+                                                  lk.format(lake="sf_lake_physics = 1, 1"))))
+        out = t.translate()
+        self.assertEqual(t.errors, [])
+        self.assertEqual((out["phys"]["sf_lake_physics"], out["phys"]["use_lakedepth"]), (1, 0))
+        self.assertTrue(any("sf_lake_physics = 1 with nests" in x and "FP64 only" in x for x in t.warnings), t.warnings)
+        for lake, key in (("sf_lake_physics = 1", "sf_lake_physics"),
+                          ("sf_lake_physics = 1, 1, lakedepth_default = 50., 10.", "lakedepth_default"),
+                          ("sf_lake_physics = 1, 1, lake_min_elev = 5., 1.", "lake_min_elev")):
+            t = WrfTranslator(parse_namelist(complete(base.format(e_we=121, e_vert=45, i_start=40, extra="") +
+                                                      lk.format(lake=lake))))
+            t.translate()
+            self.assertTrue(any(key in x and "differing between the domains" in x for x in t.errors), (lake, t.errors))
 
 
 class TestWrfNamelistSemantics(unittest.TestCase):

@@ -3245,9 +3245,20 @@ class WrfTranslator:
             ok = True
             sfs = self.get_opt("physics", "sf_surface_physics", 0)
             if max(1, self._max_dom) > 1:
-                self.error("WRF sf_lake_physics = 1 with nests (max_dom > 1) is not supported by CPPWRF.")
-                ok = False
-            elif lake != 1:
+                # nests: proven with the same lake options on every domain (lakeini on the parent after the feedback)
+                nd = self._max_dom
+                # (a domain without a value has the Registry default, as in WRF's namelist read)
+                diff = [key for key, dflt in (("sf_lake_physics", 0), ("use_lakedepth", 1), ("lakedepth_default", 50.0),
+                                              ("lake_min_elev", 5.0))
+                        if len({float(v) for v in (list(self.get_opt_list("physics", key))[:nd] + [dflt] * nd)[:nd]}) > 1]
+                if diff:
+                    self.error(f"WRF {', '.join(diff)} differing between the domains with the lake model and nests is "
+                               "not supported by CPPWRF (proven with the same lake options on every domain only).")
+                    ok = False
+                else:
+                    self.warn("WRF sf_lake_physics = 1 with nests: CPPWRF matches WRF in FP64 only (the FP32 build "
+                              "refuses it: no real*4 reference).")
+            if lake != 1:
                 ok = False
             if sfs not in (2, 4):
                 self.error(f"WRF sf_lake_physics = 1 with sf_surface_physics = {sfs} is not supported by CPPWRF; the "

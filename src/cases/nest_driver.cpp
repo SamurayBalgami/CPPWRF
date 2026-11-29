@@ -582,14 +582,6 @@ std::vector<NestDomainSpec> parse_nest_specs(const io::Config& root_cfg) {
        root_cfg.get_int("phys.bl_pbl_physics", 0) == 2))
     throw std::runtime_error("nested runs with the RUC LSM (sf_surface_physics = 3) are supported with 9 soil levels "
                              "and sf_sfclay_physics = 1 only (not MYJSFC / the MYJ PBL or 6 levels: not proven on nests)");
-  // lake model with nests: the lake fields' nest interpolation (interp_mask_water_field with ISLAKE), lakeini on the
-  // parent after the feedback and the per-domain lake options are not ported (also with the lake on domain 1 only)
-  if (max_dom > 1)
-    for (const std::string& k : root_cfg.keys())
-      if ((k == "phys.sf_lake_physics" || (k.size() > 15 && k.compare(k.size() - 15, 15, "sf_lake_physics") == 0)) &&
-          root_cfg.get_int(k, 0) != 0)
-        throw std::runtime_error("nested runs with the lake model (sf_lake_physics = " +
-                                 std::to_string(root_cfg.get_int(k, 0)) + ") are not supported");
   const int def_feedback = static_cast<int>(root_cfg.get_int("domains.feedback", 1));
   const int def_smooth = static_cast<int>(root_cfg.get_int("domains.smooth_option", 2));  // WRF Registry default
   const int def_spec_bdy = static_cast<int>(root_cfg.get_int("domains.spec_bdy_width", 5));
@@ -946,6 +938,70 @@ void med_nest_initial(const io::Config& parent_cfg, Model& parent,
     if (open) nc_close(nc);
   }
 
+  // 3c. the lake model: med_interp_domain gives the nest the parent's lake state (Registry i012rhd
+  // interp_mask_water_field with LU_INDEX and ISLAKE). With LAKEFLAG = 1 inputs no LU_INDEX is ISLAKE (real.exe moves
+  // the lakes to LAKEMASK), so every nest point takes the parent's value at the coarse point equal to or below / left
+  // of it. The nest's lakeini (start_domain, not a restart) then sets its lake points and the defval fields; at the
+  // other points SAVEDTKE12D, T_GRND2D, WATSAT3D, CSOL3D, TKMG3D, TKDRY3D, TKSATU3D, ZI3D and H2OSOI_VOL3D keep the
+  // parent's values. The child's own init ran lakeini already (init_lake keeps those fields off the lakes), so they
+  // are set here at the nest's non-lake points
+  if (child.suite && child.suite->lake_) {
+    if (!parent.suite || !parent.suite->lake_)
+      throw std::runtime_error(child_spec.tag + ": sf_lake_physics = 1 on a nest needs it on the parent");
+    if (tile::tiled())
+      throw std::runtime_error(child_spec.tag + ": the lake model on a nest is not supported in a decomposed run");
+    {  // the interp_mask_water_field branches with nest points of category ISLAKE are not proven
+      int nc = -1, v = 0, islake = -1;
+      std::vector<double> lu(std::size_t(nx) * ny, 0.0);
+      bool has = false;
+      if (nc_open(wi.c_str(), NC_NOWRITE, &nc) == NC_NOERR) {
+        if (nc_get_att_int(nc, NC_GLOBAL, "ISLAKE", &islake) == NC_NOERR && nc_inq_varid(nc, "LU_INDEX", &v) == NC_NOERR)
+          has = nc_get_var_double(nc, v, lu.data()) == NC_NOERR;
+        nc_close(nc);
+      }
+      if (!has)
+        throw std::runtime_error(child_spec.tag + ": the lake model on a nest needs LU_INDEX and ISLAKE in " + wi);
+      for (double x : lu)
+        if (std::lround(x) == islake)
+          throw std::runtime_error(child_spec.tag + ": the lake model on a nest with LU_INDEX = ISLAKE points is not "
+                                   "supported (interp_mask_water_field's lake branches are not proven)");
+    }
+    const phys::driver::PhysicsSuite::LakeFields& pl = *parent.suite->lake_;
+    phys::driver::PhysicsSuite::LakeFields& cl_ = *child.suite->lake_;
+    std::vector<real> mask;
+    child.suite->lakemask.download(mask);
+    const Layout& LM = child.suite->lakemask.layout();
+    // WRF's coarse point of nest point n (1-based) for the ratio r and the nest's start pos (1-based); 0-based here
+    auto coarse = [](int n0, int r, int pos) {
+      const int n = n0 + 1;
+      return ((r % 2 == 0) ? (n + r / 2 - 1) / r : (n + (r - 1) / 2) / r) + pos - 2;
+    };
+    auto copy = [&](const auto& pf, auto& cf) {
+      std::vector<real> ph, ch;
+      pf.download(ph);
+      cf.download(ch);
+      const Layout& PL = pf.layout();
+      const Layout& CL = cf.layout();
+      const int nk = std::max(1, CL.nz);
+      for (int j = CL.j0(); j < CL.j1(); ++j)
+        for (int i = CL.i0(); i < CL.i1(); ++i) {
+          if (mask[LM.index(i, j, 0)] == real(1)) continue;  // lakeini's lake point
+          const int ci = coarse(i, nri, ipos), cj = coarse(j, nrj, jpos);
+          for (int k = 0; k < nk; ++k) ch[CL.index(i, j, k)] = ph[PL.index(ci, cj, k)];
+        }
+      copy_to_dev(cf.data() - CL.offset, ch.data(), cf.bytes());
+    };
+    copy(pl.savedtke12d, cl_.savedtke12d);
+    copy(pl.t_grnd2d, cl_.t_grnd2d);
+    copy(pl.watsat3d, cl_.watsat3d);
+    copy(pl.csol3d, cl_.csol3d);
+    copy(pl.tkmg3d, cl_.tkmg3d);
+    copy(pl.tkdry3d, cl_.tkdry3d);
+    copy(pl.tksatu3d, cl_.tksatu3d);
+    copy(pl.zi3d, cl_.zi3d);
+    copy(pl.h2osoi_vol3d, cl_.h2osoi_vol3d);
+  }
+
   // 4. adjust_tempqv on child t_2 and qv
   const int use_theta_m = child.st->P_QV >= 0 ? 1 : 0;
   if (child.st->P_QV >= 0) {
@@ -1170,6 +1226,20 @@ int run_nested(const io::Config& root_cfg, const std::string& out_dir) {
                                "FP64 only (no real*4 reference)");
     if (mp == 18)  // NSSL: the scalars' nest interpolation and feedback with the hail species are not proven
       throw std::runtime_error(sp.tag + ": phys.mp_physics = 18 (NSSL) with nests is not ported");
+    // the lake model: proven in FP64 with the same lake options on every domain (lakeini on the parent after the
+    // feedback); the lake on some domains only, other per-domain lake options and FP32 are not proven
+    {
+      const io::Config& c0 = specs[0].cfg;
+      const bool lake = sp.cfg.get_int("phys.sf_lake_physics", 0) != 0 || c0.get_int("phys.sf_lake_physics", 0) != 0;
+      if (lake && std::is_same_v<real, float>)
+        throw std::runtime_error(sp.tag + ": the lake model (sf_lake_physics = 1) with nests is supported in FP64 only");
+      if (lake && (sp.cfg.get_int("phys.sf_lake_physics", 0) != c0.get_int("phys.sf_lake_physics", 0) ||
+                   sp.cfg.get_int("phys.use_lakedepth", 1) != c0.get_int("phys.use_lakedepth", 1) ||
+                   sp.cfg.get_double("phys.lakedepth_default", 50.) != c0.get_double("phys.lakedepth_default", 50.) ||
+                   sp.cfg.get_double("phys.lake_min_elev", 5.) != c0.get_double("phys.lake_min_elev", 5.)))
+        throw std::runtime_error(sp.tag + ": the lake options (sf_lake_physics, use_lakedepth, lakedepth_default, "
+                                 "lake_min_elev) with nests are supported the same on every domain only");
+    }
     // the single-layer UCM on nests: proven in FP64 with the old URBPARM.TBL classes (suite case UCN3); the LCZ
     // classes (the nest's FRC_URB2D is the parent cell's, interp_fcnm, which urban_var_init keeps where nonzero) and
     // FP32 are not. The terrain options' nest fields (start_em's CTOPO / CTOPO2 from topo_wind, which the reset to 1

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Nesting: N1 (one-way), N2 / N2S1 / N2S2 (two-way, smoothers), N3 (two-way with the P4 physics), NMPN3 (N3 with
-Noah-MP), TAN3 (N3 with the aerosol-aware Thompson), P3N3 (N3 with P3), RUCN3 (N3 with RUC), UCN3 (N3 with the UCM).
+Noah-MP), TAN3 (N3 with the aerosol-aware Thompson), P3N3 (N3 with P3), RUCN3 (N3 with RUC), UCN3 (N3 with the UCM), LKN3 (N3 with the lake model).
 
 CASES: see tests/verify/cases/__init__.py."""
 from cases.common import WR  # noqa: F401
@@ -24,6 +24,12 @@ _UCN3 = ["real.dir=" + f"{WR}/run_UCN3_r8", "phys.table_dir=" + f"{WR}/run_UCN3_
 _UCN3S = ["real.dir=" + f"{WR}/run_UCN3_r8/steps", "phys.table_dir=" + f"{WR}/run_UCN3_r8/steps",
           "phys.sf_urban_physics=1"]
 _UCV = ("U", "W", "THM", "QV", "TSK", "HFX", "LH", "T2", "U10")
+_LK = ["phys.sf_lake_physics=1", "phys.use_lakedepth=0"]
+_LKN3 = ["real.dir=" + f"{WR}/run_LKN3_r8", "phys.table_dir=" + f"{WR}/run_LKN3_r8"] + _LK
+_LKN3S = ["real.dir=" + f"{WR}/run_LKN3_r8/steps", "phys.table_dir=" + f"{WR}/run_LKN3_r8/steps"] + _LK
+_LKN3M = ["real.dir=" + f"{WR}/run_LKN3M_r8", "phys.table_dir=" + f"{WR}/run_LKN3M_r8"] + _LK
+_LKN3MS = ["real.dir=" + f"{WR}/run_LKN3M_r8/steps", "phys.table_dir=" + f"{WR}/run_LKN3M_r8/steps"] + _LK
+_LKV = ("U", "W", "THM", "QV", "TSK", "HFX", "LH", "T2", "T_LAKE3D", "T_SOISNO3D", "LAKE_ICEFRAC3D")
 _TAV = ("U", "W", "THM", "QV", "QCLOUD", "QNCLOUD", "QNWFA", "QNIFA", "QNWFA2D")
 _NMPN3 = ["real.dir=" + f"{WR}/run_NMPN3_r8", "phys.table_dir=" + f"{WR}/run_NMPN3_r8"] + _NMP
 _NMPN3S = ["real.dir=" + f"{WR}/run_NMPN3_r8/steps", "phys.table_dir=" + f"{WR}/run_NMPN3_r8/steps"] + _NMP
@@ -176,6 +182,28 @@ CASES = [
     ("real_ucn3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _UCN3,
      {d: f"{WR}/run_UCN3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
      {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _UCV}),
+    # LKN3 / LKN3R = N3 with the CLM lake model (sf_lake_physics 1, use_lakedepth 0) on both domains (1715 / 68 lake
+    # points, 8 parent ones under the nest): the lake state fed back (Registry), lakeini on the parent after the
+    # feedback; 3 parent steps / 1 h, LKN3R restarted at 30 min. Reference WRF-4.8.0-r8 (wrfref, v17lakn_data.tar
+    # run_LKN3_r8)
+    ("real_lkn3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _LKN3S,
+     {d: f"{WR}/run_LKN3_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _LKV}),
+    ("real_lkn3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _LKN3,
+     {d: f"{WR}/run_LKN3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _LKV}),
+    ("real_lkn3r_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _LKN3 + ["suite.restart_at=1800"],
+     {d: f"{WR}/run_LKN3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _LKV}),
+    # LKN3M = LKN3 with the nest's LAKEMASK changed at three nest centre points (lake on the parent only at two,
+    # on the nest only at one): lakeini keeps SAVEDTKE12D, T_GRND2D, WATSAT3D, ... off the lakes (the nest's from
+    # the parent, the parent's fed back). Reference WRF-4.8.0-r8 (wrfref, v17lakn_data.tar run_LKN3M_r8)
+    ("real_lkn3m_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _LKN3MS,
+     {d: f"{WR}/run_LKN3M_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _LKV}),
+    ("real_lkn3m_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _LKN3M,
+     {d: f"{WR}/run_LKN3M_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _LKV}),
 ]
 
 # the rows of docs/STATUS.md's table of the CPU FP64 cases (wrf_suite.py --status-table): case, configuration,
@@ -191,6 +219,8 @@ STATUS = [
     ('P3N3 / P3N3R / P3NCN3', 'N3 with P3 (mp_physics 50; P3NCN3: 51) on both domains (TH_OLD / QV_OLD fed back and smoothed); P3N3R restarted at 30 min', '3 parent steps, 1 h'),
     ('RUCN3 / RUCN3R', 'N3 with the RUC LSM (9 soil levels) on both domains, inputs from real.exe with RUC (RUCLSMINIT on the parent after the feedback); RUCN3R restarted at 30 min', '3 parent steps, 1 h'),
     ('UCN3', 'N3 with the single-layer UCM (sf_urban_physics 1) on both domains (urban_var_init on the parent after the feedback)', '3 parent steps, 1 h'),
+    ('LKN3 / LKN3R', 'N3 with the CLM lake model (sf_lake_physics 1) on both domains (lakeini on the parent after the feedback); LKN3R restarted at 30 min', '3 parent steps, 1 h'),
+    ('LKN3M', 'LKN3 with lake points of one domain only under the nest (the nest LAKEMASK changed at three points)', '3 parent steps, 1 h'),
 ]
 
 # the data tars (tests/verify/vm_data.txt) each case reads, in that file's order (tests/verify/case_data.py
@@ -230,4 +260,9 @@ DATA = {
     'real_rucn3r_r8_fp64_cpu_1h': 'v17rucn_data.tar',
     'real_ucn3_r8_fp64_cpu': 'v17ucmn_data.tar',
     'real_ucn3_r8_fp64_cpu_1h': 'v17ucmn_data.tar',
+    'real_lkn3_r8_fp64_cpu': 'v17lakn_data.tar',
+    'real_lkn3_r8_fp64_cpu_1h': 'v17lakn_data.tar',
+    'real_lkn3r_r8_fp64_cpu_1h': 'v17lakn_data.tar',
+    'real_lkn3m_r8_fp64_cpu': 'v17lakn_data.tar',
+    'real_lkn3m_r8_fp64_cpu_1h': 'v17lakn_data.tar',
 }
