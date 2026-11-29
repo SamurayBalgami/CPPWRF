@@ -2413,12 +2413,13 @@ class WrfTranslator:
             elif rimed != 1:
                 self.notice(f"Option &physics.morr_rimed_ice = {rimed}: no effect without Morrison (mp_physics 10).")
             if mp_physics in (50, 51):
-                # P3 always computes REFL_10CM; do_radar_ref = 1 adds REFD_MAX (not ported). TH_OLD / QV_OLD of a
-                # nest (rusd: interpolated, fed back) are not ported either
+                # P3 always computes REFL_10CM; do_radar_ref = 1 adds REFD_MAX (not ported)
                 if self.get_opt("physics", "do_radar_ref", 0) == 1:
                     self.error(f"WRF do_radar_ref = 1 with mp_physics = {mp_physics} (P3) is not supported by CPPWRF.")
                 if self._max_dom > 1:
-                    self.error(f"WRF mp_physics = {mp_physics} (P3) with nests is not supported by CPPWRF.")
+                    # TH_OLD / QV_OLD (rusd) fed back and smoothed with the state; proven in FP64 (P3N3, P3NCN3)
+                    self.warn(f"WRF mp_physics = {mp_physics} (P3) with nests: CPPWRF matches WRF in FP64 only (the "
+                              "FP32 build refuses it: no real*4 reference).")
             if mp_physics in (17, 18):
                 self.nssl_options(mp_physics)
                 sections["phys"]["mp_physics"] = 18  # check_a_mundo: mp_physics 17 becomes 18

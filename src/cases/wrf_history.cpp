@@ -1064,6 +1064,8 @@ void WrfHistory::feedback_physics(WrfHistory& child, int ipos, int jpos, int rat
       const std::string fn = v.var->nest_up.substr(0, v.var->nest_up.find(':'));
       if (fn == "mark_domain") continue;
       const std::string vn = to_lower(v.var->varname);
+      // P3's TH_OLD / QV_OLD are smoothed after the feedback (Registry rusd): med_nest_feedback feeds them back
+      if (vn == "th_old" || vn == "qv_old") continue;
       // the suite's fields, the microphysics accumulations and h_diabatic (state of the dycore)
       auto find2 = [&](const Model& m, const std::vector<const Field2*>& l) -> Field2* {
         for (const Field2* f : l)

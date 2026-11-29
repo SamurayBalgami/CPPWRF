@@ -923,7 +923,8 @@ class TestValidationAndWarnings(unittest.TestCase):
                 " parent_grid_ratio = 1, 3, parent_time_step_ratio = 1, 3 /\n")
         t = WrfTranslator(parse_namelist(real_case(f"&time_control /\n{doms}&physics mp_physics = 51, 51 /\n")))
         t.translate()
-        self.assertIn("mp_physics = 51 (P3) with nests is not supported", " ".join(t.errors))
+        self.assertNotIn("(P3) with nests", " ".join(t.errors))  # nests: FP64 only (warning), section 6 of the nest test
+        self.assertTrue(any("(P3) with nests" in x and "FP64 only" in x for x in t.warnings), t.warnings)
         t = WrfTranslator(parse_namelist(complete("&time_control /\n&domains time_step = 6 /\n"
                                                    "&physics mp_physics = 50 /\n")), override_case="quarter_ss")
         t.translate()
@@ -1558,6 +1559,16 @@ class TestValidationAndWarnings(unittest.TestCase):
                                                   "sf_surface_physics = 2, 2 /\n")))
         t.translate()
         self.assertTrue(any("wif_input_opt = 1" in x for x in t.errors), t.errors)
+
+        # 6. P3 (mp_physics 50 / 51) with nests: translated with the FP64-only warning
+        for mp in (50, 51):
+            t = WrfTranslator(parse_namelist(complete(base.format(e_we=121, e_vert=45, i_start=40, extra="") +
+                                                      f"&physics mp_physics = {mp}, {mp}, sf_sfclay_physics = 1, 1, "
+                                                      "sf_surface_physics = 2, 2 /\n")))
+            out = t.translate()
+            self.assertEqual(t.errors, [])
+            self.assertEqual(out["phys"]["mp_physics"], mp)
+            self.assertTrue(any("(P3) with nests" in x and "FP64 only" in x for x in t.warnings), t.warnings)
 
 
 class TestWrfNamelistSemantics(unittest.TestCase):

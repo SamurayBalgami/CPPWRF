@@ -1103,6 +1103,16 @@ void med_nest_feedback(Model& parent, const Model& child, const NestDomainSpec& 
   for (const auto& [ps, cs] : nest_scalar_pairs(*parent.st, *child.st))  // tke is not fed back (Registry: no u flag)
     nest::feedback_field3(pg, parent.st->q_2[ps], W3(child.st->q_2[cs]), n_nx, n_ny, n_nz, ipos, jpos, nri, nrj, false, false, sm, 1, scratch);
 
+  // P3's TH_OLD / QV_OLD (Registry rusd: copy_fcn feedback, then smoothed like the state; WrfHistory::feedback_physics
+  // leaves them to this function)
+  if (parent.rk && child.rk && parent.rk->physics() && child.rk->physics() && parent.rk->physics()->p3() &&
+      child.rk->physics()->p3()) {
+    dyn::PhysicsCoupling& ppc = *parent.rk->physics();
+    const dyn::PhysicsCoupling& cpc = *child.rk->physics();
+    nest::feedback_field3(pg, ppc.th_old, W3(cpc.th_old), n_nx, n_ny, n_nz, ipos, jpos, nri, nrj, false, false, sm, 1, scratch);
+    nest::feedback_field3(pg, ppc.qv_old, W3(cpc.qv_old), n_nx, n_ny, n_nz, ipos, jpos, nri, nrj, false, false, sm, 1, scratch);
+  }
+
   // Base-state fields fed back in inc/nest_feedbackup_interp.inc; inc/nest_feedbackup_smooth.inc smooths them
   // and ht as well (map factors, f, e, sina, cosa are fed back without smoothing)
   nest::feedback_field3(pg, parent.base->phb, W3(child.base->phb), n_nx, n_ny, n_nz + 1, ipos, jpos, nri, nrj, false, false, sm, 1, scratch);
@@ -1143,11 +1153,12 @@ int run_nested(const io::Config& root_cfg, const std::string& out_dir) {
   // verification tiers (io/option_tiers.hpp) of every domain's options, before any domain is built
   if (root_cfg.has("cppwrf.allow_unverified")) root_cfg.mark_accessed("cppwrf.allow_unverified");
   for (const NestDomainSpec& sp : specs) io::check_option_tiers(sp.cfg, sp.tag + ": ");
-  // P3 in a nest: TH_OLD / QV_OLD (Registry rusd: interpolated down, fed back) are not ported for nests
   for (const NestDomainSpec& sp : specs) {
     const long mp = sp.cfg.get_int("phys.mp_physics", 0);
-    if (mp == 50 || mp == 51)
-      throw std::runtime_error(sp.tag + ": phys.mp_physics = " + std::to_string(mp) + " (P3) with nests is not ported");
+    // P3 in a nest: proven in FP64 against WRF -r8d8 (suite case P3N3); no real*4 reference
+    if ((mp == 50 || mp == 51) && std::is_same_v<real, float>)
+      throw std::runtime_error(sp.tag + ": phys.mp_physics = " + std::to_string(mp) + " (P3) with nests is supported in "
+                               "FP64 only (no real*4 reference)");
     if (mp == 18)  // NSSL: the scalars' nest interpolation and feedback with the hail species are not proven
       throw std::runtime_error(sp.tag + ": phys.mp_physics = 18 (NSSL) with nests is not ported");
     // the UCM's and the terrain options' nest fields (tr_urb2d..., utype_urb2d; start_em's CTOPO / CTOPO2 from
