@@ -2770,8 +2770,11 @@ class WrfTranslator:
                     if bl_pbl == 5 and mp_physics == 28:
                         self.error("WRF bl_pbl_physics = 5 with mp_physics = 28 (MYNN mixing of the aerosols, "
                                    "bl_mynn_mixaerosols) is not supported by CPPWRF.")
-                    elif bl_pbl == 5 and mp_physics not in (2, 4, 6, 8, 10, 14, 16, 17, 18):
-                        self.error("WRF bl_pbl_physics = 5 needs a microphysics with qc, qi and qs (mp_physics 2, 4, 6, "
+                    elif bl_pbl == 5 and mp_physics == 2:
+                        self.error("WRF bl_pbl_physics = 5 (MYNN) with mp_physics = 2 (Lin) is not supported by CPPWRF "
+                                   "(not proven against WRF).")
+                    elif bl_pbl == 5 and mp_physics not in (4, 6, 8, 10, 14, 16, 17, 18):
+                        self.error("WRF bl_pbl_physics = 5 needs a microphysics with qc, qi and qs (mp_physics 4, 6, "
                                    "8, 10, 14, 16, 17 or 18): WRF passes the MYNN-EDMF an uninitialised snow content "
                                    "otherwise.")
                     if bl_pbl == 5 and (self.get_opt("physics", "ishallow", 0) > 0
@@ -2792,8 +2795,11 @@ class WrfTranslator:
                 if bl_pbl == 7 and sf_sfclay not in (1, 7):
                     self.error("WRF bl_pbl_physics = 7 (ACM2) needs sf_sfclay_physics = 1 or 7 "
                                "(module_physics_init: use sfclay or pxsfc scheme for this pbl option).")
-                if bl_pbl == 7 and mp_physics not in (2, 4, 6, 8, 10, 14, 16, 17, 18, 28, 50, 51):
-                    self.error("WRF bl_pbl_physics = 7 (ACM2) needs a microphysics with qc and qi (mp_physics 2, 4, 6, 8, "
+                if bl_pbl == 7 and mp_physics == 2:
+                    self.error("WRF bl_pbl_physics = 7 (ACM2) with mp_physics = 2 (Lin) is not supported by CPPWRF "
+                               "(not proven against WRF).")
+                elif bl_pbl == 7 and mp_physics not in (4, 6, 8, 10, 14, 16, 17, 18, 28, 50, 51):
+                    self.error("WRF bl_pbl_physics = 7 (ACM2) needs a microphysics with qc and qi (mp_physics 4, 6, 8, "
                                "10, 14, 16, 17, 18, 28, 50 or 51): WRF stops without qc and reads an absent qi "
                                "otherwise.")
                 # module_physics_init.F pbl_select: BouLac needs isfc = 1 (sfclay) or 2 (myjsfc)

@@ -1004,7 +1004,7 @@ class TestValidationAndWarnings(unittest.TestCase):
     def test_lin(self):
         # mp_physics = 2 (module_mp_lin.F; verified: suite cases L4, LINN3): moist qv qc qr qi qs qg (Registry
         # package linscheme); nests: FP64 only (a warning); not ported: do_radar_ref = 1 (refl10cm_lin;
-        # nwp_diagnostics = 1 sets it), the ideal cases, progn = 1
+        # nwp_diagnostics = 1 sets it), the ideal cases, progn = 1, MYNN and ACM2 (not proven)
         def tr(extra="", tc="", case=real_case, doms="&domains time_step = 60 /"):
             t = WrfTranslator(parse_namelist(case(f"""
             &time_control {tc}/
@@ -1023,7 +1023,11 @@ class TestValidationAndWarnings(unittest.TestCase):
         for kw, msg in (({"extra": ", do_radar_ref = 1"}, "do_radar_ref = 1 (or nwp_diagnostics = 1, which sets it) "
                          "with mp_physics = 2"),
                         ({"tc": "nwp_diagnostics = 1, history_interval = 60 "}, "with mp_physics = 2 (Lin's"),
-                        ({"extra": ", progn = 1"}, "progn")):
+                        ({"extra": ", progn = 1"}, "progn"),
+                        ({"extra": ", bl_pbl_physics = 5, sf_sfclay_physics = 5"},
+                         "bl_pbl_physics = 5 (MYNN) with mp_physics = 2 (Lin) is not supported"),
+                        ({"extra": ", bl_pbl_physics = 7"},
+                         "bl_pbl_physics = 7 (ACM2) with mp_physics = 2 (Lin) is not supported")):
             t, _ = tr(**kw)
             self.assertIn(msg, " ".join(t.errors), kw)
         doms = ("&domains time_step = 60, max_dom = 2, e_we = 100, 61, e_sn = 100, 61, e_vert = 45, 45,"

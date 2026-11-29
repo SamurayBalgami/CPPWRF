@@ -14,7 +14,7 @@ resumes across versions from WRF's wrfrst files.
   cases L4, L4R restarted at 30 min, and L4 in FP32; column test tests/phys/mp_lin against WRF's compiled lin_et_al in
   both precisions), and on two-way nests in CPU FP64 (LINN3, LINN3R; the FP32 build refuses Lin nests: no real*4
   reference); CUDA twins of the cases. Real data only; do_radar_ref = 1 (refl10cm_lin, DOUBLE PRECISION, quad in
-  a -r8 WRF), nwp_diagnostics, progn = 1 and the ideal cases are refused.
+  a -r8 WRF), nwp_diagnostics, progn = 1, the MYNN and ACM2 PBL schemes (not proven) and the ideal cases are refused.
 - The aerosol-aware Thompson (mp_physics = 28) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8d8: the nest's
   QNWFA, QNIFA, QNBCA and QNWFA2D / QNIFA2D interpolated from the parent where wrfinput_d0N has none (thompson_init
   then keeps them), fed back with the other scalars (suite cases TAN3, TAN3R). The FP32 build refuses it on nests (no

@@ -464,6 +464,9 @@ Model Model::build(const io::Config& cfg) {
       if (cfg.get_int("phys.progn", 0) != 0)
         throw std::runtime_error("phys.progn = 1 with mp_physics = 2 (Lin's prognostic droplet number QNDROP, "
                                  "prescribe_aerosol_mixactivate and Liu's autoconversion) is not ported");
+      if (const long pbl = cfg.get_int("phys.bl_pbl_physics", 0); pbl == 5 || pbl == 7)
+        throw std::runtime_error("phys.mp_physics = 2 (Lin) with bl_pbl_physics = " + std::to_string(pbl) +
+                                 (pbl == 5 ? " (MYNN)" : " (ACM2)") + " is not supported (not proven against WRF)");
     }
     if (pp.mp_physics == 3 || pp.mp_physics == 4) {  // WSM3 / WSM5 (proven in column drivers: tests/phys/mp_wsm35)
       if (cname != "real") throw std::runtime_error("phys.mp_physics = 3 / 4 (WSM3 / WSM5): real-data runs only");
