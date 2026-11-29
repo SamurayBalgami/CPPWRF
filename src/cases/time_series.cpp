@@ -5,6 +5,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <stdexcept>
 
@@ -244,6 +245,7 @@ TimeSeries::TimeSeries(const TsOptions& o, const Domain& d) : o_(o), d_(d) {
                     ff::F(xlong, 8, 3) + ff::A(") ", 2) + ff::F(hgt, 6, 1) + ff::A(" meters", 7) + ff::A("  ", 2) +
                     ff::A(d.start_date, 19);
     // (Fortran output drops trailing blanks of nothing; the header ends with the date)
+    std::filesystem::create_directories(d.out_dir);
     for (const char* e : {"TS", "UU", "VV", "PH", "TH", "QV", "WW", "PR"}) {
       std::ofstream f(file(l, e), std::ios::trunc);
       if (!f) throw std::runtime_error("tslist: cannot write " + file(l, e));

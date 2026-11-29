@@ -24,6 +24,12 @@ resumes across versions from WRF's wrfrst files.
   the maxima over the namelist history_interval; check_a_mundo's do_radar_ref = 1, the reflectivity every step at the
   lowest level. Specified boundaries, one patch, not with Thompson. Suite case NWP1 (P4, WRF -r8 -fdefault-double-8)
   and the column test diag_nwp against WRF's compiled routines.
+- Time series at tslist stations (share/wrf_tsin.F, share/wrf_timeseries.F, process_time_series = 1): `[output]
+  tslist` (the translator and `cppwrf-wrf`: a file `tslist` next to the namelist), `max_ts_locs`, `ts_buf_size`,
+  `max_ts_level`, `tslist_unstagger_winds`. Stations by LAT LON (Lambert conformal grids) or by I J,
+  each at its nearest grid point; `PREFIX.dNN.TS` and the profiles `PREFIX.dNN.{UU,VV,WW,PH,TH,QV,PR}` written
+  with the wrfout files, byte-identical to WRF 4.8.0's (suite cases TS1, TS2). Not with `run.tiles` / MPI ranks, ideal
+  cases or `solar_diagnostics = 1`.
 
 ### Fixed
 - FP32 nests whose time step is not a whole number (d01 20 s, ratio 3: 20 / 3 s): solve_em's dt_rk and dts and

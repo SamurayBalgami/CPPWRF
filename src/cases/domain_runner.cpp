@@ -1288,7 +1288,7 @@ void DomainRunner::init_time_series() {
       for (int i = 0; i < d.nx; ++i) d.hgt[std::size_t(i) + std::size_t(j) * std::size_t(d.nx)] = double(h[L.index(i, j, 0)]);
   }
   d.start_date = start_date_;
-  d.out_dir = out_dir_;
+  d.out_dir = cfg_.get_string("output.wrf_dir", out_dir_);  // with the wrfout files (WRF: the run directory)
   ts_ = std::make_unique<TimeSeries>(o, d);
 }
 

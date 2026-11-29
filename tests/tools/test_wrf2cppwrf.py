@@ -1818,10 +1818,23 @@ class TestWrfNamelistSemantics(unittest.TestCase):
             t = WrfTranslator(parse_namelist(open(nml).read()), namelist_path=nml)
             t.translate()
             self.assertFalse(any("tslist" in e for e in t.errors), t.errors)
+            # a tslist file next to the namelist turns the time series on: [output] tslist, &domains' time series
+            # options only where they differ from WRF's defaults (max_ts_locs 5, ts_buf_size 200, max_ts_level 15)
             open(os.path.join(d, "tslist"), "w").close()
             t = WrfTranslator(parse_namelist(open(nml).read()), namelist_path=nml)
-            t.translate()
-            self.assertTrue(any("tslist" in e for e in t.errors), t.errors)
+            sec = t.translate()
+            self.assertEqual(t.errors, [])
+            self.assertEqual(sec["output"]["tslist"], os.path.join(os.path.abspath(d), "tslist"))
+            for k in ("max_ts_locs", "ts_buf_size", "max_ts_level", "tslist_unstagger_winds"):
+                self.assertNotIn(k, sec["output"])
+            with open(nml, "w") as f:
+                f.write(complete("&domains time_step = 60, max_ts_locs = 8, ts_buf_size = 7, max_ts_level = 20,"
+                                 " tslist_unstagger_winds = .true. /\n&bdy_control specified = .true. /\n"))
+            t = WrfTranslator(parse_namelist(open(nml).read()), namelist_path=nml)
+            sec = t.translate()
+            self.assertEqual(t.errors, [])
+            self.assertEqual((sec["output"]["max_ts_locs"], sec["output"]["ts_buf_size"], sec["output"]["max_ts_level"],
+                              sec["output"]["tslist_unstagger_winds"]), (8, 7, 20, True))
 
     def test_mskf_and_unported_kf_variants(self):
         # cu_physics = 11 (multi-scale Kain-Fritsch) is ported; 10 (KF-CuP) and 99 (old Kain-Fritsch) are not
