@@ -45,14 +45,12 @@ tools/ci/ci_submit.sh HEAD --affected origin/main       # submit just those
 cases that use that scheme, including their 1 h versions. A scheme that most cases use, such as WSM6 or YSU, keeps
 all its short cases but only 6 of its long ones. The dynamics, core, I/O, driver and build files select a
 fixed core sample: the R1/T1 dycore, P4 for 3 steps and 1 h, the N3 nest, a restart, an ideal case and Straka.
-Documentation, tools and tests outside the suite select no case, and `--affected` then submits nothing (main's
-per-push suite covers them).
+Documentation, tools and tests outside the suite select no case, and `--affected` then submits nothing.
 A file the table does not cover selects the core sample and prints a warning. When you add a scheme directory under
 src/phys, give it a line in that table (`ctest -R affected_cases` checks this).
 
-**`--affected` is for development feedback only. It never proves a merge.** Every merge to main is proven by the full
-suite, `tools/ci/ci_submit.sh <commit> --full`, before it lands, and again by main's suite run on every push.
-Nothing reaches main on an affected-only run.
+**`--affected` is for development feedback only.** Before pushing to `main`, run the full CPU suite with
+`tools/ci/ci_submit.sh <commit> --full` and verify that it passes on the exact commit being pushed.
 
 ## Rules for model code
 

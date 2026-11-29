@@ -9,13 +9,13 @@
 #       [--suite-jobs N] [--data-tag TAG] [--out DIR] [--hours H] [--no-wait]
 #
 # COMMIT: default HEAD. Without --cases the full suite: every CPU FP64 case of wrf_suite.py but the slow ones (packed
-# into --suite-jobs jobs, default 26, by their recorded times), the output files tests (run_wrf_files_test.sh), the
+# into --suite-jobs jobs, default 32, by their recorded times), the output files tests (run_wrf_files_test.sh), the
 # ideal files test, the differential and ctest tests (tools/gcp/run_diff_tests.sh), the translator tests and the
 # comparators' self-test. --cases: only these suite cases (exact names) and the translator tests and self-test;
 # --full adds the other jobs. --affected BASE (development runs only; merges are proven with the full suite,
 # CONTRIBUTING.md): --cases from tools/ci/affected_cases.py BASE COMMIT (the cases the change BASE..COMMIT affects; with
-# --slow the slow ones too); when no case is affected nothing is submitted (exit 0: documentation and tools changes
-# are covered by main's per-push suite). --data: the data tars instead of the cases' own
+# --slow the slow ones too); when no case is affected nothing is submitted (exit 0). The full suite runs on the exact
+# commit before it is pushed to main. --data: the data tars instead of the cases' own
 # (wrf_suite.py --data-for). --slow: the slow cases too (their tars must be in the data release). --data-tag: the
 # cppwrf-data release
 # (default data-v1). The script waits for the run (--hours, default 8; --no-wait: print the run's URL and exit),
@@ -26,7 +26,7 @@
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CI=${CPPWRF_CI_REPO:-Xassemblianist/cppwrf-data}
-COMMIT=HEAD CASES= FULL=0 DATA= SLOW=0 NJ=26 DTAG=data-v1 OUT= HOURS=8 WAIT=1 AFFECTED=
+COMMIT=HEAD CASES= FULL=0 DATA= SLOW=0 NJ=32 DTAG=data-v1 OUT= HOURS=8 WAIT=1 AFFECTED=
 while [ $# -gt 0 ]; do
   case $1 in
     --cases) CASES=$2; shift 2 ;; --full) FULL=1; shift ;; --data) DATA=$2; shift 2 ;; --slow) SLOW=1; shift ;;
@@ -43,7 +43,7 @@ if [ -n "$AFFECTED" ]; then  # development feedback: the cases BASE..COMMIT affe
   sel=(python3 "$REPO/tools/ci/affected_cases.py" "$AFFECTED" "$SHA")
   [ "$SLOW" = 1 ] && sel+=(--slow)
   CASES=$("${sel[@]}") || { echo "[ci_submit] tools/ci/affected_cases.py failed"; exit 2; }
-  if [ -z "$CASES" ]; then  # documentation, tools: main's per-push suite covers them
+  if [ -z "$CASES" ]; then
     echo "[ci_submit] --affected $AFFECTED: no suite case affected; nothing submitted"
     exit 0
   else

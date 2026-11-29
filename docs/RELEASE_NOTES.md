@@ -1,3 +1,73 @@
+# CPPWRF 1.6.1 release notes
+
+CPPWRF 1.6.1 adds Purdue Lin microphysics, options for two-way nests, FP32 spectral nudging, pressure and height
+diagnostics, NWP diagnostics, station output, and a launcher for WRF run directories.
+
+## Added
+
+- **Purdue Lin microphysics** (`mp_physics = 2`). CPU FP64 matched WRF in `L4`, `L4R`, `LINN3`, and `LINN3R`,
+  including restarts and two-way nests. CPU FP32 matched WRF real\*4 in `L4`. Colab G4 passed 6/6 FP64 and 2/2
+  FP32 identity cases.
+- **Two-way nests.** P3 (`mp_physics = 50, 51`) and aerosol-aware Thompson (`mp_physics = 28`) matched WRF in CPU
+  FP64 in `P3N3`, `P3N3R`, `P3NCN3`, `TAN3`, and `TAN3R`, including restarts. Noah-MP (`sf_surface_physics = 4`)
+  matched WRF `-r8` with the Registry fix for integer interpolation in CPU FP64 in `NMPN3` and `NMPN3R`.
+- **Pressure and height diagnostics** (`p_lev_diags = 1`, `z_lev_diags = 1`). The `auxhist23` and `auxhist22` streams
+  share a writer. CPU FP64 matched WRF in `PL1`, `PL2`, `ZL1`, and `ZL2`.
+- **Spectral nudging** (`grid_fdda = 2`). CPU FP32 matched WRF real\*4 in CI run `46230039307`. The default matches
+  WRF dmpar. `fdda.spnudging_serial_q` matches serial WRF. Colab G4 passed 12/12 FP32 identity cases.
+- **NWP diagnostics** (`nwp_diagnostics = 1`). The output includes wind, helicity, reflectivity, and hail fields.
+  `NWP1` matched WRF in CPU and CUDA FP64. The FP32 column test matched WRF.
+- **Station output.** `tslist` time series and profiles matched WRF byte for byte in CPU FP64 in `TS1` and `TS2`.
+  Colab G4 passed 2/2 FP64 cases.
+- **AMD libmvec mode** (`CPPWRF_LIBMVEC_VENDOR=amd`). `P4`, `NMP1`, and `MYNN` matched plain WRF on AMD EPYC
+  Zen 3/5 in CPU FP64, and hardware fingerprints checked the tables on CPU. The GPU implementation is built in
+  and remains untested (`tools/libmvec_proof_cuda.cu` has yet to run).
+- **Run-directory launcher.** `cppwrf-run DIR` checks options and inputs, selects a build, and runs `real` when
+  needed.
+
+## Changed
+
+- Docker and Apptainer images use `cppwrf-run` by default.
+- CMake enables C for `FindHDF5`.
+- The Colab tools can attach to an open runtime, compare outputs and timings, and fetch case data from Drive with
+  a release fallback.
+
+## Fixed
+
+- Corrected nest time steps, history rewrites, moving-nest terrain, and restart timing and fields. Native restart
+  files enforce build precision.
+- Corrected CUDA min/max handling of signed zero and NaNs, with the FP32 exception below. Worked around an
+  `nvcc` 13.1 kernel-argument bug on `sm_120`.
+- Fixed duplicate writes in 2-D diffusion, field-pointer collisions, inconsistent reductions, and MPI rank
+  validation. Comparators now catch missing output, metadata differences, and non-finite values.
+
+## Verification
+
+| Where | Result |
+|---|---|
+| CPU CI at `418e0e60` (run `46286135536`) | Full suite passed 40/40 jobs. |
+| Colab G4 at `06429864` (`sm_120`, `nvcc` 13.1.115) | CUDA FP64 passed 465/465 and CUDA FP32 identity passed 63/63 at tolerance 0. Fast CUDA FP32 passed 47/47 at suite tolerances. `f6755d8c` fixed the spectral nudging test mapping. |
+| FP64 CUDA drop-in checks | Passed 10/10 across level diagnostics and P3, Thompson, and Noah-MP nests. |
+| RRTMG A/B on Colab L4 | Passed 14/14 at tolerance 0. CUDA stepping time went from 14.17 s to 11.69 s. |
+
+## Known issues and limitations
+
+- On `sm_89` and `sm_120`, `ptxas` turns an FP32 min/max against a constant zero into an instruction that returns
+  the canonical NaN. A NaN passing through it loses its payload and sign (x86 keeps them). Finite values, signed
+  zeros, and subnormals are unaffected. The fix is planned for 1.6.2.
+- FP32 nests with Lin, P3, aerosol-aware Thompson, or Noah-MP are unsupported. Spectral nudging is limited to FP32
+  without nests, tiles, or MPI.
+- Lin is unsupported with radar reflectivity, NWP diagnostics, `progn = 1`, MYNN, ACM2, or ideal cases. NWP
+  diagnostics require specified boundaries and one patch and refuse Thompson.
+- Level diagnostics require a fresh single-domain run with column physics, fixed time steps, and no tiles or MPI.
+  `tslist` refuses tiles, MPI, ideal cases, and solar diagnostics.
+- P3 options `52` and `53`, `wif_input_opt = 1` with nests, and Noah-MP crop and irrigation options are unsupported.
+- Moving nests are unsupported with observation nudging, passive tracers, P3, or aerosol-aware Thompson.
+  Prescribed moving nests that write restarts and deep FP32 nests whose time steps differ from WRF require
+  `cppwrf.allow_unverified = true`. HIP GPU-aware MPI requires ROCm support in Open MPI.
+
+See [STATUS.md](STATUS.md) for the verified configurations and current limitations.
+
 # CPPWRF 1.6.0 release notes
 
 CPPWRF 1.6.0 adds moving nests (prescribed moves and vortex following), the CLM lake model and observation nudging,
