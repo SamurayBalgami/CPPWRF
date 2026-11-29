@@ -8,6 +8,10 @@ resumes across versions from WRF's wrfrst files.
 ## Unreleased
 
 ### Added
+- The aerosol-aware Thompson (mp_physics = 28) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8d8: the nest's
+  QNWFA, QNIFA, QNBCA and QNWFA2D / QNIFA2D interpolated from the parent where wrfinput_d0N has none (thompson_init
+  then keeps them), fed back with the other scalars (suite cases TAN3, TAN3R). The FP32 build refuses it on nests (no
+  real*4 reference).
 - Noah-MP (sf_surface_physics = 4) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8 with the Registry fix of
   the Noah-MP integer fields' nest interpolation (cropcat, pgsxy, IRNUMSI / MI / FI with interp_fcni / copy_fcni;
   stock -r8 aborts at the nest's start with heap corruption): the nest's Noah-MP init, the feedback of the Noah-MP

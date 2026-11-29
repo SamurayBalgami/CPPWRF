@@ -2388,7 +2388,9 @@ class WrfTranslator:
                 if wif == 1:  # 2 and other values: error above
                     sections["phys"]["wif_input_opt"] = wif
                 if self._max_dom > 1:
-                    self.error("WRF mp_physics = 28 with nests is not supported by CPPWRF.")
+                    # the nest's aerosols interpolated from the parent, fed back; proven in FP64 (suite case TAN3)
+                    self.warn("WRF mp_physics = 28 (aerosol-aware Thompson) with nests: CPPWRF matches WRF in FP64 only "
+                              "(the FP32 build refuses it: no real*4 reference).")
             self.get_opt("physics", "write_thompson_tables", True)
             # morr_two_moment_init: IHAIL = 1 (hail) if morr_rimed_ice = 1 (WRF's default), else 0 (graupel); the
             # option is read by Morrison (10, 40) only
