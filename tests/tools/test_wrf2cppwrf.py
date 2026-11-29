@@ -965,9 +965,12 @@ class TestValidationAndWarnings(unittest.TestCase):
         doms = ("&domains time_step = 60, max_dom = 2, e_we = 100, 61, e_sn = 100, 61, e_vert = 45, 45,"
                 " parent_id = 0, 1, i_parent_start = 1, 30, j_parent_start = 1, 30,"
                 " parent_grid_ratio = 1, 3, parent_time_step_ratio = 1, 3 /\n")
-        t = WrfTranslator(parse_namelist(real_case(f"&time_control /\n{doms}&physics mp_physics = 18, 18 /\n")))
-        t.translate()
-        self.assertIn("mp_physics = 18 (NSSL) with nests is not supported", " ".join(t.errors))
+        t = WrfTranslator(parse_namelist(real_case(f"&time_control input_from_file = .true., .true. /\n{doms}"
+                                                   "&physics mp_physics = 18, 18 /\n")))
+        out = t.translate()  # NSSL on nests: translated with the FP64-only warning
+        self.assertEqual(t.errors, [])
+        self.assertEqual(out["phys"]["mp_physics"], 18)
+        self.assertTrue(any("(NSSL) with nests" in x and "FP64 only" in x for x in t.warnings), t.warnings)
         t = WrfTranslator(parse_namelist(complete("&time_control /\n&domains time_step = 6 /\n"
                                                    "&physics mp_physics = 18 /\n")), override_case="quarter_ss")
         t.translate()

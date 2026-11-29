@@ -8,6 +8,9 @@ resumes across versions from WRF's wrfrst files.
 ## Unreleased
 
 ### Added
+- The NSSL 2-moment microphysics (mp_physics = 18 with its defaults, and 17) on two-way nests, CPU FP64, identical
+  to WRF 4.8.0 -r8d8: the NSSL species interpolated, fed back and smoothed as the other scalars, restart (suite cases
+  NSN3, NSN3R). The FP32 build refuses NSSL on nests (no real*4 reference).
 - The CLM lake model (sf_lake_physics = 1) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8: the nest's lake
   state from the parent at its start (interp_mask_water_field: with LAKEFLAG = 1 input the parent's coarse point),
   lakeini keeping SAVEDTKE12D, T_GRND2D, WATSAT3D, CSOL3D, TKMG3D, TKDRY3D, TKSATU3D, ZI3D and H2OSOI_VOL3D off the

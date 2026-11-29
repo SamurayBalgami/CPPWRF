@@ -861,7 +861,8 @@ class WrfTranslator:
         """NSSL microphysics (mp_physics 17 / 18): check_a_mundo's settings must be mp_physics 18's defaults
         (2-moment, hail, CCN, graupel and hail volume); every nssl_2mom_init parameter its Registry default."""
         if self._max_dom > 1:
-            self.error(f"WRF mp_physics = {mp_physics} (NSSL) with nests is not supported by CPPWRF.")
+            self.warn(f"WRF mp_physics = {mp_physics} (NSSL) with nests: CPPWRF matches WRF in FP64 only (the FP32 "
+                      "build refuses it: no real*4 reference).")
         if "nssl_mp_params" in self.nml:
             self.error("WRF namelist group &nssl_mp_params (nssl_2mom_init's module settings) is not supported by "
                        "CPPWRF.")
