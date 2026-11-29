@@ -200,7 +200,12 @@ class OneCommand(unittest.TestCase):
 
     @unittest.skipUnless(BIN and os.path.exists(BIN), "CPPWRF_BIN (a cppwrf binary) not set")
     def test_auto_mode_without_gpu(self):
-        # no GPU visible: the CPU build of the directory the binary is in, with the reason
+        # no GPU visible: the CPU build of the directory the binary is in, with the reason (a GPU-only build directory
+        # has no CPU build to fall back to: cppwrf-run then refuses, which is correct)
+        sys.path.insert(0, os.path.join(REPO, "python"))
+        from cppwrf import _locate
+        if not (_locate.mode_of(BIN) or "").startswith("cpu-"):
+            self.skipTest(f"{BIN} is not a CPU build")
         d = make_dir("run_auto")
         # (no CPPWRF_EXE: it comes before the GPU check)
         r = run_env(RUN, d, "--dry-run", env_extra={"CUDA_VISIBLE_DEVICES": "", "HIP_VISIBLE_DEVICES": "",
