@@ -325,9 +325,10 @@ void TimeSeries::flush() {
       std::ofstream f(file(l, kEndings[e]), std::ios::app);
       for (std::size_t t = 0; t < buf_.size(); ++t) {
         const real* v = &buf_[t][n * std::size_t(nval_) + 14 + std::size_t(e) * std::size_t(L)];
-        // '(f13.6,1x,NNN(f13.5,1x))'
+        // profile_format = '(f13.6,1x,000(f13.5,1x))' with (12:14) = I3.3 max_ts_level overwrites "00(":
+        // '(f13.6,1x,0NNNf13.5,1x))', the values with no blank between them (the last 1x writes nothing)
         std::string line = ff::F(hours_[t], 13, 6) + " ";
-        for (int k = 0; k < L; ++k) line += (k ? " " : "") + ff::F(v[k], 13, 5);
+        for (int k = 0; k < L; ++k) line += ff::F(v[k], 13, 5);
         f << line << "\n";
       }
     }
