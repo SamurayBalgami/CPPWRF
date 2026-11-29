@@ -208,6 +208,8 @@ class DomainRunner {
 #ifdef CPPWRF_HAVE_NETCDF
   std::unique_ptr<WrfHistory> wrfout_;
   std::unique_ptr<TimeSeries> ts_;  // output.tslist: the time series at the tslist stations
+  long ts_step_ = -1;               // the step the time series last sampled (after_solve in a nest run, else after_step)
+  void sample_time_series(long n);
 #endif
 };
 

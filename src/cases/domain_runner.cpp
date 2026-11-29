@@ -1292,10 +1292,17 @@ void DomainRunner::init_time_series() {
   ts_ = std::make_unique<TimeSeries>(o, d);
 }
 
+// med_after_solve_io: calc_ts at the step's end, before the nests' steps and their feedback (a nest run: after_solve;
+// one domain: after_step, nothing between)
+void DomainRunner::sample_time_series(long n) {
+  if (!ts_ || ts_step_ == n) return;
+  ts_step_ = n;
+  ts_->sample(*m_.st, *m_.base, m_.suite.get(), m_.rk && m_.rk->physics() ? &m_.rk->physics()->rainnc : nullptr,
+              double(wrf_time::minutes<real>(elapsed(n))));
+}
+
 void DomainRunner::after_solve(long n) {
-  if (ts_)  // med_after_solve_io: calc_ts at the step's end
-    ts_->sample(*m_.st, *m_.base, m_.suite.get(), m_.rk && m_.rk->physics() ? &m_.rk->physics()->rainnc : nullptr,
-                double(wrf_time::minutes<real>(elapsed(n))));
+  sample_time_series(n);
 #ifdef CPPWRF_HAVE_NETCDF
   if (write_wrfout_ && wrfout_ && (hist_due(n) || n == m_.nsteps || rst_due(n) || restart_files_due(n) || aux3_due(n)))
     wrfout_->after_solve(n);
@@ -1448,6 +1455,7 @@ void DomainRunner::write_restart_by_parent(bool wrfrst) {
 bool DomainRunner::after_step(long n) {
   step_time += std::chrono::duration<double>(std::chrono::steady_clock::now() - step_start_).count();
   if (m_.adapt) m_.advance_clock();
+  sample_time_series(n);
   if (wrf_timing_) {  // integrate: "main: time <current time> on domain <I3>" after the solve
     char what[96];
     std::snprintf(what, sizeof what, "main: time %s on domain %3d",
