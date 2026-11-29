@@ -1037,6 +1037,33 @@ bool DomainRunner::start() {
       throw std::runtime_error("phys.auxhist3_interval with time.adaptive is not supported (the auxhist3 alarm by time "
                                "is not ported)");
   }
+  // the other auxiliary history streams: output.auxhistN (io_form_auxhistN = 2) every output.auxhistN_interval
+  // minutes from the start (22: z_lev_diags, 23: p_lev_diags; the streams of these diagnostics only)
+  struct AuxKey {
+    int stream;
+    const char *on, *interval;
+  };
+  for (const AuxKey& ak : {AuxKey{22, "output.auxhist22", "output.auxhist22_interval"},
+                           AuxKey{23, "output.auxhist23", "output.auxhist23_interval"}}) {
+    const int s = ak.stream;
+    const std::string k = ak.on;
+    if (!cfg_.get_bool(ak.on, false)) continue;
+    const long mins = cfg_.get_int(ak.interval, 0);
+    const double st = double(mins) * 60.0 / g.dt;
+    if (mins <= 0 || st != std::floor(st))
+      throw std::runtime_error(k + "_interval must be > 0 and a multiple of time.dt (minutes)");
+    if (!write_wrfout_) throw std::runtime_error(k + " needs output.format = wrfout or both");
+    if (m_.adapt) throw std::runtime_error(k + " with time.adaptive is not supported");
+    if (domain_tag_ != "d01" || cfg_.get_int("domains.max_dom", 1) > 1)
+      throw std::runtime_error(k + " in a nested run is not supported");
+    if (tile::tiled() || tile::count() > 1) throw std::runtime_error(k + " with run.tiles or run.ranks is not supported");
+    if (!m_.suite) throw std::runtime_error(k + " needs the column physics (phy_prep's p_hyd, p_hyd_w)");
+    auxh_.push_back({s, std::lround(st)});
+  }
+  if ((cfg_.get_int("diags.p_lev_diags", 0) == 1) != std::any_of(auxh_.begin(), auxh_.end(), [](const AuxHist& a) { return a.stream == 23; }))
+    throw std::runtime_error("diags.p_lev_diags = 1 goes with output.auxhist23 (WRF: auxhist23_interval and io_form_auxhist23)");
+  if ((cfg_.get_int("diags.z_lev_diags", 0) == 1) != std::any_of(auxh_.begin(), auxh_.end(), [](const AuxHist& a) { return a.stream == 22; }))
+    throw std::runtime_error("diags.z_lev_diags = 1 goes with output.auxhist22 (WRF: auxhist22_interval and io_form_auxhist22)");
 
   if (g.dt <= 0.0) throw std::runtime_error("time.dt must be > 0 (got " + std::to_string(g.dt) + ")");
   if (g.nx <= 0) throw std::runtime_error("grid.nx must be > 0 (got " + std::to_string(g.nx) + ")");
@@ -1123,6 +1150,8 @@ bool DomainRunner::start() {
   native_rst_prev_ = -1.0;
   native_rst_iv_same_ = true;
 #ifdef CPPWRF_HAVE_NETCDF
+  if (!restart_file.empty() && !auxh_.empty())
+    throw std::runtime_error("output.auxhist22 / auxhist23 (z_lev_diags, p_lev_diags) in a resumed run are not supported");
   if (!restart_file.empty()) {
     load_restart_file(restart_file);
     if (wrfout_)
@@ -1260,7 +1289,7 @@ void DomainRunner::wrf_timing_line(const std::string& what, std::chrono::steady_
 
 void DomainRunner::after_solve(long n) {
 #ifdef CPPWRF_HAVE_NETCDF
-  if (write_wrfout_ && wrfout_ && (hist_due(n) || n == m_.nsteps || rst_due(n) || restart_files_due(n) || aux3_due(n)))
+  if (write_wrfout_ && wrfout_ && (hist_due(n) || n == m_.nsteps || rst_due(n) || restart_files_due(n) || aux_due(n)))
     wrfout_->after_solve(n);
   else if (wrfout_ && wrfout_->move_build()) wrfout_->move_track(n);  // moving nests: every step's th_phy_m_t0
 #else
@@ -1309,14 +1338,14 @@ void DomainRunner::before_step(long n) {
 #endif
   if (m_.adapt) adapt_before_step(n);
 #ifdef CPPWRF_HAVE_NETCDF
-  if (write_wrfout_ && wrfout_ && (hist_due(n) || n == m_.nsteps || rst_due(n) || restart_files_due(n) || aux3_due(n)))
+  if (write_wrfout_ && wrfout_ && (hist_due(n) || n == m_.nsteps || rst_due(n) || restart_files_due(n) || aux_due(n)))
     wrfout_->before_step(n);
 #endif
   if (pending_ >= 0) {  // deferred frame of the previous step (set_defer_output)
     const long p = pending_;
     pending_ = -1;
     if (p % diag_iv_ == 0) do_diag(p);
-    if (p % out_iv_ == 0 || hist_due(p) || aux3_due(p)) do_snap(p);
+    if (p % out_iv_ == 0 || hist_due(p) || aux_due(p)) do_snap(p);
   }
   step_start_ = std::chrono::steady_clock::now();
   // solve_em: restart_flag = Is_alarm_tstep(restart alarm) (PrevRingTime + interval <= CurrTime + dt), i.e. the
@@ -1387,7 +1416,7 @@ void DomainRunner::read_aux4(long s) {
 
 bool DomainRunner::reads_state(long n) const {
   if (m_.adapt || n == m_.nsteps || (nonfinite_every_step_ && !nonfinite_seen_)) return true;
-  if (n % diag_iv_ == 0 || n % out_iv_ == 0 || hist_due(n) || aux3_due(n)) return true;
+  if (n % diag_iv_ == 0 || n % out_iv_ == 0 || hist_due(n) || aux_due(n)) return true;
 #ifdef CPPWRF_HAVE_NETCDF
   if (rst_due(n) || restart_files_due(n)) return true;
 #endif
@@ -1426,12 +1455,12 @@ bool DomainRunner::after_step(long n) {
       if (nonfinite(n, r)) return false;
     }
   }
-  if (defer_output_ && !last && (n % diag_iv_ == 0 || n % out_iv_ == 0 || hist_due(n) || aux3_due(n))) {
+  if (defer_output_ && !last && (n % diag_iv_ == 0 || n % out_iv_ == 0 || hist_due(n) || aux_due(n))) {
     pending_ = n;
   } else if (n % diag_iv_ == 0 || last) {
     if (!do_diag(n)) return false;
   }
-  if ((n % out_iv_ == 0 || hist_due(n) || aux3_due(n) || last) && pending_ != n) {
+  if ((n % out_iv_ == 0 || hist_due(n) || aux_due(n) || last) && pending_ != n) {
     do_snap(n);
   }
 #ifdef CPPWRF_HAVE_NETCDF
@@ -1534,7 +1563,9 @@ void DomainRunner::last_solve_io(long n) {
 #ifdef CPPWRF_HAVE_NETCDF
   if (!defer_output_ || n == m_.nsteps || !wrfout_) return;
   const bool hist = write_wrfout_ && hist_due(n), aux3 = aux3_write_ && aux3_due(n);
-  if (!hist && !aux3) return;
+  bool other = false;
+  for (const AuxHist& a : auxh_) other = other || auxh_due(a, n);
+  if (!hist && !aux3 && !other) return;
   wrfout_->set_exact_time(elapsed(n), m_.adapt != nullptr);
   if (hist) {
     const auto t = std::chrono::steady_clock::now();
@@ -1544,6 +1575,21 @@ void DomainRunner::last_solve_io(long n) {
   if (aux3) {
     const auto t = std::chrono::steady_clock::now();
     wrfout_->write_auxhist3(n, time_s(n));
+    if (wrf_timing_) wrf_timing_line(writing(wrfout_->last_path(), domain_tag_), t);
+  }
+  write_auxh(n);
+#else
+  (void)n;
+#endif
+}
+
+void DomainRunner::write_auxh(long n) {
+#ifdef CPPWRF_HAVE_NETCDF
+  if (!wrfout_) return;
+  for (const AuxHist& a : auxh_) {  // med_hist_out: the streams in order after the history and auxhist3
+    if (!(n == 0 || auxh_due(a, n))) continue;
+    const auto t = std::chrono::steady_clock::now();
+    wrfout_->write_auxhist(a.stream, n, time_s(n));
     if (wrf_timing_) wrf_timing_line(writing(wrfout_->last_path(), domain_tag_), t);
   }
 #else
@@ -1575,6 +1621,7 @@ void DomainRunner::do_snap(long n) {
     wrfout_->write_auxhist3(n, time_s(n));
     if (wrf_timing_) wrf_timing_line(writing(wrfout_->last_path(), domain_tag_), t);
   }
+  write_auxh(n);
 #endif
 }
 
@@ -1662,6 +1709,7 @@ void DomainRunner::do_restart(long n, bool ring, bool wrfrst) {
   } else if (wrfout_ && wrfrst) {
     wrfout_->set_exact_time(elapsed(n), false);
     wrfout_->set_auxhist3_alarm(double(aux3_iv_) * m_.g.dt, double(aux3_ref_) * m_.g.dt);
+    for (const AuxHist& a : auxh_) wrfout_->set_auxhist_alarm(a.stream, double(a.iv) * m_.g.dt, 0.0);
     wrfout_->write_restart(n, n * m_.g.dt, double(hist_iv_) * m_.g.dt, double(hist_ref_) * m_.g.dt,
                            double(rst_secs_to_ring(n, true)), aux4_first_s_);
   }

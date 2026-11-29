@@ -118,6 +118,25 @@ CASES = [
      f"{WR}/run_NWP1_r8/wrfout_d01_2026-10-12_00:00:00", 3600,
      {v: 0.0 for v in ("U", "W", "THM", "QV", "REFL_10CM", "WSPD10MAX", "UP_HELI_MAX", "W_UP_MAX", "W_DN_MAX",
                        "W_MEAN", "GRPL_MAX", "REFD_MAX", "HAIL_MAXK1", "HAIL_MAX2D")}),
+    # PL1 / PL2 = P4 with p_lev_diags = 1 (module_diag_pld.F on auxhist23: U_PL ... Q_PL; PL1 7 levels, hydrostatic
+    # pressure, missing below the ground, every 10 min; PL2 6 levels with one below every column, total pressure,
+    # extrapolated below the ground, p_lev_missing -888, every 20 min, 2 frames per file, +:h:23:T2,PSFC,U10);
+    # ZL1 / ZL2 = P4 with z_lev_diags = 1 (module_diag_zld.F on auxhist22; ZL1 6 heights above sea level every 10 min,
+    # ZL2 4 heights above the ground (negative) and 2 above sea level, z_lev_missing -777, every 30 min, one frame per
+    # file, auxhist22_outname zlev_d<domain>_<date>); WRF r8, the auxhist files compared as the wrfout files
+    *[(f"real_{n.lower()}_r8_fp64_cpu_1h", "cpu_dp", "configs/real_p4_r8.ini",
+       ["run.run_time=3600", f"real.dir={WR}/run_{n}_r8", "output.out_interval=10", "output.diag_interval=10"] + extra,
+       f"{WR}/run_{n}_r8/wrfout_d01_2026-10-12_00:00:00", 3600, {"U": 0.0, "W": 0.0, "THM": 0.0, "QV": 0.0})
+      for n, extra in (
+          ("PL1", ["diags.p_lev_diags=1", "diags.press_levels=100000,92500,85000,70000,50000,30000,20000",
+                   "output.auxhist23=true", "output.auxhist23_interval=10"]),
+          ("PL2", ["diags.p_lev_diags=1", "diags.press_levels=101000,95000,85000,60000,40000,10000",
+                   "diags.use_tot_or_hyd_p=1", "diags.extrap_below_grnd=2", "diags.p_lev_missing=-888",
+                   "output.auxhist23=true", "output.auxhist23_interval=20"]),
+          ("ZL1", ["diags.z_lev_diags=1", "diags.z_levels=250,500,1000,2000,5000,10000", "output.auxhist22=true",
+                   "output.auxhist22_interval=10"]),
+          ("ZL2", ["diags.z_lev_diags=1", "diags.z_levels=-2,-10,-100,-500,1500,3000", "diags.z_lev_missing=-777",
+                   "output.auxhist22=true", "output.auxhist22_interval=30"]))],
     ("real_radt_r8_fp64_cpu", "cpu_dp", "configs/real_radt_r8.ini", [],
      f"{WR}/run_RADT_r8/steps/wrfout_d01_2026-10-12_00:00:00", 180,
      {v: 0.0 for v in ("U", "W", "THM", "QV", "QRAIN", "QSNOW", "QGRAUP", "REFL_10CM")}),
@@ -183,6 +202,15 @@ STATUS = [
      'P4 with output_diagnostics = 1, auxhist3_interval 3 min (the auxhist3 files T2MIN ... RAINNCVSTD '
      'compared as wrfout)',
      '3 min, 1 h, 1 h restarted at 30 min'),
+    ('PL1 / PL2',
+     'P4 with p_lev_diags = 1 (the auxhist23 files U_PL ... Q_PL compared as wrfout): 7 levels every 10 min '
+     '(hydrostatic pressure, missing below the ground) / 6 levels every 20 min (total pressure, extrap_below_grnd 2, '
+     'p_lev_missing -888, 2 frames per file, T2, PSFC, U10 added by iofields_filename)',
+     '1 h'),
+    ('ZL1 / ZL2',
+     'P4 with z_lev_diags = 1 (the auxhist22 files U_ZL ... P_ZL): 6 heights above sea level every 10 min / 4 above '
+     'the ground and 2 above sea level every 30 min (z_lev_missing -777, 1 frame per file, auxhist22_outname)',
+     '1 h'),
     ('C01',
      "P6 with the aerosol-aware Thompson (mp_physics 28, aer_init_opt 0: thompson_init's QNWFA / QNIFA "
      'profiles and QNWFA2D emission)',
@@ -231,6 +259,10 @@ DATA = {
     'real_radw_r8_fp64_cpu_1h': 'suite_data.tar,port_a10_data.tar',
     'real_nwp1_r8_fp64_cpu_1h': 'v17out_data.tar',
     'real_nwp1_r8_fp64_cuda_1h': 'v17out_data.tar',
+    'real_pl1_r8_fp64_cpu_1h': 'v17pz_data.tar',
+    'real_pl2_r8_fp64_cpu_1h': 'v17pz_data.tar',
+    'real_zl1_r8_fp64_cpu_1h': 'v17pz_data.tar',
+    'real_zl2_r8_fp64_cpu_1h': 'v17pz_data.tar',
     'real_radw_r8_fp64_cuda_1h': 'suite_data.tar,port_a10_data.tar',
     'real_radt_r8_fp64_cpu': 'port_a06_data.tar,port_c01_data.tar,port_a10_data.tar',
     'real_radt_r8_fp64_cpu_1h': 'port_a06_data.tar,port_c01_data.tar,port_a10_data.tar',

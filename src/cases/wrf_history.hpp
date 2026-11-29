@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "cases/model.hpp"
+#include "cases/plz_diags.hpp"
 #include "core/wrf_time.hpp"
 #include "io/config.hpp"
 #include "phys/driver/phy_prep.hpp"
@@ -34,10 +35,13 @@ class WrfHistory {
   ~WrfHistory();
   // one history frame at model time time_sec after the start (step = WRF's itimestep)
   void write(long step, double time_sec);
-  // one frame of the auxhist3 stream (med_hist_out(AUXHIST3_ALARM): auxhist3_outname, frames_per_auxhist3)
-  void write_auxhist3(long step, double time_sec);
-  // AUXHIST3_ALARM for the restart files (alarm 4): its interval and a time it rang, in seconds (interval 0: none)
-  void set_auxhist3_alarm(double interval_s, double ref_s) { aux3_iv_s_ = interval_s; aux3_ref_s_ = ref_s; }
+  // one frame of the auxiliary history stream N (med_hist_out(AUXHISTN_ALARM): auxhistN_outname, frames_per_auxhistN;
+  // the variables of stream h:N, Registry and iofields_filename)
+  void write_auxhist(int stream, long step, double time_sec);
+  void write_auxhist3(long step, double time_sec) { write_auxhist(3, step, time_sec); }
+  // AUXHISTN_ALARM for the restart files (alarm N + 1): its interval and a time it rang, in seconds (interval 0: none)
+  void set_auxhist_alarm(int stream, double interval_s, double ref_s);
+  void set_auxhist3_alarm(double interval_s, double ref_s) { set_auxhist_alarm(3, interval_s, ref_s); }
   // grid_fdda: AUXINPUT10_ALARM for the restart files (alarm 36): its interval, a time it rang and its StopTime, in
   // seconds since the simulation start (interval 0: none; stop < 0: none)
   void set_auxinput10_alarm(double interval_s, double ref_s, double stop_s) {
@@ -176,7 +180,7 @@ class WrfHistory {
 
   const Model& m_;
   std::string unverified_;  // io::tier_attribute of the configuration (empty: every option verified)
-  std::string out_dir_, domain_tag_, start_date_, wrfinput_, hist_outname_, rst_outname_, last_path_, hist_path_, aux3_path_;
+  std::string out_dir_, domain_tag_, start_date_, wrfinput_, hist_outname_, rst_outname_, last_path_, hist_path_;
   std::vector<const Field2*> f2_;
   std::vector<const Field3*> f3_;
   std::unique_ptr<wrf_io::Namelist> nl_;
@@ -185,10 +189,17 @@ class WrfHistory {
   std::unique_ptr<wrf_io::WrfConfig> wc_;
   std::unique_ptr<wrf_io::StreamFile> file_;
   int frames_per_outfile_ = 10;
-  std::unique_ptr<wrf_io::StreamFile> aux3_file_;
-  std::string aux3_outname_;
-  int frames_per_aux3_ = 999999;
-  double aux3_iv_s_ = 0, aux3_ref_s_ = 0;
+  struct AuxStream {  // an auxiliary history stream: its open file, name, frames per file and alarm
+    std::unique_ptr<wrf_io::StreamFile> file;
+    std::string path;
+    double iv_s = 0, ref_s = 0;
+  };
+  std::map<int, AuxStream> aux_;
+  // p_lev_diags / z_lev_diags (cases/plz_diags.hpp): the fields of the frame's step, computed at its first read
+  PlzOptions plz_;
+  long plz_step_ = -2;
+  std::map<std::string, std::vector<double>> plz_out_;
+  bool plz_value(const std::string& name, std::size_t n, std::vector<double>& out);
   int jrep_ = 1;  // output rows per model row: 2 for ideal x-z runs (ny = 1)
   double auxinput4_interval_s_ = 0;  // sst_update: the AUXINPUT4 alarm
   int rst_ringing_ = 1;  // set_restart_ringing
