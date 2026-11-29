@@ -11,6 +11,13 @@ resumes across versions from WRF's wrfrst files.
 - P3 (mp_physics = 50, 51) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8d8: TH_OLD / QV_OLD fed back and
   smoothed with the state (Registry rusd), the other P3 scalars as before (suite cases P3N3, P3N3R, P3NCN3). The FP32
   build refuses P3 on nests (no real*4 reference).
+- The Purdue Lin microphysics (mp_physics = 2, WRF 4.8.0 module_mp_lin.F: lin_et_al, clphy1d, satadj; its
+  sub-stepped fall of rain, snow, graupel and cloud ice, the Lin / Rutledge-Hobbs processes, the saturation
+  adjustment, RAINNC / SNOWNC / GRAUPELNC / SR), identical to WRF -r8 in CPU FP64 and to WRF real*4 in CPU FP32 (suite
+  cases L4, L4R restarted at 30 min, and L4 in FP32; column test tests/phys/mp_lin against WRF's compiled lin_et_al in
+  both precisions), and on two-way nests in CPU FP64 (LINN3, LINN3R; the FP32 build refuses Lin nests: no real*4
+  reference); CUDA twins of the cases. Real data only; do_radar_ref = 1 (refl10cm_lin, DOUBLE PRECISION, quad in
+  a -r8 WRF), nwp_diagnostics, progn = 1, the MYNN and ACM2 PBL schemes (not proven) and the ideal cases are refused.
 - The aerosol-aware Thompson (mp_physics = 28) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8d8: the nest's
   QNWFA, QNIFA, QNBCA and QNWFA2D / QNIFA2D interpolated from the parent where wrfinput_d0N has none (thompson_init
   then keeps them), fed back with the other scalars (suite cases TAN3, TAN3R). The FP32 build refuses it on nests (no

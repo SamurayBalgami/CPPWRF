@@ -480,13 +480,13 @@ class TestValidationAndWarnings(unittest.TestCase):
         text = """
         &time_control /
         &domains time_step = 60 /
-        &physics mp_physics = 2 /
+        &physics mp_physics = 5 /
         &dynamics /
         """
         nml = parse_namelist(real_case(text))
         t = WrfTranslator(nml)
         t.translate()
-        self.assertTrue(any("mp_physics = 2" in e for e in t.errors), t.errors)
+        self.assertTrue(any("mp_physics = 5" in e for e in t.errors), t.errors)
 
     def test_unsupported_diff_opt(self):
         text = """
@@ -1001,6 +1001,48 @@ class TestValidationAndWarnings(unittest.TestCase):
                                                    "&physics mp_physics = 4 /\n")), override_case="quarter_ss")
         t.translate()
         self.assertIn("mp_physics = 4 (WSM5) is supported for real-data runs only", " ".join(t.errors))
+
+    def test_lin(self):
+        # mp_physics = 2 (module_mp_lin.F; verified: suite cases L4, LINN3): moist qv qc qr qi qs qg (Registry
+        # package linscheme); nests: FP64 only (a warning); not ported: do_radar_ref = 1 (refl10cm_lin;
+        # nwp_diagnostics = 1 sets it), the ideal cases, progn = 1, MYNN and ACM2 (not proven)
+        def tr(extra="", tc="", case=real_case, doms="&domains time_step = 60 /"):
+            t = WrfTranslator(parse_namelist(case(f"""
+            &time_control {tc}/
+            {doms}
+            &physics mp_physics = 2, sf_sfclay_physics = 1, sf_surface_physics = 2, bl_pbl_physics = 1,
+                     cu_physics = 1, ra_lw_physics = 4, ra_sw_physics = 4{extra} /
+            &dynamics /
+            """)))
+            gen = t.translate()
+            return t, gen
+        t, g = tr()
+        self.assertEqual(t.errors, [])
+        self.assertEqual(g["moist"]["species"], "qv,qc,qr,qi,qs,qg")
+        self.assertEqual(g["phys"]["mp_physics"], 2)
+        self.assertFalse(any("verification tier" in w for w in t.warnings))
+        for kw, msg in (({"extra": ", do_radar_ref = 1"}, "do_radar_ref = 1 (or nwp_diagnostics = 1, which sets it) "
+                         "with mp_physics = 2"),
+                        ({"tc": "nwp_diagnostics = 1, history_interval = 60 "}, "with mp_physics = 2 (Lin's"),
+                        ({"extra": ", progn = 1"}, "progn"),
+                        ({"extra": ", bl_pbl_physics = 5, sf_sfclay_physics = 5"},
+                         "bl_pbl_physics = 5 (MYNN) with mp_physics = 2 (Lin) is not supported"),
+                        ({"extra": ", bl_pbl_physics = 7"},
+                         "bl_pbl_physics = 7 (ACM2) with mp_physics = 2 (Lin) is not supported")):
+            t, _ = tr(**kw)
+            self.assertIn(msg, " ".join(t.errors), kw)
+        doms = ("&domains time_step = 60, max_dom = 2, e_we = 100, 61, e_sn = 100, 61, e_vert = 45, 45,"
+                " parent_id = 0, 1, i_parent_start = 1, 30, j_parent_start = 1, 30,"
+                " parent_grid_ratio = 1, 3, parent_time_step_ratio = 1, 3 /\n")
+        t = WrfTranslator(parse_namelist(real_case(f"&time_control /\n{doms}&physics mp_physics = 2, 2 /\n")))
+        t.translate()
+        self.assertFalse(any("Lin" in e for e in t.errors), t.errors)
+        self.assertTrue(any("mp_physics = 2 (Lin) with nests: CPPWRF matches WRF in FP64 only" in w
+                            for w in t.warnings), t.warnings)
+        t = WrfTranslator(parse_namelist(complete("&time_control /\n&domains time_step = 6 /\n"
+                                                   "&physics mp_physics = 2 /\n")), override_case="quarter_ss")
+        t.translate()
+        self.assertIn("mp_physics = 2 (Lin) is supported for real-data runs only", " ".join(t.errors))
 
     def test_wdm6(self):
         # mp_physics = 16 (module_mp_wdm6.F): moist qv qc qr qi qs qg, scalars qnn qnc qnr (Registry package

@@ -426,6 +426,7 @@ SUPPORTED_OPTIONS = {
     "mp_physics": {
         0: "None / off",
         1: "Kessler warm-rain",
+        2: "Purdue Lin (nests: FP64 only)",
         3: "WSM3 3-class simple ice",
         4: "WSM5 5-class single-moment",
         6: "WSM6 6-class single-moment",
@@ -2333,6 +2334,8 @@ class WrfTranslator:
                 sections["moist"]["species"] = "qv,qc,qr,qi,qs,qg,qh,qndrop,qnr,qni,qns,qng,qnh,qnn,qvolg,qvolh"
             elif mp_physics == 6:
                 sections["moist"]["species"] = "qv, qc, qr, qi, qs, qg" if not has_physics_suite else "qv,qc,qr,qi,qs,qg"
+            elif mp_physics == 2:  # Registry package linscheme: moist qv, qc, qr, qi, qs, qg
+                sections["moist"]["species"] = "qv,qc,qr,qi,qs,qg"
             elif mp_physics == 4:  # Registry package wsm5scheme: moist qv, qc, qr, qi, qs
                 sections["moist"]["species"] = "qv,qc,qr,qi,qs"
             elif mp_physics == 3:  # wsm3scheme: qv, qc (cloud water or ice), qr (rain or snow)
@@ -2353,6 +2356,8 @@ class WrfTranslator:
             if mp_physics in (3, 4):
                 self.error(f"WRF mp_physics = {mp_physics} (WSM{5 if mp_physics == 4 else 3}) is supported for "
                            f"real-data runs only.")
+            if mp_physics == 2:
+                self.error("WRF mp_physics = 2 (Lin) is supported for real-data runs only.")
             if mp_physics in (14, 16):
                 self.error(f"WRF mp_physics = {mp_physics} (WDM{5 if mp_physics == 14 else 6}) is supported for "
                            f"real-data runs only.")
@@ -2467,6 +2472,18 @@ class WrfTranslator:
                     sections["phys"]["ccn_conc"] = ccn
             elif ccn != 1.0e8:
                 self.notice(f"Option &physics.ccn_conc = {ccn}: no effect without WDM (mp_physics 14 / 16).")
+            # Lin (module_mp_lin.F): refl10cm_lin computes in DOUBLE PRECISION (REAL*16 in a plain -r8 build): not
+            # ported (do_radar_ref = 1, also set by nwp_diagnostics = 1); proven in suite cases L4 and LINN3
+            if mp_physics == 2:
+                if (self.get_opt("physics", "do_radar_ref", 0) == 1 or
+                        self.get_opt("time_control", "nwp_diagnostics", 0) == 1):
+                    self.error("WRF do_radar_ref = 1 (or nwp_diagnostics = 1, which sets it) with mp_physics = 2 "
+                               "(Lin's refl10cm_lin) is not supported by CPPWRF.")
+                if self._max_dom > 1:
+                    # the nest functions of the Lin species (qv ... qg, RAINNC, SNOWNC, GRAUPELNC) are WSM6's; proven
+                    # in FP64 (suite cases LINN3, LINN3R)
+                    self.warn("WRF mp_physics = 2 (Lin) with nests: CPPWRF matches WRF in FP64 only (the FP32 build "
+                              "refuses it: no real*4 reference).")
             if mp_physics in (3, 4) and self.get_opt("physics", "do_radar_ref", 0) == 1:
                 self.error(f"WRF do_radar_ref = 1 with mp_physics = {mp_physics} (WSM{5 if mp_physics == 4 else 3}) "
                            f"is not supported by CPPWRF.")
@@ -2778,6 +2795,9 @@ class WrfTranslator:
                     if bl_pbl == 5 and mp_physics == 28:
                         self.error("WRF bl_pbl_physics = 5 with mp_physics = 28 (MYNN mixing of the aerosols, "
                                    "bl_mynn_mixaerosols) is not supported by CPPWRF.")
+                    elif bl_pbl == 5 and mp_physics == 2:
+                        self.error("WRF bl_pbl_physics = 5 (MYNN) with mp_physics = 2 (Lin) is not supported by CPPWRF "
+                                   "(not proven against WRF).")
                     elif bl_pbl == 5 and mp_physics not in (4, 6, 8, 10, 14, 16, 17, 18):
                         self.error("WRF bl_pbl_physics = 5 needs a microphysics with qc, qi and qs (mp_physics 4, 6, "
                                    "8, 10, 14, 16, 17 or 18): WRF passes the MYNN-EDMF an uninitialised snow content "
@@ -2800,7 +2820,10 @@ class WrfTranslator:
                 if bl_pbl == 7 and sf_sfclay not in (1, 7):
                     self.error("WRF bl_pbl_physics = 7 (ACM2) needs sf_sfclay_physics = 1 or 7 "
                                "(module_physics_init: use sfclay or pxsfc scheme for this pbl option).")
-                if bl_pbl == 7 and mp_physics not in (4, 6, 8, 10, 14, 16, 17, 18, 28, 50, 51):
+                if bl_pbl == 7 and mp_physics == 2:
+                    self.error("WRF bl_pbl_physics = 7 (ACM2) with mp_physics = 2 (Lin) is not supported by CPPWRF "
+                               "(not proven against WRF).")
+                elif bl_pbl == 7 and mp_physics not in (4, 6, 8, 10, 14, 16, 17, 18, 28, 50, 51):
                     self.error("WRF bl_pbl_physics = 7 (ACM2) needs a microphysics with qc and qi (mp_physics 4, 6, 8, "
                                "10, 14, 16, 17, 18, 28, 50 or 51): WRF stops without qc and reads an absent qi "
                                "otherwise.")
@@ -2945,13 +2968,13 @@ class WrfTranslator:
                 self.notice(f"Option &physics.icloud_bl = {icb}: no effect without MYNN PBL (bl_pbl_physics = 5).")
 
         # module_pbl_driver: scalar_pblmix > 0 mixes the 4-D scalars (Thompson's QNI, QNR, ...) with exch_h in
-        # diff4d after the PBL scheme (not ported; mp_physics 0, 1, 3, 4 and 6 have no 4-D scalars); MYNN turns it
+        # diff4d after the PBL scheme (not ported; mp_physics 0, 1, 2, 3, 4 and 6 have no 4-D scalars); MYNN turns it
         # off (check_a_mundo:2515-2530)
         scalar_pblmix = self.get_opt_list("physics", "scalar_pblmix")[:max(1, self._max_dom)]
         if any(isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 for v in scalar_pblmix):
             if bl_pbl == 5:
                 self.notice("--- WARNING: MYNN is set to mix scalars, turning off scalar_pblmix")
-            elif bl_pbl != 0 and mp_physics not in (0, 1, 3, 4, 6):
+            elif bl_pbl != 0 and mp_physics not in (0, 1, 2, 3, 4, 6):
                 self.error("WRF scalar_pblmix = 1 (PBL mixing of the number concentrations with diff4d) is not "
                            "supported by CPPWRF.")
             else:

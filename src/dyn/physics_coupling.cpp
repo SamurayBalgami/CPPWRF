@@ -183,9 +183,10 @@ PhysicsCoupling::PhysicsCoupling(const Grid& g, const PhysicsParams& p)
       th_phy(g, Stagger::M, "th_phy"), rho(g, Stagger::M, "rho"), pii(g, Stagger::M, "pii"), z(g, Stagger::M, "z"),
       dz8w(g, Stagger::M, "dz8w"), qv_diabatic(g, Stagger::M, "qv_diabatic"), qc_diabatic(g, Stagger::M, "qc_diabatic"),
       p_phy(g, Stagger::M, "p_phy") {
-  if (p_.mp_physics != 0 && p_.mp_physics != 1 && p_.mp_physics != 3 && p_.mp_physics != 4 && p_.mp_physics != 6 &&
-      p_.mp_physics != 8 && p_.mp_physics != 10 && p_.mp_physics != 28 && !p3() && !wdm() && !nssl())
-    throw std::runtime_error("phys.mp_physics must be 0, 1, 3, 4, 6, 8, 10, 14, 16, 18, 28, 50 or 51");
+  if (p_.mp_physics != 0 && p_.mp_physics != 1 && p_.mp_physics != 2 && p_.mp_physics != 3 && p_.mp_physics != 4 &&
+      p_.mp_physics != 6 && p_.mp_physics != 8 && p_.mp_physics != 10 && p_.mp_physics != 28 && !p3() && !wdm() &&
+      !nssl())
+    throw std::runtime_error("phys.mp_physics must be 0, 1, 2, 3, 4, 6, 8, 10, 14, 16, 18, 28, 50 or 51");
   if (p_.mp_physics == 1) check_limit("Kessler", "nz", g.nz, phys::kessler::kMaxLevels);
   if (p_.do_radar_ref != 0 && p_.do_radar_ref != 1) throw std::runtime_error("phys.do_radar_ref must be 0 or 1");
   if (p_.microp_re || p3()) {  // phy_init: background values RE_QC_BG, RE_QI_BG, RE_QS_BG (has_reqc etc.)
@@ -228,6 +229,18 @@ PhysicsCoupling::PhysicsCoupling(const Grid& g, const PhysicsParams& p)
       radar_ = std::make_shared<const phys::radar::RadarDeviceTables<real>>(phys::radar::radar_init<real>(
           wp_.pi * wp_.denr / real(6.), real(3.), real(0.), wp_.pi * wp_.dens / real(6.), real(3.), real(0.),
           wp_.pi * wp_.deng / real(6.), real(3.), real(0.)));
+  }
+  if (p_.mp_physics == 2) {  // Purdue Lin (module_mp_lin.F; no init routine: clphy1d's set-up, once)
+    check_limit("Lin", "nz", g.nz, phys::lin::kMaxLevels);
+    if (p_.do_radar_ref != 0)
+      throw std::runtime_error("phys.do_radar_ref = 1 with mp_physics = 2 is not ported (Lin's refl10cm_lin computes "
+                               "in DOUBLE PRECISION, REAL*16 in WRF's -r8 build)");
+    snownc = Field2(g, Stagger::M, "snownc");
+    snowncv = Field2(g, Stagger::M, "snowncv");
+    graupelnc = Field2(g, Stagger::M, "graupelnc");
+    graupelncv = Field2(g, Stagger::M, "graupelncv");
+    sr = Field2(g, Stagger::M, "sr");
+    lin_ = phys::lin::lin_params<real>();
   }
   if (p_.mp_physics == 3 || p_.mp_physics == 4) {  // WSM3 / WSM5: phy_init's wsm3init / wsm5init, once
     check_limit(p_.mp_physics == 3 ? "WSM3" : "WSM5", "nz", g.nz, phys::wsm5::kMaxLevels);
@@ -337,6 +350,8 @@ PhysicsCoupling::PhysicsCoupling(const Grid& g, const PhysicsParams& p)
 void PhysicsCoupling::step(State& s, const BaseState& b, real dt) {
   if (p_.mp_physics == 0) return;
   if (s.P_QV < 0 || s.P_QC < 0 || s.P_QR < 0) throw std::runtime_error("microphysics needs qv, qc, qr");
+  if (p_.mp_physics == 2 && (s.P_QI < 0 || s.P_QS < 0 || s.P_QG < 0))
+    throw std::runtime_error("mp_physics = 2 (Lin) needs qv, qc, qr, qi, qs, qg");
   if (p_.mp_physics == 4 && (s.P_QI < 0 || s.P_QS < 0))
     throw std::runtime_error("mp_physics = 4 (WSM5) needs qv, qc, qr, qi, qs");
   if (p_.mp_physics == 6 && (s.P_QI < 0 || s.P_QS < 0 || s.P_QG < 0))
@@ -398,7 +413,26 @@ void PhysicsCoupling::step(State& s, const BaseState& b, real dt) {
     const tile::Whole whole;  // every point of the allocation, the halo too
     parallel_for(Range3D{L.wi0, L.wi1, L.wj0, L.wj1, 0, 1}, [=] CPPWRF_HD(int i, int j, int) { v(i, j) = real(0); });
   }
-  if (p_.mp_physics == 4) {
+  if (p_.mp_physics == 2) {
+    // debug (CPPWRF_VM_DUMP): Lin inputs and outputs, for a replay through WRF's lin_et_al
+    vmdump::dump("vm_mp_in", 1, {&th_phy, &qv, &s.q_2[s.P_QC], &s.q_2[s.P_QR], &s.q_2[s.P_QI], &s.q_2[s.P_QS],
+                                 &s.q_2[s.P_QG], &rho, &pii, &p_phy, &z, &dz8w},
+                 {&rainnc, &rainncv, &snownc, &snowncv, &graupelnc, &graupelncv, &sr});
+    auto lin = [&](auto nl) {
+      column_for(mp_cols, phys::lin::LinKernel<real, decltype(nl)::value>{
+                              lin_, dt, g.nz, th_phy.view(), qv.view(), s.q_2[s.P_QC].view(), s.q_2[s.P_QR].view(),
+                              s.q_2[s.P_QI].view(), s.q_2[s.P_QS].view(), s.q_2[s.P_QG].view(), rho.cview(),
+                              pii.cview(), p_phy.cview(), z.cview(), dz8w.cview(), b.ht.view(), rainnc.view(),
+                              rainncv.view(), snownc.view(), snowncv.view(), graupelnc.view(), graupelncv.view(),
+                              sr.view()});
+    };
+    if (g.nz <= 48) lin(std::integral_constant<int, 48>{});
+    else if (g.nz <= 64) lin(std::integral_constant<int, 64>{});
+    else lin(std::integral_constant<int, phys::lin::kMaxLevels>{});
+    vmdump::dump("vm_mp_out", 1, {&th_phy, &qv, &s.q_2[s.P_QC], &s.q_2[s.P_QR], &s.q_2[s.P_QI], &s.q_2[s.P_QS],
+                                  &s.q_2[s.P_QG]},
+                 {&rainnc, &rainncv, &snownc, &snowncv, &graupelnc, &graupelncv, &sr});
+  } else if (p_.mp_physics == 4) {
     // debug (CPPWRF_VM_DUMP): WSM5 inputs and outputs, for a replay through WRF's wsm5
     vmdump::dump("vm_mp_in", 1, {&th_phy, &qv, &s.q_2[s.P_QC], &s.q_2[s.P_QR], &s.q_2[s.P_QI], &s.q_2[s.P_QS], &rho,
                                  &pii, &p_phy, &dz8w},

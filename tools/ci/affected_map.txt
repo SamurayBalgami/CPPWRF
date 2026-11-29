@@ -43,6 +43,7 @@ licenses/**                          docs
 
 # --- microphysics (dyn/physics_coupling.cpp dispatch)
 src/phys/mp_kessler/**               mp_physics=1
+src/phys/mp_lin/**                   mp_physics=2
 src/phys/mp_wsm3/**                  mp_physics=3
 src/phys/mp_wsm5/**                  mp_physics=4
 src/phys/mp_wsm6/**                  mp_physics=6

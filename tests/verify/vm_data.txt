@@ -201,4 +201,7 @@ v17out_data.tar
 v17pz_data.tar
 # tslist time series (TS1 / TS2: WRF r8's runs with P4's inputs, tables, namelist and tslist; feat/V17TS)
 v17ts_data.tar
+# the Purdue Lin microphysics (L4 / L4R: WRF r8's run from P4's inputs, wrfrst at 30 min; L4 FP32: WRF real*4 from
+# run_P4_cpu_sp's; LINN3: N3 with Lin, r8; feat/V17LIN)
+v17lin_data.tar
 # not here: the slow cases' data (gcp_run.sh --slow --data ...,long_data.tar,long72_data.tar,long72n3_data.tar)

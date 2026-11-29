@@ -1161,6 +1161,9 @@ int run_nested(const io::Config& root_cfg, const std::string& out_dir) {
                                "FP64 only (no real*4 reference)");
     if (mp == 18)  // NSSL: the scalars' nest interpolation and feedback with the hail species are not proven
       throw std::runtime_error(sp.tag + ": phys.mp_physics = 18 (NSSL) with nests is not ported");
+    if (mp == 2 && std::is_same_v<real, float>)  // Lin on nests: proven in FP64 (suite case LINN3), no real*4 one
+      throw std::runtime_error(sp.tag + ": phys.mp_physics = 2 (Lin) with nests is supported in FP64 only (no real*4 "
+                               "reference)");
     // the UCM's and the terrain options' nest fields (tr_urb2d..., utype_urb2d; start_em's CTOPO / CTOPO2 from
     // topo_wind, which the reset to 1 after the initial feedback assumes 0) are not ported; WRF gives every domain
     // the innermost domain's sf_urban_physics (check_a_mundo)

@@ -5,6 +5,8 @@
 #                 Noah-MP, the dycore and the nests)
 #   WRF_R8D8_DIR  -r8 with -fdefault-double-8: wrf_r8d8.exe (Thompson, MYNN, Grell-Freitas-Li, New Tiedtke; their
 #                 DOUBLE PRECISION locals are REAL*16 in a plain -r8 build)
+#   WRF_R4_DIR    real*4 (no promotion): wrf_r4.exe, the FP32 references (column tests that also check the FP32
+#                 build: Lin)
 # No WRF source is compiled by a test: the drivers call the build's objects (main/libwrflib.a). WRF's vectorised
 # loops call glibc libmvec; its 2-lane log and log10 take an approximate reciprocal (rcpps) whose bits differ between
 # Intel and AMD CPUs, so the drivers get them from tests/phys/libmvec_intel.cpp (libmvec's code with Intel's rcpps,
@@ -15,7 +17,7 @@
 #
 # The test scripts add ${CPPWRF_VENDOR_DEF} to their own g++ / nvcc commands.
 #
-#   wrf_need r8|r8d8         sets W to the build directory; exits 77 (ctest: skipped) when it is not set
+#   wrf_need r8|r8d8|r4      sets W to the build directory; exits 77 (ctest: skipped) when it is not set
 #   wrf_fortran OUT SRC...   compiles the test's driver SRC with W's PROMOTION (configure.wrf) and W's modules and
 #                            links it to W's libwrflib.a and WRF's external libraries
 
@@ -30,13 +32,17 @@ case ${CPPWRF_LIBMVEC_VENDOR:-intel} in
 esac
 
 wrf_need() {
+  local var
   case $1 in
-    r8) W=${WRF_DIR:-} ;;
-    r8d8) W=${WRF_R8D8_DIR:-} ;;
-    *) echo "wrf_need: r8 or r8d8" >&2; exit 2 ;;
+    r8) var=WRF_DIR ;;
+    r8d8) var=WRF_R8D8_DIR ;;
+    r4) var=WRF_R4_DIR ;;
+    *) echo "wrf_need: r8, r8d8 or r4" >&2; exit 2 ;;
   esac
+  W=${!var:-}
+  WRF_KIND=$1
   if [ -z "$W" ]; then
-    echo "SKIP: set $([ "$1" = r8 ] && echo WRF_DIR || echo WRF_R8D8_DIR) to a WRF v4.8.0 -$1 build"
+    echo "SKIP: set $var to a WRF v4.8.0 $1 build"
     exit 77
   fi
   [ -f "$W/main/libwrflib.a" ] && [ -f "$W/configure.wrf" ] || { echo "no WRF build in $W"; exit 1; }
@@ -47,7 +53,11 @@ wrf_fortran() {
   local out=$1; shift
   local promo nclib mvec
   promo=$(sed -n 's/^PROMOTION *= *//p' "$W/configure.wrf")
-  case $promo in -fdefault-real-8*) ;; *) echo "unexpected PROMOTION '$promo' in $W/configure.wrf"; exit 1 ;; esac
+  if [ "${WRF_KIND:-r8}" = r4 ]; then  # real*4: configure.wrf comments the promotion out
+    case $promo in '#'*|'') promo= ;; *) echo "unexpected PROMOTION '$promo' in the real*4 build $W"; exit 1 ;; esac
+  else
+    case $promo in -fdefault-real-8*) ;; *) echo "unexpected PROMOTION '$promo' in $W/configure.wrf"; exit 1 ;; esac
+  fi
   nclib=$(nf-config --flibs 2>/dev/null || echo "-L${NETCDF:-/usr}/lib -lnetcdff -lnetcdf")
   mvec=$out.libmvec_intel.o  # WRF's calls of _ZGVbN2v_log / _ZGVbN2v_log10 bind to this object, not to libmvec
   # shellcheck disable=SC2086
