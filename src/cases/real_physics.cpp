@@ -877,9 +877,9 @@ void phy_init_after_feedback(const io::Config& cfg, Model& m) {
   if (!m.suite) return;
   phys::driver::PhysicsSuite& su = *m.suite;
   const phys::driver::SuiteOptions& o = su.options();
-  if (o.sf_surface_physics == 3 || o.sf_surface_physics == 4 || su.urb_ || su.lake_)  // not ported for nests (refused)
-    throw std::runtime_error("phy_init after the nest feedback: RUC, Noah-MP, the UCM and the lake model are not ported "
-                             "for nests");
+  if (o.sf_surface_physics == 3 || su.urb_ || su.lake_)  // not ported for nests (refused)
+    throw std::runtime_error("phy_init after the nest feedback: RUC, the UCM and the lake model are not ported for "
+                             "nests");
   // the model keeps no LU_INDEX of its own (IVGTYP stands for it below): Noah's NLCD40 remapping of IVGTYP (23, 25 ->
   // 24, init_real_physics) would give landuse_init other categories than WRF's fed-back LU_INDEX
   if (o.sf_surface_physics == 2 && o.mminlu == "NLCD40")
@@ -940,6 +940,9 @@ void phy_init_after_feedback(const io::Config& cfg, Model& m) {
       }
     put2(su.snoalb, snoalb);
   }
+  // bl_init's NoahmpWRFinit (not a restart) on the fed-back SNOW, SNOWH, CANWAT, ISLTYP, IVGTYP, TSLB, SMOIS, SH2O,
+  // TSK, TMN, XICE: the Noah-MP state of every point again (FNDSNOWH as at the start)
+  if (o.sf_surface_physics == 4) su.init_noahmp(in.has("SNOWH"));
 }
 
 // dyn_em/start_em.F:1007-1101 for a moved nest (share/mediation_nest_move.F:264-271, WRF dmpar): set_tiles with

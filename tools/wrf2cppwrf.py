@@ -3514,8 +3514,11 @@ class WrfTranslator:
                 self.error(f"Nested domains (max_dom = {max_dom}) are only supported for real-data cases (got '{case_name}').")
 
             if 4 in self.get_opt_list("physics", "sf_surface_physics")[:max_dom]:
-                # wrf.exe 4.8.0 aborts in the nest run's first history output (heap corruption in open_w_dataset)
-                self.error("WRF sf_surface_physics = 4 (Noah-MP) with nests is not supported: WRF 4.8.0 aborts.")
+                # stock wrf.exe 4.8.0 -r8 aborts at the nest's start (interp_mask_field on the INTEGER cropcat, pgsxy,
+                # IRNUM*); CPPWRF FP64 matches WRF with the Registry fix (interp_fcni / copy_fcni), docs/STATUS.md
+                self.warn("WRF sf_surface_physics = 4 (Noah-MP) with nests: stock WRF 4.8.0 -r8 aborts at the nest's "
+                          "start (Registry bug of the Noah-MP integer fields' nest interpolation); CPPWRF matches WRF "
+                          "with that fix, in FP64 only (the FP32 build refuses Noah-MP nests: no real*4 reference).")
             if 3 in self.get_opt_list("physics", "sf_surface_physics")[:max_dom]:
                 self.error("WRF sf_surface_physics = 3 (RUC) with nests is not supported by CPPWRF.")
 

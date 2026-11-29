@@ -8,6 +8,11 @@ resumes across versions from WRF's wrfrst files.
 ## Unreleased
 
 ### Added
+- Noah-MP (sf_surface_physics = 4) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8 with the Registry fix of
+  the Noah-MP integer fields' nest interpolation (cropcat, pgsxy, IRNUMSI / MI / FI with interp_fcni / copy_fcni;
+  stock -r8 aborts at the nest's start with heap corruption): the nest's Noah-MP init, the feedback of the Noah-MP
+  state, NoahmpWRFinit on the parent after the feedback and the restart (suite cases NMPN3, NMPN3R). The FP32 build
+  refuses Noah-MP nests (no real*4 reference case).
 - Pressure- and height-level diagnostics: p_lev_diags = 1 (module_diag_pld.F: U_PL, V_PL, T_PL, RH_PL, GHT_PL, S_PL,
   TD_PL, Q_PL at press_levels; use_tot_or_hyd_p, extrap_below_grnd, p_lev_missing) on the auxhist23 stream and
   z_lev_diags = 1 (module_diag_zld.F: U_ZL ... P_ZL at z_levels, negative = above the ground; z_lev_missing) on

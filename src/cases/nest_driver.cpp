@@ -552,11 +552,18 @@ std::vector<NestDomainSpec> parse_nest_specs(const io::Config& root_cfg) {
     }
   }
 
-  // Noah-MP with nests: WRF 4.8.0 aborts in the nest run's history output (heap corruption in open_w_dataset)
-  for (const std::string& k : root_cfg.keys())
-    if ((k == "phys.sf_surface_physics" || (k.size() > 18 && k.compare(k.size() - 18, 18, "sf_surface_physics") == 0)) &&
-        root_cfg.get_int(k, 0) == 4)
-      throw std::runtime_error("nested runs with Noah-MP (sf_surface_physics = 4) are not supported: WRF 4.8.0 aborts");
+  // Noah-MP with nests: stock WRF 4.8.0 -r8 aborts at the nest's start (med_nest_initial's interp_mask_field writes
+  // the INTEGER cropcat, pgsxy, IRNUMSI / MI / FI through a REAL dummy: 8 bytes a point into 4-byte integers). The
+  // FP64 build matches WRF with the Registry fix (interp_fcni / copy_fcni for those fields, docs/STATUS.md). Stock
+  // real*4 passes them through the same REAL arguments (4 bytes: no overrun; with opt_crop = opt_irr = 0 its wrfout
+  // and wrfrst equal the fixed build's); the FP32 build has no real*4 reference case and refuses
+  if (std::is_same_v<real, float>)
+    for (const std::string& k : root_cfg.keys())
+      if ((k == "phys.sf_surface_physics" || (k.size() > 18 && k.compare(k.size() - 18, 18, "sf_surface_physics") == 0)) &&
+          root_cfg.get_int(k, 0) == 4)
+        throw std::runtime_error("nested runs with Noah-MP (sf_surface_physics = 4) are supported in FP64 only (the "
+                                 "FP64 build matches WRF 4.8.0 with the Registry fix of the Noah-MP integer fields' nest "
+                                 "interpolation; no real*4 reference)");
   // RUC LSM with nests: the nest interpolation / feedback of the ruclsmscheme fields is not ported
   for (const std::string& k : root_cfg.keys())
     if ((k == "phys.sf_surface_physics" || (k.size() > 18 && k.compare(k.size() - 18, 18, "sf_surface_physics") == 0)) &&

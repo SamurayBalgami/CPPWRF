@@ -1535,11 +1535,14 @@ class TestValidationAndWarnings(unittest.TestCase):
         self.assertTrue(any("e_vert" in x for x in e), e)
         self.assertTrue(any("smooth_option = 5" in x for x in e), e)
 
-        # 4. Noah-MP with nests: wrf.exe 4.8.0 aborts
+        # 4. Noah-MP with nests: translated (FP64 against WRF with the Registry fix of the Noah-MP integer fields'
+        # nest interpolation, stock -r8 aborts) with a warning that names the FP32 refusal
         t = WrfTranslator(parse_namelist(complete(base.format(e_we=121, e_vert=45, i_start=40, extra="") +
                                                   "&physics sf_surface_physics = 4, 4, sf_sfclay_physics = 1, 1 /\n")))
-        t.translate()
-        self.assertTrue(any("Noah-MP" in x for x in t.errors), t.errors)
+        out = t.translate()
+        self.assertEqual(t.errors, [])
+        self.assertEqual(out["phys"]["sf_surface_physics"], 4)
+        self.assertTrue(any("Noah-MP" in x and "FP64 only" in x for x in t.warnings), t.warnings)
 
 
 class TestWrfNamelistSemantics(unittest.TestCase):
