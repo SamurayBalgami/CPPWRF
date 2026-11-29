@@ -465,11 +465,13 @@ void PhysicsSuite::spectral_nudging(const dyn::State& s, const dyn::BaseState& b
               f.if_zfac_uv, f.k_zfac_uv, f.dk_zfac_uv, f.if_zfac_t, f.k_zfac_t, f.dk_zfac_t, f.if_zfac_ph,
               f.k_zfac_ph, f.dk_zfac_ph, f.if_zfac_q, f.k_zfac_q, f.dk_zfac_q, f.ktrop, nz};
   const SnGrid d{p.dif.get(), p.nxf, p.nyf};
-  float* scr = p.scratch.get();
+  // the FFT buffers hold FFTPACK5's real(kind=4) values (Buffers of real: at least as many bytes as needed)
+  auto f32 = [](const Buffer& buf) { return reinterpret_cast<float*>(buf.get()); };
+  float* scr = f32(p.scratch);
   const Range3D mr{0, nx, 0, ny, 0, nz};
   auto filter = [&]() {  // spectral_nudging_filter_3dx, then _3dy (the levels of the variable: nz each)
-    column_for(Range2D{0, ny, 0, nz}, KSnFilter{d, scr, p.wsave_x.get(), p.nxf, f.xwavenum, ny, true});
-    column_for(Range2D{0, nx, 0, nz}, KSnFilter{d, scr, p.wsave_y.get(), p.nyf, f.ywavenum, nx, false});
+    column_for(Range2D{0, ny, 0, nz}, KSnFilter{d, scr, f32(p.wsave_x), p.nxf, f.xwavenum, ny, true});
+    column_for(Range2D{0, nx, 0, nz}, KSnFilter{d, scr, f32(p.wsave_y), p.nyf, f.ywavenum, nx, false});
   };
   auto one = [&](int var, const Field3& old_a, const Field3& new_a, const Field3& model, Field3& ten, real g) {
     parallel_for(mr, KSnDif{d, old_a.cview(), new_a.cview(), model.cview(), coef, var == 2});
