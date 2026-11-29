@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Nesting: N1 (one-way), N2 / N2S1 / N2S2 (two-way, smoothers), N3 (two-way with the P4 physics), NMPN3 (N3 with
-Noah-MP), TAN3 (N3 with the aerosol-aware Thompson), P3N3 (N3 with P3), RUCN3 (N3 with RUC), UCN3 (N3 with the UCM), LKN3 (N3 with the lake model), NSN3 (N3 with NSSL), D6N3 / D5N3 (N3 with WDM6 / WDM5).
+Noah-MP), TAN3 (N3 with the aerosol-aware Thompson), P3N3 (N3 with P3), RUCN3 (N3 with RUC), UCN3 (N3 with the UCM), LKN3 (N3 with the lake model), NSN3 (N3 with NSSL), D6N3 / D5N3 (N3 with WDM6 / WDM5), TWN3 / TW2N3 (N3 with topo_wind).
 
 CASES: see tests/verify/cases/__init__.py."""
 from cases.common import WR  # noqa: F401
@@ -43,6 +43,14 @@ _WDV = ("U", "W", "THM", "QV", "QCLOUD", "QRAIN", "QICE", "QSNOW", "QGRAUP", "QN
 def _wd(run, steps, mp):
     d = f"{WR}/run_{run}_r8" + ("/steps" if steps else "")
     return ["real.dir=" + d, "phys.table_dir=" + d] + mp
+
+
+_TWV = ("U", "V", "W", "THM", "QV", "TSK", "HFX", "LH", "UST", "PBLH", "U10", "V10")
+
+
+def _tw(run, steps, tw):
+    d = f"{WR}/run_{run}_r8" + ("/steps" if steps else "")
+    return ["real.dir=" + d, "phys.table_dir=" + d, f"phys.topo_wind={tw}"]
 
 
 _TAV = ("U", "W", "THM", "QV", "QCLOUD", "QNCLOUD", "QNWFA", "QNIFA", "QNWFA2D")
@@ -258,6 +266,25 @@ CASES = [
     ("real_d6cn3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _wd("D6CN3", True, _D6 + ["phys.ccn_conc=3.e8"]),
      {d: f"{WR}/run_D6CN3_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
      {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _WDV}),
+    # TWN3 / TWN3R / TW2N3 = N3 with topo_wind 1 (the inputs' VAR_SSO = VAR**2, GOT_VAR_SSO = 1) / 2 on both domains:
+    # start_em's CTOPO / CTOPO2 on the nest's blended terrain and on the parent's fed-back one, CTOPO / CTOPO2 fed back
+    # after every parent step; 3 parent steps / 1 h, TWN3R restarted at 30 min. Reference WRF-4.8.0-r8 (wrfref
+    # v17topn, v17topn_data.tar run_TWN3_r8 / run_TW2N3_r8)
+    ("real_twn3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _tw("TWN3", True, 1),
+     {d: f"{WR}/run_TWN3_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _TWV}),
+    ("real_twn3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _tw("TWN3", False, 1),
+     {d: f"{WR}/run_TWN3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _TWV}),
+    ("real_twn3r_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _tw("TWN3", False, 1) + ["suite.restart_at=1800"],
+     {d: f"{WR}/run_TWN3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _TWV}),
+    ("real_tw2n3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _tw("TW2N3", True, 2),
+     {d: f"{WR}/run_TW2N3_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _TWV}),
+    ("real_tw2n3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _tw("TW2N3", False, 2),
+     {d: f"{WR}/run_TW2N3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _TWV}),
 ]
 
 # the rows of docs/STATUS.md's table of the CPU FP64 cases (wrf_suite.py --status-table): case, configuration,
@@ -278,6 +305,7 @@ STATUS = [
     ('NSN3 / NSN3R', 'N3 with the NSSL 2-moment microphysics (mp_physics 18) on both domains; NSN3R restarted at 30 min', '3 parent steps, 1 h'),
     ('D6N3 / D6N3R / D5N3', 'N3 with WDM6 / WDM5 (mp_physics 16 / 14) on both domains; D6N3R restarted at 30 min', '3 parent steps, 1 h'),
     ('D6HN3 / D6CN3', 'D6N3 with hail_opt 1 / ccn_conc 3e8', '3 parent steps'),
+    ('TWN3 / TWN3R / TW2N3', 'N3 with topo_wind 1 (VAR_SSO = VAR**2) / 2 on both domains; TWN3R restarted at 30 min', '3 parent steps, 1 h'),
 ]
 
 # the data tars (tests/verify/vm_data.txt) each case reads, in that file's order (tests/verify/case_data.py
@@ -332,4 +360,9 @@ DATA = {
     'real_d5n3_r8_fp64_cpu_1h': 'v17wdmn_data.tar',
     'real_d6hn3_r8_fp64_cpu': 'v17wdmo_data.tar',
     'real_d6cn3_r8_fp64_cpu': 'v17wdmo_data.tar',
+    'real_twn3_r8_fp64_cpu': 'v17topn_data.tar',
+    'real_twn3_r8_fp64_cpu_1h': 'v17topn_data.tar',
+    'real_twn3r_r8_fp64_cpu_1h': 'v17topn_data.tar',
+    'real_tw2n3_r8_fp64_cpu': 'v17topn_data.tar',
+    'real_tw2n3_r8_fp64_cpu_1h': 'v17topn_data.tar',
 }

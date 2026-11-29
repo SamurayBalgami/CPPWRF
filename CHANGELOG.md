@@ -8,6 +8,11 @@ resumes across versions from WRF's wrfrst files.
 ## Unreleased
 
 ### Added
+- YSU's topographic wind correction (topo_wind = 1, 2) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8:
+  start_em's CTOPO / CTOPO2 on the nest's blended terrain and on the parent's fed-back terrain, CTOPO / CTOPO2 fed
+  back after every parent step, restart (suite cases TWN3, TWN3R, TW2N3). Refused on nests: FP32 (no real*4
+  reference), topo_wind differing between the domains, decomposed runs; slope_rad / topo_shading stay unported on
+  nests.
 - WDM6 and WDM5 (mp_physics = 16, 14) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8: QNCCN / QNCLOUD /
   QNRAIN interpolated, fed back and smoothed as the other scalars, the nest's QNCCN boundaries from the parent,
   restart (suite cases D6N3, D6N3R, D5N3; hail_opt 1 and ccn_conc: D6HN3, D6CN3). The FP32 build refuses WDM on nests (no real*4 reference).

@@ -87,6 +87,9 @@ void init_real_physics(const io::Config& cfg, Model& m);
 // med_nest_initial's start_domain(parent) after the feedback at the parent's first step: phy_init again on the
 // fed-back fields (landuse_init, TSK_SAVE, XICEM, Noah's SNOALB without rdmaxalb), on this worker's patch
 void phy_init_after_feedback(const io::Config& cfg, Model& m);
+// start_em's terrain part (not a restart) again: CTOPO / CTOPO2 (topo_wind) and the slope / shading arrays from the
+// domain's current HT (a nest's blended terrain, a parent's fed-back one) and XLAND
+void phy_init_topo(const io::Config& cfg, Model& m);
 // start_em's phy_init on a moved nest's new points (grid%moved, set_tiles with imask_nostag; strip at the domain's
 // points j * nx + i, lu_index the nest's moved LU_INDEX there); the physics options it is ported for, others throw.
 // Returns landuse_init's THC at the domain's points (valid on the strip).

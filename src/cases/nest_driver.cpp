@@ -1014,8 +1014,9 @@ void med_nest_initial(const io::Config& parent_cfg, Model& parent,
     med_nest_feedback(parent, child, child_spec);
   }
 
-  // 6. start_domain(child) with press_adj = true
+  // 6. start_domain(child) with press_adj = true; start_em's terrain part on the blended terrain (topo_wind)
   recompute_start_domain(child_spec.cfg, child, &ht_fine);
+  phy_init_topo(child_spec.cfg, child);
 
   // 7. start_domain(parent) with press_adj = false
   {
@@ -1254,9 +1255,13 @@ int run_nested(const io::Config& root_cfg, const std::string& out_dir) {
         (std::is_same_v<real, float> || sp.cfg.get_int("phys.use_wudapt_lcz", 0) != 0))
       throw std::runtime_error(sp.tag + ": phys.sf_urban_physics with nests is supported in FP64 without "
                                "use_wudapt_lcz only");
-    if (sp.cfg.get_int("phys.topo_wind", 0) != 0 || sp.cfg.get_int("phys.slope_rad", 0) != 0 ||
-        sp.cfg.get_int("phys.topo_shading", 0) != 0)
-      throw std::runtime_error(sp.tag + ": phys.topo_wind / slope_rad / topo_shading with nests are not supported");
+    // topo_wind on nests: proven in FP64 (suite cases TWN3, TW2N3: start_em's CTOPO / CTOPO2 on the nest's blended
+    // and the parent's fed-back terrain); slope_rad / topo_shading (the nest's HT_SHAD boundary from the parent) are
+    // not ported
+    if (sp.cfg.get_int("phys.slope_rad", 0) != 0 || sp.cfg.get_int("phys.topo_shading", 0) != 0)
+      throw std::runtime_error(sp.tag + ": phys.slope_rad / topo_shading with nests are not supported");
+    if (sp.cfg.get_int("phys.topo_wind", 0) != 0 && std::is_same_v<real, float>)
+      throw std::runtime_error(sp.tag + ": phys.topo_wind with nests is supported in FP64 only (no real*4 reference)");
   }
   // module_configure.F / module_check_a_mundo.F: every domain runs one mp_physics (WRF takes the innermost
   // domain's), sf_surface_physics, sf_sfclay_physics, ra_lw_physics and ra_sw_physics; a nest's cu_physics and
@@ -1504,7 +1509,8 @@ int run_nested(const io::Config& root_cfg, const std::string& out_dir) {
       if (doms[i].runner->history()) doms[i].runner->history()->phy_init_after_feedback();
     }
 #endif
-    if (doms[i].model.suite) {
+    // (topo_wind /= 0: phy_init_after_feedback's phy_init_topo set them from the fed-back terrain)
+    if (doms[i].model.suite && doms[i].model.suite->options().topo_wind == 0) {
       doms[i].model.suite->ctopo.fill_host([](int, int, int) { return 1.0; });
       doms[i].model.suite->ctopo2.fill_host([](int, int, int) { return 1.0; });
     }

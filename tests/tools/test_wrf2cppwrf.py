@@ -1782,8 +1782,18 @@ class TestWrfNamelistSemantics(unittest.TestCase):
                            ("topo_shading = 2", "topo_shading = [2]")):
             errs = self.errors(complete(noah.replace("&physics ", "&physics " + extra + ", ")))
             self.assertTrue(any(msg in e for e in errs), (extra, errs))
-        errs = self.errors(complete(self.NEST + "&physics topo_wind = 1, 1 /\n"))
-        self.assertTrue(any("with nests" in e for e in errs), errs)
+        # nests: topo_wind the same on every domain translates with the FP64-only warning; differing values (also a
+        # nest without an entry: 0) and slope_rad / topo_shading are errors
+        t = WrfTranslator(parse_namelist(complete(self.NEST + "&physics topo_wind = 1, 1 /\n")))
+        t.translate()
+        self.assertFalse(any("topo_wind" in e for e in t.errors), t.errors)
+        self.assertTrue(any("topo_wind with nests" in x and "FP64 only" in x for x in t.warnings), t.warnings)
+        for phys, msg in (("topo_wind = 1", "differing between the domains"),
+                          ("topo_wind = 2, 1", "differing between the domains"),
+                          ("slope_rad = 1, 1", "slope_rad / topo_shading with nests"),
+                          ("topo_shading = 1, 1", "slope_rad / topo_shading with nests")):
+            errs = self.errors(complete(self.NEST + f"&physics {phys} /\n"))
+            self.assertTrue(any(msg in e for e in errs), (phys, errs))
         ad = noah.replace("&physics ", "&physics slope_rad = 1, ").replace("&domains ", "&domains use_adaptive_time_step = .true., ")
         self.assertTrue(any("use_adaptive_time_step are not" in e for e in self.errors(complete(ad))))
 
