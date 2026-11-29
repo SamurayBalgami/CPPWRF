@@ -65,6 +65,27 @@ CASES = [
      ["run.run_time=3600", "real.dir=" + f"{WR}/run_P4_cpu_sp", "output.out_interval=10", "output.diag_interval=10"],
      f"{WR}/run_P4_cpu_sp/wrfout_d01_2026-10-12_00:00:00", 3600,
      {"U": 0.0, "W": 0.0, "THM": 0.0, "QV": 0.0, "QCLOUD": 0.0, "QRAIN": 0.0, "QICE": 0.0}),
+    # TS1 / TS2 = P4 1 h with the tslist time series (PREFIX.d01.TS and the profiles compared byte for byte): TS1 seven
+    # stations by LAT LON (one outside the domain, max_ts_locs 8), TS2 five by I J (two at the corners) with
+    # max_ts_level 20, tslist_unstagger_winds and ts_buf_size 7
+    ("real_ts1_r8_fp64_cpu_1h", "cpu_dp", "configs/real_p4_r8.ini",
+     ["run.run_time=3600", "real.dir=" + f"{WR}/run_TS1_r8", "output.out_interval=10", "output.diag_interval=10",
+      "output.tslist=" + f"{WR}/run_TS1_r8/tslist", "output.max_ts_locs=8"],
+     f"{WR}/run_TS1_r8/wrfout_d01_2026-10-12_00:00:00", 3600, {"U": 0.0, "W": 0.0, "THM": 0.0, "QV": 0.0}),
+    ("real_ts1_r8_fp64_cuda_1h", "cuda_dp", "configs/real_p4_r8.ini",
+     ["run.run_time=3600", "real.dir=" + f"{WR}/run_TS1_r8", "output.out_interval=10", "output.diag_interval=10",
+      "output.tslist=" + f"{WR}/run_TS1_r8/tslist", "output.max_ts_locs=8"],
+     f"{WR}/run_TS1_r8/wrfout_d01_2026-10-12_00:00:00", 3600, {"U": 0.0, "W": 0.0, "THM": 0.0, "QV": 0.0}),
+    ("real_ts2_r8_fp64_cpu_1h", "cpu_dp", "configs/real_p4_r8.ini",
+     ["run.run_time=3600", "real.dir=" + f"{WR}/run_TS2_r8", "output.out_interval=10", "output.diag_interval=10",
+      "output.tslist=" + f"{WR}/run_TS2_r8/tslist", "output.max_ts_level=20", "output.tslist_unstagger_winds=true",
+      "output.ts_buf_size=7"],
+     f"{WR}/run_TS2_r8/wrfout_d01_2026-10-12_00:00:00", 3600, {"U": 0.0, "W": 0.0, "THM": 0.0, "QV": 0.0}),
+    ("real_ts2_r8_fp64_cuda_1h", "cuda_dp", "configs/real_p4_r8.ini",
+     ["run.run_time=3600", "real.dir=" + f"{WR}/run_TS2_r8", "output.out_interval=10", "output.diag_interval=10",
+      "output.tslist=" + f"{WR}/run_TS2_r8/tslist", "output.max_ts_level=20", "output.tslist_unstagger_winds=true",
+      "output.ts_buf_size=7"],
+     f"{WR}/run_TS2_r8/wrfout_d01_2026-10-12_00:00:00", 3600, {"U": 0.0, "W": 0.0, "THM": 0.0, "QV": 0.0}),
 ]
 
 # the rows of docs/STATUS.md's table of the CPU FP64 cases (wrf_suite.py --status-table): case, configuration,
@@ -96,4 +117,8 @@ DATA = {
     'real_p4_fp32_1h': 'port_fp32r4_data.tar',
     'real_p4_fp32_cpu': 'fp32id_data.tar',
     'real_p4_fp32_cpu_1h': 'fp32id_data.tar',
+    'real_ts1_r8_fp64_cpu_1h': 'v17ts_data.tar',
+    'real_ts1_r8_fp64_cuda_1h': 'v17ts_data.tar',
+    'real_ts2_r8_fp64_cpu_1h': 'v17ts_data.tar',
+    'real_ts2_r8_fp64_cuda_1h': 'v17ts_data.tar',
 }

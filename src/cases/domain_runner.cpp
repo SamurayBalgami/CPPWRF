@@ -1113,6 +1113,7 @@ bool DomainRunner::start() {
   // the non-finite check of every step (else on the diagnostic steps only, output.diag_interval)
   nonfinite_every_step_ = cfg_.get_bool("run.check_nonfinite_every_step", false);
   start_date_ = simulation_start();
+  init_time_series();
 
 #ifndef CPPWRF_HAVE_NETCDF
   if (write_wrfout_) {
@@ -1287,7 +1288,50 @@ void DomainRunner::wrf_timing_line(const std::string& what, std::chrono::steady_
   std::fflush(stdout);
 }
 
+// output.tslist (WRF's tslist file; wrf2cppwrf: the namelist directory's tslist): calc_ts_locations at the start
+void DomainRunner::init_time_series() {
+  TsOptions o;
+  o.tslist = cfg_.get_string("output.tslist", "");
+  if (o.tslist.empty()) return;
+  o.max_ts_locs = int(cfg_.get_int("output.max_ts_locs", 5));
+  o.ts_buf_size = int(cfg_.get_int("output.ts_buf_size", 200));
+  o.max_ts_level = int(cfg_.get_int("output.max_ts_level", 15));
+  o.unstagger = cfg_.get_bool("output.tslist_unstagger_winds", false);
+  if (o.ts_buf_size < 1) throw std::runtime_error("output.ts_buf_size must be >= 1");
+  if (tile::tiled() || tile::count() > 1)
+    throw std::runtime_error("output.tslist with run.tiles or run.ranks is not supported");
+  if (m_.xlat.empty() || !m_.suite)
+    throw std::runtime_error("output.tslist: the time series need a real-data run with the column physics");
+  TimeSeries::Domain d;
+  d.id = domain_tag_.size() == 3 && domain_tag_[0] == 'd' ? std::stoi(domain_tag_.substr(1)) : 1;
+  d.nx = m_.g.nx; d.ny = m_.g.ny; d.nz = m_.g.nz;
+  d.map_proj = m_.map_proj; d.truelat1 = m_.truelat1; d.truelat2 = m_.truelat2; d.stand_lon = m_.stand_lon;
+  d.dx = m_.g.dx;
+  d.xlat = m_.xlat; d.xlong = m_.xlong;
+  {
+    std::vector<real> h;
+    m_.base->ht.download(h);
+    const Layout& L = m_.base->ht.layout();
+    d.hgt.resize(std::size_t(d.nx) * std::size_t(d.ny));
+    for (int j = 0; j < d.ny; ++j)
+      for (int i = 0; i < d.nx; ++i) d.hgt[std::size_t(i) + std::size_t(j) * std::size_t(d.nx)] = double(h[L.index(i, j, 0)]);
+  }
+  d.start_date = start_date_;
+  d.out_dir = cfg_.get_string("output.wrf_dir", out_dir_);  // with the wrfout files (WRF: the run directory)
+  ts_ = std::make_unique<TimeSeries>(o, d);
+}
+
+// med_after_solve_io: calc_ts at the step's end, before the nests' steps and their feedback (a nest run: after_solve;
+// one domain: after_step, nothing between)
+void DomainRunner::sample_time_series(long n) {
+  if (!ts_ || ts_step_ == n) return;
+  ts_step_ = n;
+  ts_->sample(*m_.st, *m_.base, m_.suite.get(), m_.rk && m_.rk->physics() ? &m_.rk->physics()->rainnc : nullptr,
+              double(wrf_time::minutes<real>(elapsed(n))));
+}
+
 void DomainRunner::after_solve(long n) {
+  sample_time_series(n);
 #ifdef CPPWRF_HAVE_NETCDF
   if (write_wrfout_ && wrfout_ && (hist_due(n) || n == m_.nsteps || rst_due(n) || restart_files_due(n) || aux_due(n)))
     wrfout_->after_solve(n);
@@ -1440,6 +1484,7 @@ void DomainRunner::write_restart_by_parent(bool wrfrst) {
 bool DomainRunner::after_step(long n) {
   step_time += std::chrono::duration<double>(std::chrono::steady_clock::now() - step_start_).count();
   if (m_.adapt) m_.advance_clock();
+  sample_time_series(n);
   if (wrf_timing_) {  // integrate: "main: time <current time> on domain <I3>" after the solve
     char what[96];
     std::snprintf(what, sizeof what, "main: time %s on domain %3d",
@@ -1491,6 +1536,7 @@ bool DomainRunner::after_step(long n) {
 }
 
 void DomainRunner::finish() {
+  if (ts_) ts_->flush();  // write_ts at the end
 #ifdef CPPWRF_HAVE_NETCDF
   wrf_io::output_queue::drain();  // the queued records written (an error of the writer: its message)
 #endif

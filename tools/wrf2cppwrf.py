@@ -3826,13 +3826,23 @@ class WrfTranslator:
                 if any(v not in (1, None) for v in self.get_opt_list("domains", k)[:max(1, self._max_dom)]):
                     self.error(f"WRF {k} other than 1 is not supported for real-data runs.")
 
-        # check_a_mundo (wrf_tsin_exist): a file named tslist in wrf.exe's directory turns the time series on
-        # (process_time_series; the *.TS / *.UU ... files and max_ts_locs, ts_buf_size, ...): not ported
-        for ts_dir in {d for d in (self.real_dir, os.path.dirname(self.namelist_path) if self.namelist_path else None)
-                       if d}:
-            if os.path.isfile(os.path.join(ts_dir, "tslist")):
-                self.error(f"A tslist file in {ts_dir}: WRF's time series output (process_time_series) is not "
-                           "supported by CPPWRF.")
+        # check_a_mundo (wrf_tsin_exist): a file named tslist in wrf.exe's directory (the namelist's; else the real
+        # data's) turns the time series on (process_time_series = 1): [output] tslist and &domains max_ts_locs,
+        # ts_buf_size, max_ts_level, tslist_unstagger_winds
+        ts_dirs = [d for d in (os.path.dirname(self.namelist_path) if self.namelist_path else None, self.real_dir) if d]
+        ts_file = next((os.path.join(d, "tslist") for d in ts_dirs if os.path.isfile(os.path.join(d, "tslist"))), None)
+        if ts_file:
+            if case_name != "real":
+                self.error(f"A tslist file in {os.path.dirname(ts_file)}: time series of ideal cases are not supported "
+                           "by CPPWRF.")
+            else:
+                sections["output"]["tslist"] = os.path.abspath(ts_file)
+                for key, default in (("max_ts_locs", 5), ("ts_buf_size", 200), ("max_ts_level", 15)):
+                    v = self.get_opt("domains", key, default)
+                    if v != default:
+                        sections["output"][key] = v
+                if self.get_opt("domains", "tslist_unstagger_winds", False):
+                    sections["output"]["tslist_unstagger_winds"] = True
 
         # 15. Check for unused / ignored options
         wrf_groups = {g for g, _ in WRF_NAMELIST_OPTIONS}  # a group WRF does not read is not checked (WRF skips it)
