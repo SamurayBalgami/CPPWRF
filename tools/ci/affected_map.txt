@@ -98,6 +98,7 @@ src/phys/driver/pbl_driver.*         core each:bl_pbl_physics each:dyn.gwd_opt e
 src/phys/driver/surface_driver.*     core each:sf_sfclay_physics each:sf_surface_physics each:sf_urban_physics
 src/phys/driver/landuse_tables.*     core each:sf_surface_physics
 src/phys/driver/noah_ice.hpp         core each:sf_surface_physics
+src/phys/fdda/**                     cases:^real_sn[45]
 src/phys/driver/fdda_driver.*        core short:fdda.grid_fdda>=1
 src/phys/driver/**                   core
 src/phys/*                           core
