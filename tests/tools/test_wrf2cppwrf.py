@@ -2108,6 +2108,64 @@ class TestWrfNamelistSemantics(unittest.TestCase):
             t, sec = self.translate(self.NEST + f"&physics mp_physics = 2*6, {opt} /\n")
             self.assertTrue(any("bucket_mm / bucket_J / prec_acc_dt" in e for e in t.errors), opt)
 
+    def test_level_diagnostics(self):
+        # p_lev_diags = 1 / z_lev_diags = 1 (pld / zld) on auxhist23 / auxhist22: [diags] with the levels and the
+        # non-default options, [output] auxhistN and its interval (minutes); check_a_mundo's stop without the stream
+        one = ("&domains time_step = 60, dx = 15000, dy = 15000 /\n&bdy_control specified = .true. /\n"
+               "&physics mp_physics = 6, sf_sfclay_physics = 1, sf_surface_physics = 2, bl_pbl_physics = 1 /\n")
+
+        def run(tc, diags, text=one, fmt="wrfout"):
+            t = WrfTranslator(parse_namelist(complete(f"&time_control history_interval = 2*10, {tc} /\n&diags {diags} /\n" + text)),
+                              output_format=fmt)
+            return t, t.translate()
+        p_ok = "p_lev_diags = 1, num_press_levels = 3, press_levels = 85000, 50000, 20000, 10000"
+        tc23 = "auxhist23_interval = 10, io_form_auxhist23 = 2"
+        t, sec = run(tc23, p_ok)
+        self.assertEqual(t.errors, [])
+        self.assertEqual(sec["diags"], {"p_lev_diags": 1, "press_levels": "85000,50000,20000"})
+        self.assertEqual((sec["output"]["auxhist23"], sec["output"]["auxhist23_interval"]), (True, 10))
+        t, sec = run(tc23, p_ok + ", use_tot_or_hyd_p = 1, extrap_below_grnd = 2, p_lev_missing = -888.")
+        self.assertEqual(t.errors, [])
+        self.assertEqual((sec["diags"]["use_tot_or_hyd_p"], sec["diags"]["extrap_below_grnd"],
+                          sec["diags"]["p_lev_missing"]), (1, 2, -888.0))
+        z_ok = "z_lev_diags = 1, num_z_levels = 2, z_levels = -10, 1500, z_lev_missing = -777."
+        t, sec = run("auxhist22_interval = 30, io_form_auxhist22 = 2, auxhist22_outname = 'zlev_d<domain>_<date>'",
+                     z_ok)
+        self.assertEqual(t.errors, [])
+        self.assertEqual(sec["diags"], {"z_lev_diags": 1, "z_levels": "-10,1500", "z_lev_missing": -777.0})
+        self.assertEqual(sec["output"]["auxhist22_interval"], 30)
+        for tc, diags, err in (
+                ("io_form_auxhist23 = 2", p_ok, "requires auxhist23 file information"),
+                ("auxhist23_interval = 10", p_ok, "requires auxhist23 file information"),
+                (tc23.replace("= 2", "= 11"), p_ok, "io_form_auxhist23 = 11"),
+                (tc23 + ", auxhist23_interval_s = 30", p_ok, "auxhist23_interval_s"),
+                (tc23 + ", auxhist23_begin_m = 10", p_ok, "auxhist23_begin_m"),
+                (tc23.replace("= 10", "= 1"), p_ok, None),  # 1 min = 1 step: fine
+                (tc23, p_ok.replace("num_press_levels = 3", "num_press_levels = 5"), "num_press_levels"),
+                (tc23, p_ok + ", use_tot_or_hyd_p = 3", "use_tot_or_hyd_p = 3"),
+                (tc23, p_ok.replace("p_lev_diags = 1", "p_lev_diags = 2"), "p_lev_diags = 2"),
+                ("auxhist22_interval = 10, io_form_auxhist22 = 2", "z_lev_diags = 1, num_z_levels = 0", "num_z_levels"),
+                # another stream without the diagnostics is not ported
+                ("auxhist22_interval = 10, io_form_auxhist22 = 2", "", "auxhist22 output")):
+            t, _ = run(tc, diags)
+            if err is None:
+                self.assertEqual(t.errors, [], tc)
+            else:
+                self.assertTrue(any(err in e for e in t.errors), (tc, diags, t.errors))
+        # a 90 s interval of a 60 s step; native output; no column physics; a nest
+        t, _ = run(tc23, p_ok, text=one.replace("time_step = 60", "time_step = 40"))
+        self.assertEqual(t.errors, [])
+        t, _ = run(tc23.replace("= 10", "= 1"), p_ok, text=one.replace("time_step = 60", "time_step = 45"))
+        self.assertTrue(any("not a multiple of the time step" in e for e in t.errors), t.errors)
+        t, _ = run(tc23, p_ok, fmt="native")
+        self.assertTrue(any("needs --format wrfout" in e for e in t.errors), t.errors)
+        t, _ = run(tc23, p_ok, text=one.replace("sf_sfclay_physics = 1, sf_surface_physics = 2, bl_pbl_physics = 1", ""))
+        self.assertTrue(any("needs the column physics" in e for e in t.errors), t.errors)
+        t, _ = run("auxhist23_interval = 2*10, io_form_auxhist23 = 2", p_ok,
+                   text=self.NEST.replace("&time_control input_from_file = .true., .true. /\n", "") + "&physics mp_physics = 2*6, sf_sfclay_physics = 2*1, sf_surface_physics = 2*2, "
+                   "bl_pbl_physics = 2*1 /\n")
+        self.assertTrue(any("nested run" in e for e in t.errors), t.errors)
+
     def test_output_and_nwp_diagnostics(self):
         # output_diagnostics = 1 (clwrf_output_calc): every domain's auxhist3_interval (minutes; a domain without one
         # stops wrf.exe), the auxhist3 files with io_form_auxhist3 = 2 (wrfout format only); nwp_diagnostics = 1

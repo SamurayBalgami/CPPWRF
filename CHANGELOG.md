@@ -8,6 +8,13 @@ resumes across versions from WRF's wrfrst files.
 ## Unreleased
 
 ### Added
+- Pressure- and height-level diagnostics: p_lev_diags = 1 (module_diag_pld.F: U_PL, V_PL, T_PL, RH_PL, GHT_PL, S_PL,
+  TD_PL, Q_PL at press_levels; use_tot_or_hyd_p, extrap_below_grnd, p_lev_missing) on the auxhist23 stream and
+  z_lev_diags = 1 (module_diag_zld.F: U_ZL ... P_ZL at z_levels, negative = above the ground; z_lev_missing) on
+  auxhist22, byte-identical to WRF 4.8.0 (suite cases PL1, PL2, ZL1, ZL2): `[diags]` and `[output] auxhist22 /
+  auxhist23`, translated from the namelist. The auxiliary history streams share one writer (auxhistN_outname,
+  frames_per_auxhistN, iofields `+:h:N:`, the restart files' AUXHISTN alarms). One domain with column physics, from
+  the start of the run.
 - `cppwrf-run DIR` (also `cppwrf run DIR`, or `cppwrf DIR/namelist.input`) runs a WRF run directory in one command:
   real (cppwrf-realexe) when the model's inputs (wrfinput, wrfbdy, ...) are missing and metgrid.exe's met_em files
   are there (`--real auto|always|never`), then the model (cppwrf-wrf). The build is `--exe`, else `--mode`, else `CPPWRF_EXE`, else the

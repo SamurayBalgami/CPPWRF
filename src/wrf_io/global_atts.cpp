@@ -82,6 +82,8 @@ void write_global_atts(NcOut& nc, const WrfConfig& c, const DomainAtts& d, Strea
   ci("IDEAL_CASE", "ideal_case"); ci("DIFF_6TH_SLOPEOPT", "diff_6th_slopeopt");
   ci("AUTO_LEVELS_OPT", "auto_levels_opt"); cr("DIFF_6TH_THRESH", "diff_6th_thresh");
   cr("DZBOT", "dzbot"); cr("DZSTRETCH_S", "dzstretch_s"); cr("DZSTRETCH_U", "dzstretch_u");
+  // output_wrf.F:559: P_LEV_MISSING in the auxhist23 files of p_lev_diags
+  if (history && d.auxhist == 23 && c.integer("p_lev_diags") != 0) cr("P_LEV_MISSING", "p_lev_missing");
   if (history) {
     ci("SKEBS_ON", "skebs_on");
     if (c.integer("perturb_bdy") != 0) ci("PERTURB_BDY", "perturb_bdy");

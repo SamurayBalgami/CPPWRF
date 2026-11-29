@@ -128,6 +128,22 @@ class DomainRunner {
   int aux3_ring_at_start_ = -1;
   bool aux3_write_ = false;
   bool aux3_due(long n) const { return aux3_iv_ > 0 && n > aux3_ref_ && (n - aux3_ref_) % aux3_iv_ == 0; }
+  // the other auxiliary history streams (output.auxhistN, output.auxhistN_interval minutes from the start; N = 22:
+  // z_lev_diags, 23: p_lev_diags): written at n = 0 and every iv steps
+  struct AuxHist {
+    int stream;
+    long iv;  // steps
+  };
+  std::vector<AuxHist> auxh_;
+  bool auxh_due(const AuxHist& a, long n) const { return a.iv > 0 && n > 0 && n % a.iv == 0; }
+  // any auxiliary history frame at step n (auxhist3 or another stream)
+  bool aux_due(long n) const {
+    if (aux3_due(n)) return true;
+    for (const AuxHist& a : auxh_)
+      if (auxh_due(a, n)) return true;
+    return false;
+  }
+  void write_auxh(long n);  // the frames of the other streams due at step n (n = 0: every stream's first)
   double rst_iv_s_ = 0.0;  // restart interval (s), WRF's RESTART_ALARM
   double rst_prev_ = 0.0;  // the alarm's PrevRingTime (s)
   // a run resumed from a restart file: the alarm's one-shot RingTime (s), the restart time +

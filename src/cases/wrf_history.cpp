@@ -6,6 +6,7 @@
 
 #include <netcdf.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -15,6 +16,7 @@
 #include <type_traits>
 
 #include "core/constants.hpp"
+#include "core/libm.hpp"
 #include "dyn/physics_coupling.hpp"
 #include "dyn/rk3.hpp"
 #include "phys/driver/suite.hpp"
@@ -268,8 +270,25 @@ WrfHistory::WrfHistory(const io::Config& cfg, const Model& m, std::string out_di
     auxinput4_interval_s_ = cfg.get_double("phys.auxinput4_interval", 0.0) * 60.0;
   hist_outname_ = wc_->get("history_outname");  // the file names of open_hist_w / med_restart_out
   rst_outname_ = wc_->get("rst_outname");
-  aux3_outname_ = wc_->get("auxhist3_outname");
-  frames_per_aux3_ = std::max(1, wc_->integer("frames_per_auxhist3"));
+  plz_.p_lev_diags = int(cfg.get_int("diags.p_lev_diags", 0));
+  plz_.z_lev_diags = int(cfg.get_int("diags.z_lev_diags", 0));
+  if (plz_.p_lev_diags == 1) {
+    plz_.press_levels = cfg.get_double_list("diags.press_levels");
+    plz_.use_tot_or_hyd_p = int(cfg.get_int("diags.use_tot_or_hyd_p", 2));
+    plz_.extrap_below_grnd = int(cfg.get_int("diags.extrap_below_grnd", 1));
+    plz_.p_lev_missing = cfg.get_double("diags.p_lev_missing", -999.);
+  }
+  if (plz_.z_lev_diags == 1) {
+    plz_.z_levels = cfg.get_double_list("diags.z_levels");
+    plz_.z_lev_missing = cfg.get_double("diags.z_lev_missing", -999.);
+  }
+  // the stream's variables (P_PL ... and their level dimension) are the namelist's: the two must agree
+  if (plz_.p_lev_diags != wc_->integer("p_lev_diags") ||
+      (plz_.p_lev_diags == 1 && int(plz_.press_levels.size()) != wc_->integer("num_press_levels")))
+    throw std::runtime_error("diags.p_lev_diags / press_levels differ from the namelist's p_lev_diags / num_press_levels");
+  if (plz_.z_lev_diags != wc_->integer("z_lev_diags") ||
+      (plz_.z_lev_diags == 1 && int(plz_.z_levels.size()) != wc_->integer("num_z_levels")))
+    throw std::runtime_error("diags.z_lev_diags / z_levels differ from the namelist's z_lev_diags / num_z_levels");
   if (!real_dir.empty()) {
     wrfinput_ = real_dir + "/" + cfg.get_string("real.wrfinput", "wrfinput_" + domain_tag_);
     if (domain_tag_ != "d01") wrfinput_ = real_dir + "/wrfinput_" + domain_tag_;
@@ -495,6 +514,7 @@ bool WrfHistory::value(const std::string& name, const std::string& varname, cons
   const dyn::BaseState& b = *m_.base;
   std::size_t n = 1;
   for (std::size_t l : dims) n *= l;
+  if (plz_value(name, n, out)) return true;
   auto mass3 = [&](auto f) {  // (k, j, i) over dims
     out.resize(n);
     const std::size_t nk = dims[0], nj = dims[1], ni = dims[2];
@@ -1468,8 +1488,10 @@ void WrfHistory::write_restart(long step, double time_sec, double history_interv
       // the last step: med_restart_out runs before med_last_solve_io writes that frame
       // nests: med_restart_out of the parent runs before the nest's next med_before_solve_io turns it off
       if ((step == m_.nsteps || d.grid_id > 1) && since % iv == 0) ring = 1;
-    } else if (a == 4 && aux3_iv_s_ > 0) {  // AUXHIST3_ALARM: med_before_solve_io handles it as the history alarm
-      const long iv = std::lround(aux3_iv_s_), since = el - std::lround(aux3_ref_s_);
+    } else if (a >= 2 && a <= 25 && aux_.count(a - 1) && aux_.at(a - 1).iv_s > 0) {
+      // AUXHISTN_ALARM (N = a - 1): med_before_solve_io handles it as the history alarm
+      const AuxStream& ax = aux_.at(a - 1);
+      const long iv = std::lround(ax.iv_s), since = el - std::lround(ax.ref_s);
       secs = int(iv - since % iv);
       if ((step == m_.nsteps || d.grid_id > 1) && since % iv == 0) ring = 1;
     } else if (a == 30 && auxinput4_interval_s_ > 0) {
@@ -1550,9 +1572,81 @@ void WrfHistory::write(long step, double time_sec) {
   p_hyd_snap_.erase(p_hyd_snap_.begin(), p_hyd_snap_.lower_bound(step));
 }
 
+void WrfHistory::set_auxhist_alarm(int stream, double interval_s, double ref_s) {
+  aux_[stream].iv_s = interval_s;
+  aux_[stream].ref_s = ref_s;
+}
+
+// p_lev_diags / z_lev_diags: the fields of the frame's step. Step 0: start_em's pld / zld (t = t_2, p_hyd = p + pb,
+// p_hyd_w of start_em from the terrain); later: diagnostics_driver's at the end of the step (t = th_phy_m_t0, the
+// step's phy_prep p_hyd / p_hyd_w). The model computes a frame's fields where they are written (an auxhist interval
+// that is a multiple of the time step from the start of a single-domain run: diagnostics_driver computes them at
+// that step's end, MOD(NINT(curr_secs2 + dt), NINT(interval)) = 0)
+bool WrfHistory::plz_value(const std::string& name, std::size_t n, std::vector<double>& out) {
+  static const std::vector<std::string> pl = {"P_PL", "U_PL", "V_PL", "T_PL", "RH_PL", "GHT_PL", "S_PL", "TD_PL", "Q_PL"};
+  static const std::vector<std::string> zl = {"Z_ZL", "U_ZL", "V_ZL", "T_ZL", "RH_ZL", "GHT_ZL", "S_ZL", "TD_ZL", "Q_ZL",
+                                              "P_ZL"};
+  const bool is_pl = plz_.p_lev_diags == 1 && std::find(pl.begin(), pl.end(), name) != pl.end();
+  const bool is_zl = plz_.z_lev_diags == 1 && std::find(zl.begin(), zl.end(), name) != zl.end();
+  if (!is_pl && !is_zl) return false;
+  if (plz_step_ != step_) {
+    const Grid& g = m_.g;
+    const std::size_t nx = std::size_t(g.nx), ny = std::size_t(g.ny), nz = std::size_t(g.nz);
+    PlzInput in;
+    in.nx = g.nx; in.ny = g.ny; in.nz = g.nz;
+    auto get = [&](const char* nm, const char* var, std::vector<std::size_t> dims, std::vector<double>& v) {
+      if (!value(nm, var, dims, v)) throw std::runtime_error(std::string("p_lev_diags / z_lev_diags: no ") + nm);
+    };
+    get("U", "u_2", {nz, ny, nx + 1}, in.u);
+    get("V", "v_2", {nz, ny + 1, nx}, in.v);
+    if (step_ == 0) get("THM", "t_2", {nz, ny, nx}, in.t);  // start_em passes grid%t_2
+    else get("T", "th_phy_m_t0", {nz, ny, nx}, in.t);
+    get("QVAPOR", "qv", {nz, ny, nx}, in.qv);
+    get("PH", "ph_2", {nz + 1, ny, nx}, in.zp);
+    get("PHB", "phb", {nz + 1, ny, nx}, in.zb);
+    get("P", "p", {nz, ny, nx}, in.pp);
+    get("PB", "pb", {nz, ny, nx}, in.pb);
+    get("P_HYD", "p_hyd", {nz, ny, nx}, in.p);
+    get("HGT", "ht", {ny, nx}, in.ht);
+    if (step_ == 0) {  // start_em.F:861-871 (a real-data run): p_hyd_w from p_surf of the terrain
+      std::vector<double> t00v, p00v, av;
+      if (!from_wrfinput("T00", 1, t00v) || !from_wrfinput("P00", 1, p00v) || !from_wrfinput("TLP", 1, av))
+        throw std::runtime_error("p_lev_diags / z_lev_diags: the wrfinput's T00, P00, TLP are needed");
+      const dyn::BaseState& b = *m_.base;
+      const real t00 = real(t00v[0]), p00 = real(p00v[0]), a = real(av[0]), p_top = real(b.p_top);
+      const real gr = real(cst::g), r_d = real(cst::r_d);
+      in.pw.assign((nz + 1) * ny * nx, 0.0);
+      for (std::size_t j = 0; j < ny; ++j)
+        for (std::size_t i = 0; i < nx; ++i) {
+          const real ht = real(in.ht[j * nx + i]);
+          const real p_surf = p00 * libm::exp(-t00 / a + libm::pow((t00 / a) * (t00 / a) - real(2.) * gr * ht / a / r_d,
+                                                                   real(0.5)));
+          real w = real(in.pp[j * nx + i]) + real(b.c3f[0]) * (p_surf - p_top) + real(b.c4f[0]) + p_top;
+          in.pw[j * nx + i] = double(w);
+          for (std::size_t k = 1; k <= nz; ++k) {
+            const std::size_t m = ((k - 1) * ny + j) * nx + i;
+            w = real(2.) * (real(in.pp[m]) + real(in.pb[m])) - w;
+            in.pw[(k * ny + j) * nx + i] = double(w);
+          }
+        }
+    } else {
+      if (!m_.suite || !copy_field(m_.suite->prep.p_hyd_w, {nz + 1, ny, nx}, in.pw))
+        throw std::runtime_error("p_lev_diags / z_lev_diags need the column physics (phy_prep's p_hyd_w)");
+    }
+    plz_out_.clear();
+    if (plz_.p_lev_diags == 1) pld(in, plz_, plz_out_);
+    if (plz_.z_lev_diags == 1) zld(in, plz_, plz_out_);
+    plz_step_ = step_;
+  }
+  auto it = plz_out_.find(name);
+  if (it == plz_out_.end() || it->second.size() != n) return false;
+  out = it->second;
+  return true;
+}
+
 // output_wrf treats the auxiliary history streams as the history (global attributes of history_only) except
-// adjust_output_times; the variables are those of stream h:3 (Registry h3, iofields_filename)
-void WrfHistory::write_auxhist3(long step, double time_sec) {
+// adjust_output_times; the variables are those of stream h:N (Registry hN, iofields_filename)
+void WrfHistory::write_auxhist(int stream, long step, double time_sec) {
   // a decomposed run: the writer's code; the other workers answer its requests for the fields (tile::Service)
   const tile::Service svc;
   if (svc.served()) return;
@@ -1560,24 +1654,31 @@ void WrfHistory::write_auxhist3(long step, double time_sec) {
   step_ = step;
   time_sec_ = time_sec;
   const std::string date = date_of(time_sec);
-  if (!aux3_file_ || aux3_file_->writes() >= std::size_t(frames_per_aux3_)) {
-    aux3_file_.reset();
+  AuxStream& ax = aux_[stream];
+  const std::string sn = std::to_string(stream);
+  const int frames = std::max(1, wc_->integer("frames_per_auxhist" + sn));
+  if (!ax.file || ax.file->writes() >= std::size_t(frames)) {
+    ax.file.reset();
     std::filesystem::create_directories(out_dir_);
-    const std::string path = out_dir_ + "/" + wrf_io::stream_filename(aux3_outname_, std::stoi(domain_tag_.substr(1)), date);
-    aux3_path_ = path;
+    const std::string path = out_dir_ + "/" + wrf_io::stream_filename(wc_->get("auxhist" + sn + "_outname"),
+                                                                      std::stoi(domain_tag_.substr(1)), date);
+    ax.path = path;
     const Grid& g = m_.g;
-    std::vector<wrf_io::OutVar> vars = schema_->stream_vars(*wc_, g.nx + 1, g.ny * jrep_ + 1, g.nz + 1, int(sizeof(real)), 0, 3);
+    std::vector<wrf_io::OutVar> vars = schema_->stream_vars(*wc_, g.nx + 1, g.ny * jrep_ + 1, g.nz + 1, int(sizeof(real)),
+                                                            stream / 31, stream % 31);
     for (wrf_io::OutVar& v : vars)
       if (v.name == "XTIME") {
         std::string sd = start_date_.substr(0, 19);
         sd[10] = ' ';
         v.desc = v.units = "minutes since " + sd;
       }
-    aux3_file_ = std::make_unique<wrf_io::StreamFile>(path, std::move(vars), *wc_, domain_atts(), wrf_io::Stream::history,
-                                                      !wc_->logical("use_netcdf_classic"));
+    wrf_io::DomainAtts da = domain_atts();
+    da.auxhist = stream;
+    ax.file = std::make_unique<wrf_io::StreamFile>(path, std::move(vars), *wc_, da, wrf_io::Stream::history,
+                                                   !wc_->logical("use_netcdf_classic"));
   }
-  last_path_ = aux3_path_;
-  aux3_file_->write(date, [&](const wrf_io::OutVar& v, std::vector<double>& out) {
+  last_path_ = ax.path;
+  ax.file->write(date, [&](const wrf_io::OutVar& v, std::vector<double>& out) {
     return out_value(v, out);
   });
 }

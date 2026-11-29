@@ -1369,6 +1369,9 @@ class WrfTranslator:
         for n in range(1, 25):
             if n == 3 and self.get_opt("time_control", "output_diagnostics", 0) == 1:
                 continue  # auxhist3 of output_diagnostics (auxhist3_minutes)
+            if (n == 22 and self.get_opt("diags", "z_lev_diags", 0) == 1) or \
+                    (n == 23 and self.get_opt("diags", "p_lev_diags", 0) == 1):
+                continue  # the streams of z_lev_diags / p_lev_diags (translate_level_diags)
             iv = [x for k in ("", "_d", "_h", "_m", "_s")
                   for x in self.get_opt_list("time_control", f"auxhist{n}_interval{k}")[:max(1, self._max_dom)]]
             if any(x not in (0, None) for x in iv) and self.get_opt("time_control", f"io_form_auxhist{n}", 0) != 0:
@@ -1450,6 +1453,75 @@ class WrfTranslator:
                 self.error("WRF io_form_auxhist3 = 2 (auxhist3 files) needs --format wrfout or both.")
             self.check_outname("auxhist3_outname", "auxhist3_d<domain>_<date>")
             sections["output"]["auxhist3"] = True
+
+    def translate_level_diags(self, sections, dt: float, has_physics_suite: bool):
+        """p_lev_diags = 1 / z_lev_diags = 1 (module_diag_pld.F / module_diag_zld.F, diagnostics_driver): [diags] with
+        the levels and options, [output] auxhist23 / auxhist22 with auxhistN_interval (minutes; the model takes
+        auxhistN_outname and frames_per_auxhistN from the namelist; iofields_filename may add fields to the streams).
+        check_a_mundo stops wrf.exe without the stream's interval or io_form. Ported for one domain with the column
+        physics, an interval that is a multiple of the time step, from the start of the run (not resumed)."""
+        for opt, stream, num, levels, missing, what in (
+                ("p_lev_diags", 23, "num_press_levels", "press_levels", "p_lev_missing", "pressure-level"),
+                ("z_lev_diags", 22, "num_z_levels", "z_levels", "z_lev_missing", "height-level")):
+            on = self.get_opt("diags", opt, 0)
+            if on == 0:
+                continue
+            if on != 1:
+                self.error(f"WRF {opt} = {on} is not supported (WRF computes the {what} diagnostics for 1 only).")
+                continue
+            iv = self.get_dom_opt("time_control", f"auxhist{stream}_interval", 0, 0) or 0
+            others = [k for k in ("_d", "_h", "_m", "_s", "_y")
+                      if any(x not in (0, None) for x in self.get_opt_list("time_control", f"auxhist{stream}_interval{k}"))]
+            io_form = self.get_opt("time_control", f"io_form_auxhist{stream}", 0)
+            if (iv <= 0 and not others) or io_form == 0:
+                self.error(f"WRF {opt} = 1 without auxhist{stream}_interval and io_form_auxhist{stream}: wrf.exe stops "
+                           f"(\"--- ERROR: {opt} requires auxhist{stream} file information\").")
+                continue
+            if others:
+                self.error(f"WRF auxhist{stream}_interval{others[0]} is not supported; CPPWRF reads "
+                           f"auxhist{stream}_interval (minutes).")
+            for k in ("begin", "begin_y", "begin_d", "begin_h", "begin_m", "begin_s", "end", "end_y", "end_d",
+                      "end_h", "end_m", "end_s"):
+                if any(x not in (0, None) for x in self.get_opt_list("time_control", f"auxhist{stream}_{k}")):
+                    self.error(f"WRF auxhist{stream}_{k} is not supported (CPPWRF writes the stream from the start).")
+            if io_form != 2:
+                self.error(f"WRF io_form_auxhist{stream} = {io_form} is not supported; CPPWRF writes NetCDF (2).")
+            if self.output_format not in ("wrfout", "both"):
+                self.error(f"WRF {opt} = 1 (auxhist{stream} files) needs --format wrfout or both.")
+            if not has_physics_suite:
+                self.error(f"WRF {opt} = 1 needs the column physics in CPPWRF (phy_prep's p_hyd / p_hyd_w).")
+            if max(1, self._max_dom) > 1:
+                self.error(f"WRF {opt} = 1 in a nested run is not supported by CPPWRF.")
+            if sections["time"].get("adaptive"):
+                self.error(f"WRF {opt} with use_adaptive_time_step is not supported by CPPWRF.")
+            steps = iv * 60.0 / dt
+            if iv > 0 and abs(steps - round(steps)) > 1e-9 * steps:
+                self.error(f"WRF auxhist{stream}_interval = {iv} min is not a multiple of the time step {dt:g} s: not "
+                           "supported by CPPWRF.")
+            n = self.get_opt("diags", num, 0)
+            lv = self.get_opt_list("diags", levels)
+            if not isinstance(n, int) or n < 1 or n > len(lv) or any(x is None for x in lv[:n]):
+                self.error(f"WRF {opt} = 1 needs {num} >= 1 and that many {levels} (got {num} = {n}, {len(lv)} "
+                           "levels): not supported by CPPWRF.")
+                continue
+            self.check_outname(f"auxhist{stream}_outname", f"auxhist{stream}_d<domain>_<date>")
+            self.get_opt_list("time_control", f"frames_per_auxhist{stream}")  # read by the model from the namelist
+            d = sections.setdefault("diags", {})
+            d[opt] = 1
+            d[levels] = ",".join(_format_num(float(x)) for x in lv[:n])
+            m = self.get_opt("diags", missing, -999.)
+            if m != -999.:
+                d[missing] = m
+            if opt == "p_lev_diags":
+                for k, default, ok in (("use_tot_or_hyd_p", 2, (1, 2)), ("extrap_below_grnd", 1, (1, 2))):
+                    v = self.get_opt("diags", k, default)
+                    if v not in ok:
+                        self.error(f"WRF {k} = {v} is not supported (pld reads 1 or 2).")
+                    elif v != default:
+                        d[k] = v
+            self.get_opt("diags", f"{opt}_dfi", 0)  # digital filter initialisation only
+            sections["output"][f"auxhist{stream}"] = True
+            sections["output"][f"auxhist{stream}_interval"] = iv
 
     def check_outname(self, key, default):
         """history_outname / rst_outname: the model names its files as WRF's construct_filename2a (<domain>, <date>,
@@ -3348,6 +3420,7 @@ class WrfTranslator:
         self.check_history_stream()
         dt_val = float(sections["time"]["dt"])
         self.translate_output_diagnostics(sections, dt_val, has_physics_suite)
+        self.translate_level_diags(sections, dt_val, has_physics_suite)
         if sections["time"].get("adaptive"):  # the history alarm by time (time.history_interval_s)
             out_interval = 10**9
         else:

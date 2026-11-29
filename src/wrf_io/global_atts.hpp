@@ -38,6 +38,7 @@ struct DomainAtts {
   std::string mminlu;
   int num_land_cat = 21, iswater = 17, islake = -1, isice = 15, isurban = 13, isoilwater = 14;
   bool ideal = false;                 // SIMULATION_INITIALIZATION_TYPE
+  int auxhist = 0;                    // an auxiliary history stream's number (Stream::history; 0: the history)
   int real_bytes = 4;                 // WRF's REAL kind (4, or 8 for -r8)
   // restart files: FLAG_RESTART, MAX_WRF_ALARMS and the alarm state (name, value) in WRF's order
   std::vector<std::pair<std::string, int>> restart_alarms;

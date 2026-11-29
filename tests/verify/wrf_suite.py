@@ -197,7 +197,8 @@ def config_vs_namelist(cfg, sets, nml):
     """Options of the case's configuration (cfg and its --set) that differ from tools/wrf2cppwrf.py's translation of
     the namelist.input of the WRF run that made the reference (options both set; paths by their real path; the run
     length, output and restart settings aside), or the translation's errors. A case with output.auxhist3=true (the
-    translation of io_form_auxhist3 = 2, which needs WRF history output) is translated with --format wrfout; a case
+    translation of io_form_auxhist3 = 2, which needs WRF history output; also output.auxhist22 / 23) is translated with
+    --format wrfout; a case
     with domains.vortex_following = true with --vortex-following."""
     nl = read_namelist(nml)
     from tools.wrf2cppwrf import WrfTranslator
@@ -206,7 +207,8 @@ def config_vs_namelist(cfg, sets, nml):
     # not say (tools/wrf2cppwrf.py --vortex-following)
     vortex = str(conf.get("domains", {}).get("vortex_following", "false")).strip().lower() in ("true", "1", ".true.",
                                                                                                 "t", "yes")
-    tr = WrfTranslator(nl, namelist_path=nml, output_format="wrfout" if auxhist3_check(sets, cfg) else "native",
+    aux = auxhist3_check(sets, cfg) or any(x in sets for x in ("output.auxhist22=true", "output.auxhist23=true"))
+    tr = WrfTranslator(nl, namelist_path=nml, output_format="wrfout" if aux else "native",
                        vortex_following=vortex)
     gen = tr.translate()
     if tr.errors:
@@ -411,10 +413,50 @@ def _exact_case(refs, out, t, sets, after, ignore_atts, cfg, required_times, spl
             if not n:
                 dif.setdefault("(times)", "no auxhist3 frame in common")
             bad += [f"{d}.auxhist3.{k}: {v}" for k, v in dif.items()]
+        # z_lev_diags / p_lev_diags: the auxhist22 / auxhist23 files (auxhistN_outname of the reference's namelist),
+        # every reference frame up to t and the same files (frames_per_auxhistN)
+        for s in (22, 23):
+            if f"output.auxhist{s}=true" not in sets:
+                continue
+            pre = aux_prefix(os.path.dirname(w), s, d)
+            ref_aux = sorted(glob.glob(os.path.join(os.path.dirname(w), pre + "*")))
+            mine_aux = sorted(glob.glob(os.path.join(first, pre + "*")) + glob.glob(os.path.join(first, d, pre + "*")))
+            if not ref_aux:
+                bad.append(f"{d}.auxhist{s}: no WRF reference files {pre}*")
+                continue
+            names = {os.path.basename(f) for f in ref_aux if os.path.basename(f)[len(pre):] <= final[0]}
+            mnames = {os.path.basename(f) for f in mine_aux}
+            if names - mnames:
+                bad.append(f"{d}.auxhist{s}: files missing: {sorted(names - mnames)}")
+            if mnames - {os.path.basename(f) for f in ref_aux}:
+                bad.append(f"{d}.auxhist{s}: files WRF did not write: {sorted(mnames - {os.path.basename(f) for f in ref_aux})}")
+            ref_times = set()
+            for f in ref_aux:
+                with netCDF4.Dataset(f) as ds:
+                    ref_times |= {exact.text(ds["Times"], i).decode() for i in range(len(ds.dimensions["Time"]))}
+            dif, n = exact.compare_stream(mine_aux, ref_aux, subset=True, until=final[0], global_atts=has_nl,
+                                          after=after, ignore_atts=ignore_atts, stats=stats,
+                                          required_reference_times={x for x in ref_times if x <= final[0]},
+                                          wrf_reference=True)
+            if not n:
+                dif.setdefault("(times)", f"no auxhist{s} frame in common")
+            bad += [f"{d}.auxhist{s}.{k}: {v}" for k, v in dif.items()]
     what = exact.summary(stats, [(noise, "WRF leaves them uninitialised")])
     if no_nl:
         what += f" (no namelist.input next to the {', '.join(no_nl)} reference: global attributes not compared)"
     return bad, what
+
+
+def aux_prefix(refdir, stream, dom):
+    """The file name before <date> of the auxiliary history stream: auxhistN_outname of the namelist.input in refdir
+    (WRF's default auxhistN_d<domain>_<date>), <domain> as construct_filename2a writes it (two digits)."""
+    name = f"auxhist{stream}_d<domain>_<date>"
+    nl = os.path.join(refdir, "namelist.input")
+    if os.path.exists(nl):
+        m = re.search(rf"^\s*auxhist{stream}_outname\s*=\s*['\"]([^'\"]+)['\"]", open(nl).read(), re.M | re.I)
+        if m:
+            name = m.group(1)
+    return name.split("<date>")[0].replace("<domain>", dom[1:])
 
 
 def wrfrst_check(sets):
