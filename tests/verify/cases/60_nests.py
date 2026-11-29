@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Nesting: N1 (one-way), N2 / N2S1 / N2S2 (two-way, smoothers), N3 (two-way with the P4 physics), NMPN3 (N3 with
-Noah-MP), TAN3 (N3 with the aerosol-aware Thompson).
+Noah-MP), TAN3 (N3 with the aerosol-aware Thompson), P3N3 (N3 with P3).
 
 CASES: see tests/verify/cases/__init__.py."""
 from cases.common import WR  # noqa: F401
@@ -9,6 +9,13 @@ _NMP = ["phys.sf_surface_physics=4"]
 _TA = ["phys.mp_physics=28", "moist.species=qv,qc,qr,qi,qs,qg,qni,qnr,qnc,qnwfa,qnifa,qnbca"]
 _TAN3 = ["real.dir=" + f"{WR}/run_TAN3_r8d8", "phys.table_dir=" + f"{WR}/run_TAN3_r8d8"] + _TA
 _TAN3S = ["real.dir=" + f"{WR}/run_TAN3_r8d8/steps", "phys.table_dir=" + f"{WR}/run_TAN3_r8d8/steps"] + _TA
+_P3 = ["moist.species=qv,qc,qr,qi,qni,qnr,qir,qib"]
+_P3N3 = ["real.dir=" + f"{WR}/run_P3N3_r8d8", "phys.table_dir=" + f"{WR}/run_P3N3_r8d8", "phys.mp_physics=50"] + _P3
+_P3N3S = ["real.dir=" + f"{WR}/run_P3N3_r8d8/steps", "phys.table_dir=" + f"{WR}/run_P3N3_r8d8/steps",
+          "phys.mp_physics=50"] + _P3
+_P3NC = ["real.dir=" + f"{WR}/run_P3NCN3_r8d8", "phys.table_dir=" + f"{WR}/run_P3NCN3_r8d8", "phys.mp_physics=51",
+         "moist.species=qv,qc,qr,qi,qnc,qni,qnr,qir,qib"]
+_P3V = ("U", "W", "THM", "QV", "QCLOUD", "QRAIN", "QICE", "QNICE", "QNRAIN", "QIR", "QIB", "REFL_10CM", "RAINNC")
 _TAV = ("U", "W", "THM", "QV", "QCLOUD", "QNCLOUD", "QNWFA", "QNIFA", "QNWFA2D")
 _NMPN3 = ["real.dir=" + f"{WR}/run_NMPN3_r8", "phys.table_dir=" + f"{WR}/run_NMPN3_r8"] + _NMP
 _NMPN3S = ["real.dir=" + f"{WR}/run_NMPN3_r8/steps", "phys.table_dir=" + f"{WR}/run_NMPN3_r8/steps"] + _NMP
@@ -123,6 +130,22 @@ CASES = [
     ("real_tan3r_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _TAN3 + ["suite.restart_at=1800"],
      {d: f"{WR}/run_TAN3_r8d8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
      {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _TAV}),
+    # P3N3 / P3N3R = N3 with P3 (mp_physics 50) on both domains: TH_OLD / QV_OLD (Registry rusd) fed back and smoothed
+    # with the state; 3 parent steps / 1 h, P3N3R restarted at 30 min. P3NCN3 = the same with mp_physics 51 (QNCLOUD),
+    # 1 h. Reference WRF-4.8.0-r8d8 (wrfref, v17p3n_data.tar: the N3 inputs with run_P3MP_r8's P3 lookup table and
+    # CCN_ACTIVATE.BIN)
+    ("real_p3n3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _P3N3S,
+     {d: f"{WR}/run_P3N3_r8d8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _P3V}),
+    ("real_p3n3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _P3N3,
+     {d: f"{WR}/run_P3N3_r8d8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _P3V}),
+    ("real_p3n3r_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _P3N3 + ["suite.restart_at=1800"],
+     {d: f"{WR}/run_P3N3_r8d8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _P3V}),
+    ("real_p3ncn3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _P3NC,
+     {d: f"{WR}/run_P3NCN3_r8d8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _P3V + ("QNCLOUD",)}),
 ]
 
 # the rows of docs/STATUS.md's table of the CPU FP64 cases (wrf_suite.py --status-table): case, configuration,
@@ -135,6 +158,7 @@ STATUS = [
     ('N3', 'two-way nest with the P4 physics on both domains (physics feedback, nest ozone from the parent)', '1 h'),
     ('NMPN3 / NMPN3R', 'N3 with Noah-MP on both domains (WRF with the Registry fix of the Noah-MP integer fields\' nest interpolation); NMPN3R restarted at 30 min', '3 parent steps, 1 h'),
     ('TAN3 / TAN3R', 'N3 with the aerosol-aware Thompson (mp_physics 28) on both domains (nest aerosols from the parent, fed back); TAN3R restarted at 30 min', '3 parent steps, 1 h'),
+    ('P3N3 / P3N3R / P3NCN3', 'N3 with P3 (mp_physics 50; P3NCN3: 51) on both domains (TH_OLD / QV_OLD fed back and smoothed); P3N3R restarted at 30 min', '3 parent steps, 1 h'),
 ]
 
 # the data tars (tests/verify/vm_data.txt) each case reads, in that file's order (tests/verify/case_data.py
@@ -165,4 +189,8 @@ DATA = {
     'real_tan3_r8_fp64_cpu': 'v17tan_data.tar',
     'real_tan3_r8_fp64_cpu_1h': 'v17tan_data.tar',
     'real_tan3r_r8_fp64_cpu_1h': 'v17tan_data.tar',
+    'real_p3n3_r8_fp64_cpu': 'v17p3n_data.tar',
+    'real_p3n3_r8_fp64_cpu_1h': 'v17p3n_data.tar',
+    'real_p3n3r_r8_fp64_cpu_1h': 'v17p3n_data.tar',
+    'real_p3ncn3_r8_fp64_cpu_1h': 'v17p3n_data.tar',
 }
