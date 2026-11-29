@@ -168,7 +168,7 @@ void RrtmgLwBatch::run(const RrtmgLwCallConfig& c, const LwBatchInput& in, const
   const tile::Whole whole;  // (chunk column, x) index space
   const int col_end = in.col_end < 0 ? in.ncol : in.col_end;
   for (int col0 = in.col_begin; col0 < col_end; col0 += chunk_) {
-    const int n = std::min(chunk_, col_end - col0);
+    const int n = CPPWRF_STD_MIN(chunk_, col_end - col0);
     const LwChunk ch{lay_, d, ip, n, col0};
     lw_per_column(n, KLwPrep{ch, c, in, d_tables_, d_consts_, out.o3});
     parallel_for(lw_range(n, c.nlayers), KLwSetcoef{ch, in.tsk, d_tables_});

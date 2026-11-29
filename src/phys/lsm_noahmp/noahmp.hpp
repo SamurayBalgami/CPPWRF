@@ -145,9 +145,9 @@ struct NoahmpInitKernel {
       for (int ns = 0; ns < nsoil; ++ns) {
         smois(i, j, ns) = real(1.0);
         sh2o(i, j, ns) = real(0.0);
-        tslb(i, j, ns) = std::min(tslb(i, j, ns), real(263.15));
+        tslb(i, j, ns) = CPPWRF_STD_MIN(tslb(i, j, ns), real(263.15));
       }
-      snow(i, j) = std::max(snow(i, j), real(10.0));
+      snow(i, j) = CPPWRF_STD_MAX(snow(i, j), real(10.0));
       snowh(i, j) = snow(i, j) * real(0.005);
     } else {
       real bexp = tb.bexp[st];
@@ -163,8 +163,8 @@ struct NoahmpInitKernel {
                             ((tslb(i, j, ns) - t0) / tslb(i, j, ns))),
                            -(real(1.0) / bexp)) *
                       smcmax;
-            fk = std::max(fk, real(0.02));
-            sh2o(i, j, ns) = std::min(fk, smois(i, j, ns));
+            fk = CPPWRF_STD_MAX(fk, real(0.02));
+            sh2o(i, j, ns) = CPPWRF_STD_MIN(fk, smois(i, j, ns));
           } else {
             sh2o(i, j, ns) = smois(i, j, ns);
           }
@@ -233,12 +233,12 @@ struct NoahmpInitKernel {
       if ((lai(i, j) > real(100.0)) || (lai(i, j) < real(0.0))) {
         lai(i, j) = real(0.0);
       }
-      lai(i, j) = std::max(lai(i, j), real(0.05));
-      xsaixy(i, j) = std::max(real(0.1) * lai(i, j), real(0.05));
+      lai(i, j) = CPPWRF_STD_MAX(lai(i, j), real(0.05));
+      xsaixy(i, j) = CPPWRF_STD_MAX(real(0.1) * lai(i, j), real(0.05));
       if (urbanpt_flag) {
-        lfmassxy(i, j) = lai(i, j) * real(1000.0) / std::max(tb.sla[tb.natural], real(1.0));
+        lfmassxy(i, j) = lai(i, j) * real(1000.0) / CPPWRF_STD_MAX(tb.sla[tb.natural], real(1.0));
       } else {
-        lfmassxy(i, j) = lai(i, j) * real(1000.0) / std::max(tb.sla[vt], real(1.0));
+        lfmassxy(i, j) = lai(i, j) * real(1000.0) / CPPWRF_STD_MAX(tb.sla[vt], real(1.0));
       }
       stmassxy(i, j) = xsaixy(i, j) * real(1000.0) / real(3.0);
       rtmassxy(i, j) = real(500.0);
@@ -557,7 +557,7 @@ struct NoahmpKernel {
     const NoahmpTables& tb = *tables;
 
     int soil_update_steps = nint_f(real(opts.soiltstep) / dtbl);
-    soil_update_steps = std::max(soil_update_steps, 1);
+    soil_update_steps = CPPWRF_STD_MAX(soil_update_steps, 1);
     bool calculate_soil = (itimestep % soil_update_steps == 0);
 
     if ((soil_update_steps == 1) || ((soil_update_steps > 1) && (itimestep % soil_update_steps == 1))) {
@@ -743,7 +743,7 @@ struct NoahmpKernel {
     nml.OptSnowCoverGround = opts.opt_scf;
 
     real dz8w_val = dz8w.p ? dz8w(i, j, 0) : dz8w_0(i, j);
-    real dx_max = std::max(real(10.0), dx);
+    real dx_max = CPPWRF_STD_MAX(real(10.0), dx);
 
     dom.SurfaceType = 1;
     dom.NumSwRadBand = kNumRadBands;
@@ -847,7 +847,7 @@ struct NoahmpKernel {
 
     real precip_other = precip_total - frc.PrecipConvRefHeight -
                         frc.PrecipNonConvRefHeight - frc.PrecipShConvRefHeight;
-    precip_other = std::max(real(0.0), precip_other);
+    precip_other = CPPWRF_STD_MAX(real(0.0), precip_other);
     frc.PrecipNonConvRefHeight = frc.PrecipNonConvRefHeight + precip_other;
     frc.PrecipSnowRefHeight = frc.PrecipSnowRefHeight + precip_other * sr(i, j);
 
@@ -1170,7 +1170,7 @@ struct NoahmpKernel {
     // ------------------------------------------------------------------------
     if (dom.VegType == dom.IndexIcePoint) {
       dom.IndicatorIceSfc = -1;
-      frc.TemperatureSoilBottom = std::min(frc.TemperatureSoilBottom, real(263.15));
+      frc.TemperatureSoilBottom = CPPWRF_STD_MIN(frc.TemperatureSoilBottom, real(263.15));
       NoahmpMainGlacier(noahmp);
     } else {
       dom.IndicatorIceSfc = 0;
@@ -1303,9 +1303,9 @@ struct NoahmpKernel {
     }
 
     if (rs.p) {
-      real lai_sun = std::max(es.LeafAreaIndSunlit, real(0.0));
-      real lai_sha = std::max(es.LeafAreaIndShade, real(0.0));
-      real rb_leaf = std::max(es.ResistanceLeafBoundary, real(0.0));
+      real lai_sun = CPPWRF_STD_MAX(es.LeafAreaIndSunlit, real(0.0));
+      real lai_sha = CPPWRF_STD_MAX(es.LeafAreaIndShade, real(0.0));
+      real rb_leaf = CPPWRF_STD_MAX(es.ResistanceLeafBoundary, real(0.0));
       if ((es.ResistanceStomataSunlit <= real(0.0)) || (es.ResistanceStomataShade <= real(0.0)) ||
           (lai_sun == real(0.0)) || (lai_sha == real(0.0)) ||
           (es.ResistanceStomataSunlit == undefined_real) ||

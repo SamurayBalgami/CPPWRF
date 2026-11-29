@@ -241,13 +241,13 @@ struct KConvtransPrep {
           real satvp = real(3.80) * libm::exp(real(17.27) * (t_phy(i, j, k) - real(273.)) /
                                              (t_phy(i, j, k) - real(36.))) /
                        (real(.01) * p_phy(i, j, k));
-          real rhgrid = std::max(real(.1), std::min(real(.95), qv(i, j, k) / satvp));
+          real rhgrid = CPPWRF_STD_MAX(real(.1), CPPWRF_STD_MIN(real(.95), qv(i, j, k) / satvp));
           real h2oliq = real(1000.) * (qc_cu(i, j, k) + qc(i, j, k));
           satvp = real(1000.) * satvp;
           real c = (real(1.) - libm::exp((-real(100.) * h2oliq) /
                                         rpow((real(1.) - rhgrid) * satvp, real(0.49)))) *
                    rpow(rhgrid, real(0.25));
-          c = std::max(real(0.), std::min(real(1.), c));
+          c = CPPWRF_STD_MAX(real(0.), CPPWRF_STD_MIN(real(1.), c));
           if (qc(i, j, k) == real(0.)) c = c * real(.2);
           gd_cldfr(i, j, k) = c;
         }
@@ -255,13 +255,13 @@ struct KConvtransPrep {
           real satvp = real(3.80) * libm::exp(real(17.27) * (t_phy(i, j, k) - real(273.)) /
                                              (t_phy(i, j, k) - real(36.))) /
                        (real(.01) * p_phy(i, j, k));
-          real rhgrid = std::max(real(.1), std::min(real(.95), qv(i, j, k) / satvp));
+          real rhgrid = CPPWRF_STD_MAX(real(.1), CPPWRF_STD_MIN(real(.95), qv(i, j, k) / satvp));
           real h2oliq = real(1000.) * (qc_cu(i, j, k) + qc(i, j, k) + qi_cu(i, j, k) + qi(i, j, k));
           satvp = real(1000.) * satvp;
           real c = (real(1.) - libm::exp((-real(100.) * h2oliq) /
                                         rpow((real(1.) - rhgrid) * satvp, real(0.49)))) *
                    rpow(rhgrid, real(0.25));
-          c = std::max(real(0.), std::min(real(1.), c));
+          c = CPPWRF_STD_MAX(real(0.), CPPWRF_STD_MIN(real(1.), c));
           if (qc(i, j, k) == real(0.) && qi(i, j, k) == real(0.)) c = c * real(.2);
           gd_cldfr(i, j, k) = c;
         }

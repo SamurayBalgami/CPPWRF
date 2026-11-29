@@ -938,8 +938,8 @@ struct KSstSkin {
       constexpr real an = real(.3), z1 = real(3.), zk = real(.4), znuw = real(1.e-6), zkw = real(1.4e-7);
       constexpr real an1an = real(0x1.1555555555556p+2);       // (an + 1.) / an
       constexpr real an1 = real(0x1.4cccccccccccdp+0);         // an + 1.
-      auto mx = [](real a, real b) { return a > b ? a : b; };  // maxsd / minsd with a as the destination
-      auto mn = [](real a, real b) { return a < b ? a : b; };
+      auto mx = [](real a, real b) { return CPPWRF_SEL_GT(a, b); };  // maxsd / minsd with a as the destination
+      auto mn = [](real a, real b) { return CPPWRF_SEL_LT(a, b); };
       const real s = sstsk(i, j);
       const real s2 = s * s;
       const real qo = glw(i, j) - emiss(i, j) * stbolt * (s2 * s2) - real(2.5e6) * qfx(i, j) - hfx(i, j);
@@ -1375,7 +1375,7 @@ void PhysicsSuite::surface_driver(const dyn::State& s, const dyn::BaseState& b) 
 
   column_for(cols, KSfcPrep{psfc.view(), prep.p_hyd_w.cview(), prep.u_phy.cview(), prep.v_phy.cview(),
                             uoce.cview(), voce.cview(), u_phytmp.view(), v_phytmp.view(),
-                            o_.sf_sfclay_physics == 5 ? std::min(nz, 2) : std::min(nz, 1)});
+                            o_.sf_sfclay_physics == 5 ? CPPWRF_STD_MIN(nz, 2) : CPPWRF_STD_MIN(nz, 1)});
   const bool frac = o_.fractional_seaice == 1;
   if (o_.sf_sfclay_physics == 1) {
     // SFCLAYREV (module_sf_sfclayrev.F wrapper: level kts of u_phytmp, v_phytmp, t_phy, qv,
@@ -1814,9 +1814,9 @@ void PhysicsSuite::surface_driver(const dyn::State& s, const dyn::BaseState& b) 
         std::vector<double> tab(2 * std::size_t(px) * std::size_t(ny), none);
         auto last_of = [&](int t, int j) -> double& { return tab[2 * (std::size_t(t) * std::size_t(ny) + std::size_t(j))]; };
         auto rc_of = [&](int t, int j) -> double& { return tab[2 * (std::size_t(t) * std::size_t(ny) + std::size_t(j)) + 1]; };
-        for (int j = std::max(ob.j0, cols.j0); j < std::min(ob.j1, cols.j1); ++j) {
+        for (int j = CPPWRF_STD_MAX(ob.j0, cols.j0); j < CPPWRF_STD_MIN(ob.j1, cols.j1); ++j) {
           int last = -1;
-          for (int i = std::max(ob.i0, cols.i0); i < std::min(ob.i1, cols.i1); ++i)
+          for (int i = CPPWRF_STD_MAX(ob.i0, cols.i0); i < CPPWRF_STD_MIN(ob.i1, cols.i1); ++i)
             if (ha[L.index(i, j, 0)] == 1) last = i;
           last_of(tx, j) = double(last);
           rc_of(tx, j) = last >= 0 ? double(hrc[L.index(last, j, 0)]) : 0.0;
@@ -1830,23 +1830,23 @@ void PhysicsSuite::surface_driver(const dyn::State& s, const dyn::BaseState& b) 
           n_rclast.download(hl);
           const Layout& LL = n_rclast.layout();
           if (cols.i0 >= LL.wi0 && cols.i0 < LL.wi1)
-            for (int j = std::max(LL.wj0, cols.j0); j < std::min(LL.wj1, cols.j1); ++j) {
+            for (int j = CPPWRF_STD_MAX(LL.wj0, cols.j0); j < CPPWRF_STD_MIN(LL.wj1, cols.j1); ++j) {
               int last = -1;
-              for (int t = 0; t < px; ++t) last = std::max(last, int(last_of(t, j)));
+              for (int t = 0; t < px; ++t) last = CPPWRF_STD_MAX(last, int(last_of(t, j)));
               hl[LL.index(cols.i0, j, 0)] = last;
             }
           n_rclast.upload(hl);
           tile::after_launch(typeid(KNoahRcLast).name());
         }
-        for (int j = std::max(ob.j0, cols.j0); j < std::min(ob.j1, cols.j1); ++j)
-          for (int i = std::max(ob.i0, cols.i0); i < std::min(ob.i1, cols.i1); ++i) {
+        for (int j = CPPWRF_STD_MAX(ob.j0, cols.j0); j < CPPWRF_STD_MIN(ob.j1, cols.j1); ++j)
+          for (int i = CPPWRF_STD_MAX(ob.i0, cols.i0); i < CPPWRF_STD_MIN(ob.i1, cols.i1); ++i) {
             const std::size_t q = L.index(i, j, 0);
             if (ha[q] == 1) {
               hrs[q] = hrc[q];
             } else if (hice[q] == -1) {
               real last = real(0.);
               bool found = false;
-              for (int ii = i - 1; ii >= std::max(ob.i0, cols.i0) && !found; --ii)
+              for (int ii = i - 1; ii >= CPPWRF_STD_MAX(ob.i0, cols.i0) && !found; --ii)
                 if (ha[L.index(ii, j, 0)] == 1) {
                   last = hrc[L.index(ii, j, 0)];
                   found = true;

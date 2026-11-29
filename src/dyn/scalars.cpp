@@ -276,13 +276,14 @@ struct KScalePD {
     const real ph_low = ((c.c1h(k) * mub(i, j) + c.c2h(k)) + c.c1h(k) * mu_old(i, j)) * f.qo(i, j, k) -
                         f.dt * (mxy * hlow + f.msfty(i, j) * c.rdnw(k) * (a.loz(i, j, k + 1) - a.loz(i, j, k)));
     const real fxp = a.dhx(i + 1, j, k), fxm = a.dhx(i, j, k);
-    real hout = f.rdx * ((fxp > 0 ? fxp : real(0)) - (fxm < 0 ? fxm : real(0)));
+    real hout = f.rdx * ((CPPWRF_SEL_GT(fxp, real(0))) - (CPPWRF_SEL_LT(fxm, real(0))));
     if (f.do_y) {
       const real fyp = a.dhy(i, j + 1, k), fym = a.dhy(i, j, k);
-      hout += f.rdy * ((fyp > 0 ? fyp : real(0)) - (fym < 0 ? fym : real(0)));
+      hout += f.rdy * ((CPPWRF_SEL_GT(fyp, real(0))) - (CPPWRF_SEL_LT(fym, real(0))));
     }
     const real fzp = a.dhz(i, j, k + 1), fzm = a.dhz(i, j, k);
-    const real out = mxy * hout + f.msfty(i, j) * c.rdnw(k) * ((fzp < 0 ? fzp : real(0)) - (fzm > 0 ? fzm : real(0)));
+    const real out =
+        mxy * hout + f.msfty(i, j) * c.rdnw(k) * ((CPPWRF_SEL_LT(fzp, real(0))) - (CPPWRF_SEL_GT(fzm, real(0))));
     const real flux_out = f.dt * out;
     real s = 1;
     if (flux_out > ph_low) {
@@ -389,8 +390,20 @@ struct KFaceMonoZ {
   }
 };
 
-CPPWRF_HD inline real max0(real a) { return a > real(0) ? a : real(0); }  // max(0., a)
-CPPWRF_HD inline real min0(real a) { return a < real(0) ? a : real(0); }  // min(0., a)
+CPPWRF_HD inline real max0(real a) {
+#if defined(__CUDA_ARCH__)
+  return ::cppwrf::sel_gt(a, real(0));
+#else
+  return a > real(0) ? a : real(0);
+#endif
+}  // max(0., a)
+CPPWRF_HD inline real min0(real a) {
+#if defined(__CUDA_ARCH__)
+  return ::cppwrf::sel_lt(a, real(0));
+#else
+  return a < real(0) ? a : real(0);
+#endif
+}  // min(0., a)
 
 // the limiter: scale_in, scale_out of each cell. WRF limits the cells i_start..i_end, j_start..j_end, which are all
 // cells but the outermost row of a degraded (specified, nested or open) direction; every other cell keeps 1. qmin /

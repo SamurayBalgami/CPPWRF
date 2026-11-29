@@ -13,9 +13,9 @@
 // signaling NaN x + y); a * b + c rounds twice (a sentinel triple whose fused value differs) and -0 + 0 is +0.
 // Where the builds differ by design (core/backend.hpp): the CPU build's and the CUDA host pass's std::fmax is
 // glibc's call with g++'s choice of operand order (it may swap two variables), so their host results are not
-// checked on two zeros of opposite sign; the CUDA device's fmax / fmin are PTX max / min (+0 for fmax and -0 for
-// fmin of opposite zeros, the number for a signaling NaN and a number), checked as such. HIP builds: the oracle
-// everywhere. CPU builds: the host alone (no device to compare).
+// checked on two zeros of opposite sign; the CUDA device's fmax / fmin are the oracle (glibc's comparisons written
+// out with core/backend.hpp's PTX selection, not PTX max / min, which give +0 for fmax and -0 for fmin of opposite
+// zeros). HIP builds: the oracle everywhere. CPU builds: the host alone (no device to compare).
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -205,17 +205,9 @@ int check(const char* name, int op, int nops, int n, const T* in, const std::vec
                     double(h[k]), double(want));
     }
 #if defined(CPPWRF_USE_GPU)
-    // the device's result: the host's (HIP: also the oracle's), CUDA's fmax / fmin their PTX value
-    T dev_want = has ? want : h[k];
-#if defined(CPPWRF_USE_CUDA)
-    if (mm) {
-      T x, y;
-      bool max;
-      minmax_operands(op, a, b, x, y, max);
-      if (opposite_zeros(x, y)) dev_want = max ? T(0) : -T(0);
-      else if (std::isnan(x) != std::isnan(y)) dev_want = std::isnan(x) ? y : x;
-    }
-#endif
+    // the device's result: the oracle's where there is one (fmax / fmin in the source's operand order on CUDA and
+    // HIP alike), else the host's
+    const T dev_want = has ? want : h[k];
     if (!same((*g)[k], dev_want)) {
       if (bad++ < 3)
         std::printf("%-10s a=%a b=%a c=%a: host %a device %a (want %a)\n", name, double(a), double(b), double(c),

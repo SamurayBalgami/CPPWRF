@@ -26,17 +26,29 @@ using nreal = ::cppwrf::real;
 template <class T>
 CPPWRF_HD inline T sint_donor(T y1, T y2, T a) {
   const T s = std::copysign(T(1.0), a);
-  const T s1 = s > T(0.0) ? s : T(0.0);  // AMAX1(0., SIGN(1., A))
-  const T s2 = s < T(0.0) ? s : T(0.0);  // AMIN1(0., SIGN(1., A))
+  const T s1 = CPPWRF_SEL_GT(s, T(0.0));  // AMAX1(0., SIGN(1., A))
+  const T s2 = CPPWRF_SEL_LT(s, T(0.0));  // AMIN1(0., SIGN(1., A))
   return (y1 * s1 - y2 * s2) * a;
 }
 
 // gfortran's MAX / MIN of share/sint.F (MAX_EXPR <a, b> / MIN_EXPR <a, b>, maxsd / minsd): b when a and b compare
 // equal (+0 and -0)
 template <class T>
-CPPWRF_HD inline T sint_gmax(T a, T b) { return a > b ? a : b; }
+CPPWRF_HD inline T sint_gmax(T a, T b) {
+#if defined(__CUDA_ARCH__)
+  return ::cppwrf::sel_gt(a, b);
+#else
+  return a > b ? a : b;
+#endif
+}
 template <class T>
-CPPWRF_HD inline T sint_gmin(T a, T b) { return a < b ? a : b; }
+CPPWRF_HD inline T sint_gmin(T a, T b) {
+#if defined(__CUDA_ARCH__)
+  return ::cppwrf::sel_lt(a, b);
+#else
+  return a < b ? a : b;
+#endif
+}
 
 // 4th-order Crowley / Smolarkiewicz polynomial advective flux
 template <class T>
@@ -53,9 +65,21 @@ CPPWRF_HD inline T tr4(T ym1, T y0, T yp1, T yp2, T a) {
 }
 
 template <class T>
-CPPWRF_HD inline T pp(T x) { return x > T(0.0) ? x : T(0.0); }
+CPPWRF_HD inline T pp(T x) {
+#if defined(__CUDA_ARCH__)
+  return ::cppwrf::sel_gt(x, T(0.0));
+#else
+  return x > T(0.0) ? x : T(0.0);
+#endif
+}
 template <class T>
-CPPWRF_HD inline T pn(T x) { return x < T(0.0) ? x : T(0.0); }
+CPPWRF_HD inline T pn(T x) {
+#if defined(__CUDA_ARCH__)
+  return ::cppwrf::sel_lt(x, T(0.0));
+#else
+  return x < T(0.0) ? x : T(0.0);
+#endif
+}
 
 // 1D non-oscillatory MPDATA/FCT limiting step, one sweep of share/sint.F's SINT (sint.F:81-130 in x, 144-191 in y).
 // The signs of zero are SINT's as WRF's gfortran -O2 build computes them: DONOR as written (sint_donor); MXM =

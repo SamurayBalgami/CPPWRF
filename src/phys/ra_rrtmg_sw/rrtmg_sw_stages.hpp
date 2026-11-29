@@ -124,10 +124,10 @@ CPPWRF_HD inline rb rrtmg_sw_relcalc(rb t_lay, rb xland, rb snow, rb xice) {
   rb landm = landfrac;
   rb snowh = rb(0.001) * snow;
   rb icefrac = xice;
-  rb r = rliqland + (rliqocean - rliqland) * std::min(rb(1.0), std::max(rb(0.0), (tmelt - t_lay) * rb(0.05)));
-  r += (rliqocean - r) * std::min(rb(1.0), std::max(rb(0.0), snowh * rb(10.0)));
-  r += (rliqocean - r) * std::min(rb(1.0), std::max(rb(0.0), rb(1.0) - landm));
-  r += (rliqice - r) * std::min(rb(1.0), std::max(rb(0.0), icefrac));
+  rb r = rliqland + (rliqocean - rliqland) * CPPWRF_STD_MIN(rb(1.0), CPPWRF_STD_MAX(rb(0.0), (tmelt - t_lay) * rb(0.05)));
+  r += (rliqocean - r) * CPPWRF_STD_MIN(rb(1.0), CPPWRF_STD_MAX(rb(0.0), snowh * rb(10.0)));
+  r += (rliqocean - r) * CPPWRF_STD_MIN(rb(1.0), CPPWRF_STD_MAX(rb(0.0), rb(1.0) - landm));
+  r += (rliqice - r) * CPPWRF_STD_MIN(rb(1.0), CPPWRF_STD_MAX(rb(0.0), icefrac));
   return r;
 }
 
@@ -196,7 +196,7 @@ CPPWRF_HD inline void rrtmg_sw_prep(const RrtmgSwCallConfig& c, const SwColumnIn
     v.pz[k + 1] = in.p8w[k + 1] / rb(100.0);
     v.tavel[k] = in.t3d[k];
     v.tz[k + 1] = in.t8w[k + 1];
-    v.wkl[0][k] = std::max(in.qv3d[k], rb(1.0e-12)) * amdw;
+    v.wkl[0][k] = CPPWRF_STD_MAX(in.qv3d[k], rb(1.0e-12)) * amdw;
     v.wkl[1][k] = c.co2;
     v.wkl[3][k] = c.n2o;
     v.wkl[4][k] = rb(0.0);
@@ -248,37 +248,37 @@ CPPWRF_HD inline void rrtmg_sw_prep(const RrtmgSwCallConfig& c, const SwColumnIn
     // RRTMG_SWRAD reads CLDFRA3D only IF (ICLOUD .ne. 0) (module_ra_rrtmg_sw.F); bmj_rad_feedback sets CLDFRA with
     // icloud = 0 too
     const rb cldf = c.icloud != 0 ? in.cldfra3d[k] : rb(0.0);
-    rb qc1 = std::max(rb(0.), qc_of(k)), qi1 = std::max(rb(0.), qi_of(k)), qs1 = std::max(rb(0.), qs_of(k));
+    rb qc1 = CPPWRF_STD_MAX(rb(0.), qc_of(k)), qi1 = CPPWRF_STD_MAX(rb(0.), qi_of(k)), qs1 = CPPWRF_STD_MAX(rb(0.), qs_of(k));
     if (in.split3 && in.t3d[k] < rb(273.15)) {  // module_ra_rrtmg_sw.F "For MP option 3" (WSM3)
       qi1 = qc1;
-      qs1 = std::max(rb(0.), in.qr3d[k]);
+      qs1 = CPPWRF_STD_MAX(rb(0.), in.qr3d[k]);
       qc1 = rb(0.);
     }
     rb recloud1d = rb(5.0), reice1d = rb(10.), resnow1d = rb(10.0);
     if (hrc) {
-      recloud1d = std::max(rb(2.5), in.re_cloud[k] * rb(1.E6));
+      recloud1d = CPPWRF_STD_MAX(rb(2.5), in.re_cloud[k] * rb(1.E6));
       if (recloud1d <= rb(2.5) && cldf > rb(0.) && (xland - rb(1.5)) > rb(0.)) recloud1d = rb(10.5);       // ocean
       else if (recloud1d <= rb(2.5) && cldf > rb(0.) && (xland - rb(1.5)) < rb(0.)) recloud1d = rb(7.5);   // land
       inflgsw = 3;
     }
     if (hri) {
       inflgsw = 4; iceflgsw = 4;
-      reice1d = std::max(rb(5.), in.re_ice[k] * rb(1.E6));
+      reice1d = CPPWRF_STD_MAX(rb(5.), in.re_ice[k] * rb(1.E6));
       if (reice1d <= rb(5.) && cldf > rb(0.)) {
         int idx_rei = int(in.t3d[k] - rb(179.));
-        idx_rei = std::min(std::max(idx_rei, 1), 75);
+        idx_rei = CPPWRF_STD_MIN(CPPWRF_STD_MAX(idx_rei, 1), 75);
         const rb corr = in.t3d[k] - int(in.t3d[k]);
         reice1d = kc.retab[idx_rei - 1] * (rb(1.) - corr) + kc.retab[idx_rei] * corr;
-        reice1d = std::max(reice1d, rb(5.0));
+        reice1d = CPPWRF_STD_MAX(reice1d, rb(5.0));
       }
     }
     if (hrs) {
       inflgsw = 5; iceflgsw = 5;
-      resnow1d = std::max(rb(10.), in.re_snow[k] * rb(1.E6));
+      resnow1d = CPPWRF_STD_MAX(rb(10.), in.re_snow[k] * rb(1.E6));
     }
     if (!hrs && hri && hrc) {  // P3: ice into the snow category for the optics
       inflgsw = 5; iceflgsw = 5;
-      resnow1d = std::max(rb(10.), in.re_ice[k] * rb(1.E6));
+      resnow1d = CPPWRF_STD_MAX(rb(10.), in.re_ice[k] * rb(1.E6));
       qs1 = qi_of(k);
       qi1 = rb(0.);
       reice1d = rb(10.);
@@ -286,21 +286,21 @@ CPPWRF_HD inline void rrtmg_sw_prep(const RrtmgSwCallConfig& c, const SwColumnIn
     v.cldfrac[k] = cldf;
     rb gicewp = (qi1 + qs1) * pdel * rb(100.0) / c.g * rb(1000.0);  // g/m2
     const rb gliqwp = qc1 * pdel * rb(100.0) / c.g * rb(1000.0);    // g/m2
-    v.ciwpth[k] = gicewp / std::max(rb(0.01), cldf);
-    v.clwpth[k] = gliqwp / std::max(rb(0.01), cldf);
+    v.ciwpth[k] = gicewp / CPPWRF_STD_MAX(rb(0.01), cldf);
+    v.clwpth[k] = gliqwp / CPPWRF_STD_MAX(rb(0.01), cldf);
     if (iceflgsw >= 4) {  // ice path without the snow
       gicewp = qi1 * pdel * rb(100.0) / c.g * rb(1000.0);
-      v.ciwpth[k] = gicewp / std::max(rb(0.01), cldf);
+      v.ciwpth[k] = gicewp / CPPWRF_STD_MAX(rb(0.01), cldf);
     }
     rb csnowp = rb(0.0);
     if (iceflgsw == 5) {
       rb snow_mass_factor = rb(0.99);
       if (resnow1d > rb(130.)) {
-        snow_mass_factor = std::min(snow_mass_factor, (rb(130.0) / resnow1d) * (rb(130.0) / resnow1d));
+        snow_mass_factor = CPPWRF_STD_MIN(snow_mass_factor, (rb(130.0) / resnow1d) * (rb(130.0) / resnow1d));
         resnow1d = rb(130.0);
       }
       const rb gsnowp = qs1 * snow_mass_factor * pdel * rb(100.0) / c.g * rb(1000.0);
-      csnowp = gsnowp / std::max(rb(0.01), cldf);
+      csnowp = gsnowp / CPPWRF_STD_MAX(rb(0.01), cldf);
     }
     v.relqmc[k] = inflgsw >= 3 ? recloud1d : rrtmg_sw_relcalc(v.tavel[k], xland, in.snow, in.xice);
     if (iceflgsw >= 4) {
@@ -308,10 +308,10 @@ CPPWRF_HD inline void rrtmg_sw_prep(const RrtmgSwCallConfig& c, const SwColumnIn
     } else {  // reicalc, Fu ice size conversion
       const rb t_lay = v.tavel[k];
       int idx = static_cast<int>(t_lay - rb(179.0));
-      idx = std::min(std::max(idx, 1), 94);
+      idx = CPPWRF_STD_MIN(CPPWRF_STD_MAX(idx, 1), 94);
       rb corr = t_lay - static_cast<int>(t_lay);
       const rb ri = kc.retab[idx - 1] * (rb(1.0) - corr) + kc.retab[idx] * corr;
-      v.reicmc[k] = std::min(rb(140.0), ri * rb(1.0315));
+      v.reicmc[k] = CPPWRF_STD_MIN(rb(140.0), ri * rb(1.0315));
     }
     if (inflgsw == 5) {
       v.cswpth[k] = csnowp;

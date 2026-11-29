@@ -433,7 +433,7 @@ struct KSmagKm {
     real arg = def2 - bn2(i, j, k) / pr;
     // tmp**0.5 in smag_km's vectorised i loops: gfortran turns it into sqrtpd for the iteration
     // pairs and keeps pow for an odd remainder iteration (module_diffusion_em.o)
-    const real tmp0 = arg > real(0.0) ? arg : real(0.0);
+    const real tmp0 = CPPWRF_SEL_GT(arg, real(0.0));
     real tmp = cppwrf::vm::lane(lane_i, ni) ? std::sqrt(tmp0) : rpow(tmp0, real(0.5));
 
     if (isotropic == 0) {
@@ -561,10 +561,10 @@ inline void cal_dampkm(const DiffusionParams& p,
   int j_start = 0;
   int j_end   = ny;
   if (p.specified || p.nested) {
-    i_start = std::max(i_start, p.spec_bdy_width - 1);
-    i_end   = std::min(i_end, nx - p.spec_bdy_width + 1);
-    j_start = std::max(j_start, p.spec_bdy_width - 1);
-    j_end   = std::min(j_end, ny - p.spec_bdy_width + 1);
+    i_start = CPPWRF_STD_MAX(i_start, p.spec_bdy_width - 1);
+    i_end   = CPPWRF_STD_MIN(i_end, nx - p.spec_bdy_width + 1);
+    j_start = CPPWRF_STD_MAX(j_start, p.spec_bdy_width - 1);
+    j_end   = CPPWRF_STD_MIN(j_end, ny - p.spec_bdy_width + 1);
   }
   const int ni = i_end - i_start;
   column_for(Range2D{i_start, i_end, j_start, j_end},

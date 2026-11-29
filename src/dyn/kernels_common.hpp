@@ -65,22 +65,22 @@ CPPWRF_HD inline real open_x_scalar(View3<const real> q, View3<const real> qo, V
                                     int i, int j, int k, int nx) {
   if (i == 0) {
     real ub = real(0.5) * (ru(0, j, k) + ru(1, j, k));
-    ub = ub < real(0) ? ub : real(0);
+    ub = CPPWRF_SEL_LT(ub, real(0));
     return rdx * (ub * (qo(1, j, k) - qo(0, j, k)) + q(0, j, k) * (ru(1, j, k) - ru(0, j, k)));
   }
   real ub = real(0.5) * (ru(nx - 1, j, k) + ru(nx, j, k));
-  ub = ub > real(0) ? ub : real(0);
+  ub = CPPWRF_SEL_GT(ub, real(0));
   return rdx * (ub * (qo(nx - 1, j, k) - qo(nx - 2, j, k)) + q(nx - 1, j, k) * (ru(nx, j, k) - ru(nx - 1, j, k)));
 }
 CPPWRF_HD inline real open_y_scalar(View3<const real> q, View3<const real> qo, View3<const real> rv, real rdy,
                                     int i, int j, int k, int ny) {
   if (j == 0) {
     real vb = real(0.5) * (rv(i, 0, k) + rv(i, 1, k));
-    vb = vb < real(0) ? vb : real(0);
+    vb = CPPWRF_SEL_LT(vb, real(0));
     return rdy * (vb * (qo(i, 1, k) - qo(i, 0, k)) + q(i, 0, k) * (rv(i, 1, k) - rv(i, 0, k)));
   }
   real vb = real(0.5) * (rv(i, ny - 1, k) + rv(i, ny, k));
-  vb = vb > real(0) ? vb : real(0);
+  vb = CPPWRF_SEL_GT(vb, real(0));
   return rdy * (vb * (qo(i, ny - 1, k) - qo(i, ny - 2, k)) + q(i, ny - 1, k) * (rv(i, ny, k) - rv(i, ny - 1, k)));
 }
 

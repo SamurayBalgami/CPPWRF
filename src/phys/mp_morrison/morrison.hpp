@@ -1004,18 +1004,36 @@ struct MorrisonKernel {
           PRDS = FUDGEF * PRDS * DUM / SUM_DEP;
           PRDG = FUDGEF * PRDG * DUM / SUM_DEP;
         }
+#if defined(__CUDA_ARCH__)
+        // the branch below as written (nvcc folds it into min / max, whose -0.0 is below +0.0)
+        EPRD = ::cppwrf::sel_if(PRD < Real(0.), PRD, EPRD);
+        PRD = ::cppwrf::sel_if(PRD < Real(0.), Real(0.), PRD);
+#else
         if (PRD < Real(0.)) {
           EPRD = PRD;
           PRD = 0;
         }
+#endif
+#if defined(__CUDA_ARCH__)
+        // the branch below as written (nvcc folds it into min / max, whose -0.0 is below +0.0)
+        EPRDS = ::cppwrf::sel_if(PRDS < Real(0.), PRDS, EPRDS);
+        PRDS = ::cppwrf::sel_if(PRDS < Real(0.), Real(0.), PRDS);
+#else
         if (PRDS < Real(0.)) {
           EPRDS = PRDS;
           PRDS = 0;
         }
+#endif
+#if defined(__CUDA_ARCH__)
+        // the branch below as written (nvcc folds it into min / max, whose -0.0 is below +0.0)
+        EPRDG = ::cppwrf::sel_if(PRDG < Real(0.), PRDG, EPRDG);
+        PRDG = ::cppwrf::sel_if(PRDG < Real(0.), Real(0.), PRDG);
+#else
         if (PRDG < Real(0.)) {
           EPRDG = PRDG;
           PRDG = 0;
         }
+#endif
         // conservation of qc, qi, qr, qs (IGRAUP = 0), qg
         DUM = (PRC + PRA + MNUCCC + PSACWS + PSACWI + QMULTS + PSACWG + PGSACW + QMULTG) * DT;
         if (DUM > QC3D && QC3D >= QSMALL) {
