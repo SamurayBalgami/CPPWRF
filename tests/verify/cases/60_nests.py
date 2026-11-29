@@ -1,8 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Nesting: N1 (one-way), N2 / N2S1 / N2S2 (two-way, smoothers), N3 (two-way with the P4 physics).
+"""Nesting: N1 (one-way), N2 / N2S1 / N2S2 (two-way, smoothers), N3 (two-way with the P4 physics), NMPN3 (N3 with
+Noah-MP).
 
 CASES: see tests/verify/cases/__init__.py."""
 from cases.common import WR  # noqa: F401
+
+_NMP = ["phys.sf_surface_physics=4"]
+_NMPN3 = ["real.dir=" + f"{WR}/run_NMPN3_r8", "phys.table_dir=" + f"{WR}/run_NMPN3_r8"] + _NMP
+_NMPN3S = ["real.dir=" + f"{WR}/run_NMPN3_r8/steps", "phys.table_dir=" + f"{WR}/run_NMPN3_r8/steps"] + _NMP
 
 CASES = [
     # Nesting: one-way (N1) and two-way (N2, feedback) vs WRF r8, bit-identical on the CPU (both domains;
@@ -88,6 +93,19 @@ CASES = [
     ("real_n3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", [],
      {d: f"{WR}/run_N3h_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
      {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in ("U", "W", "THM", "QV", "QCLOUD", "QRAIN", "QICE", "QSNOW", "QGRAUP")}),
+    # NMPN3 / NMPN3R = N3 with Noah-MP (sf_surface_physics 4) on both domains (the Noah-MP state interpolated to the
+    # nest, fed back, NoahmpWRFinit on the parent after the feedback), 3 parent steps / 1 h, NMPN3R restarted at
+    # 30 min. Reference wrfref flavor r8nmp (v17nmn_data.tar run_NMPN3_r8): WRF 4.8.0 -r8 with the Registry fix of
+    # the Noah-MP integer fields' nest interpolation (stock -r8 aborts at the nest's start)
+    ("real_nmpn3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _NMPN3S,
+     {d: f"{WR}/run_NMPN3_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in ("U", "W", "THM", "QV", "TSK", "HFX", "LH")}),
+    ("real_nmpn3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _NMPN3,
+     {d: f"{WR}/run_NMPN3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in ("U", "W", "THM", "QV", "TSK", "HFX", "LH")}),
+    ("real_nmpn3r_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _NMPN3 + ["suite.restart_at=1800"],
+     {d: f"{WR}/run_NMPN3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in ("U", "W", "THM", "QV", "TSK", "HFX", "LH")}),
 ]
 
 # the rows of docs/STATUS.md's table of the CPU FP64 cases (wrf_suite.py --status-table): case, configuration,
@@ -98,6 +116,7 @@ STATUS = [
     ('N2S1 / N2S2', 'N2 with smooth_option 1 / 2 (smoothing of the fed-back fields, ht included)', '1 h'),
     ('N3F1 / N3M', 'N3 with d02 land use differing at the fed-back points / with MYNN and km_opt 4, 2', '3 parent steps'),
     ('N3', 'two-way nest with the P4 physics on both domains (physics feedback, nest ozone from the parent)', '1 h'),
+    ('NMPN3 / NMPN3R', 'N3 with Noah-MP on both domains (WRF with the Registry fix of the Noah-MP integer fields\' nest interpolation); NMPN3R restarted at 30 min', '3 parent steps, 1 h'),
 ]
 
 # the data tars (tests/verify/vm_data.txt) each case reads, in that file's order (tests/verify/case_data.py
@@ -122,4 +141,7 @@ DATA = {
     'real_n3f1_r8_fp64_cpu': 'port_gem78_data.tar',
     'real_n3m_r8_fp64_cpu': 'n3_data.tar,v05_suite_refs.tar,port_gem14_data.tar',
     'real_n3_r8_fp64_cpu_1h': 'n3_data.tar,v05_suite_refs.tar',
+    'real_nmpn3_r8_fp64_cpu': 'v17nmn_data.tar',
+    'real_nmpn3_r8_fp64_cpu_1h': 'v17nmn_data.tar',
+    'real_nmpn3r_r8_fp64_cpu_1h': 'v17nmn_data.tar',
 }
