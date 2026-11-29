@@ -877,9 +877,8 @@ void phy_init_after_feedback(const io::Config& cfg, Model& m) {
   if (!m.suite) return;
   phys::driver::PhysicsSuite& su = *m.suite;
   const phys::driver::SuiteOptions& o = su.options();
-  if (o.sf_surface_physics == 3 || su.urb_ || su.lake_)  // not ported for nests (refused)
-    throw std::runtime_error("phy_init after the nest feedback: RUC, the UCM and the lake model are not ported for "
-                             "nests");
+  if (su.urb_ || su.lake_)  // not ported for nests (refused)
+    throw std::runtime_error("phy_init after the nest feedback: the UCM and the lake model are not ported for nests");
   // the model keeps no LU_INDEX of its own (IVGTYP stands for it below): Noah's NLCD40 remapping of IVGTYP (23, 25 ->
   // 24, init_real_physics) would give landuse_init other categories than WRF's fed-back LU_INDEX
   if (o.sf_surface_physics == 2 && o.mminlu == "NLCD40")
@@ -943,6 +942,48 @@ void phy_init_after_feedback(const io::Config& cfg, Model& m) {
   // bl_init's NoahmpWRFinit (not a restart) on the fed-back SNOW, SNOWH, CANWAT, ISLTYP, IVGTYP, TSLB, SMOIS, SH2O,
   // TSK, TMN, XICE: the Noah-MP state of every point again (FNDSNOWH as at the start)
   if (o.sf_surface_physics == 4) su.init_noahmp(in.has("SNOWH"));
+  // bl_init's RUCLSMINIT (not a restart) on the fed-back TSLB, SMOIS, ISLTYP, XICE and landuse_init's MAVAIL / Z0:
+  // MAVAIL, ZNT, SH2O and SMFR3D of every point again (SMFR3D has no Registry feedback function)
+  if (o.sf_surface_physics == 3) {
+    phys::ruc::RucTables* tb = new phys::ruc::RucTables;
+    const std::unique_ptr<phys::ruc::RucTables> tb_own(tb);
+    const std::string err = phys::ruc::read_ruc_tables(o.table_dir, o.mminlu, *tb);
+    if (!err.empty()) throw std::runtime_error("phy_init after the nest feedback: " + err);
+    const int ns = o.num_soil_layers;
+    std::vector<real> ts_h, sm_h, sw_h, fr_h;
+    su.tslb.download(ts_h); su.smois.download(sm_h); su.sh2o.download(sw_h); su.smfr3d.download(fr_h);
+    std::vector<int> st_h;
+    su.isltyp.download(st_h);
+    const Layout& LS = su.tslb.layout();
+    const Layout& LI = su.isltyp.layout();
+    const std::vector<double> xice = get2(su.xice);
+    std::vector<double> mav = li.mavail, znt = li.z0;
+    for (int j = LS.j0(); j < LS.j1(); ++j)
+      for (int i = LS.i0(); i < LS.i1(); ++i) {
+        const std::size_t p = i + std::size_t(nx) * j;
+        const int vt = int(std::lround(lu[p])), st = st_h[LI.index(i, j, 0)];
+        if (vt < 1 || vt > tb->lucats || st < 1 || st > tb->slcats)
+          throw std::runtime_error("phy_init after the nest feedback: RUCLSMINIT: IVGTYP / ISLTYP out of the RUC "
+                                   "tables' range");
+        real ts[phys::ruc::kA] = {}, sm[phys::ruc::kA] = {}, sw[phys::ruc::kA] = {}, fr[phys::ruc::kA] = {};
+        for (int k = 0; k < ns; ++k) {
+          ts[k + 1] = ts_h[LS.index(i, j, k)];
+          sm[k + 1] = sm_h[LS.index(i, j, k)];
+        }
+        real ma = real(mav[p]), z = real(znt[p]);
+        phys::ruc::ruclsminit_point(*tb, ns, vt, st, real(xice[p]), ts, sm, sw, fr, ma, z);
+        for (int k = 0; k < ns; ++k) {
+          sw_h[LS.index(i, j, k)] = sw[k + 1];
+          fr_h[LS.index(i, j, k)] = fr[k + 1];
+        }
+        mav[p] = ma;
+        znt[p] = z;
+      }
+    put2(su.mavail, mav);
+    put2(su.znt, znt);
+    copy_to_dev(su.sh2o.data() - su.sh2o.layout().offset, sw_h.data(), su.sh2o.bytes());
+    copy_to_dev(su.smfr3d.data() - su.smfr3d.layout().offset, fr_h.data(), su.smfr3d.bytes());
+  }
 }
 
 // dyn_em/start_em.F:1007-1101 for a moved nest (share/mediation_nest_move.F:264-271, WRF dmpar): set_tiles with

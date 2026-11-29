@@ -8,6 +8,9 @@ resumes across versions from WRF's wrfrst files.
 ## Unreleased
 
 ### Added
+- The RUC LSM (sf_surface_physics = 3) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8: the RUC fields fed
+  back (Registry), RUCLSMINIT on the parent after the feedback (MAVAIL, ZNT, SH2O, SMFR3D), restart (suite cases
+  RUCN3, RUCN3R on real.exe's RUC inputs of both domains). The FP32 build refuses RUC on nests (no real*4 reference).
 - P3 (mp_physics = 50, 51) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8d8: TH_OLD / QV_OLD fed back and
   smoothed with the state (Registry rusd), the other P3 scalars as before (suite cases P3N3, P3N3R, P3NCN3). The FP32
   build refuses P3 on nests (no real*4 reference).

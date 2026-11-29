@@ -568,11 +568,13 @@ std::vector<NestDomainSpec> parse_nest_specs(const io::Config& root_cfg) {
   if (std::is_same_v<real, float> && max_dom > 1 && root_cfg.get_int("phys.mp_physics", 0) == 28)
     throw std::runtime_error("nested runs with mp_physics = 28 (aerosol-aware Thompson) are supported in FP64 only (no "
                              "real*4 reference)");
-  // RUC LSM with nests: the nest interpolation / feedback of the ruclsmscheme fields is not ported
-  for (const std::string& k : root_cfg.keys())
-    if ((k == "phys.sf_surface_physics" || (k.size() > 18 && k.compare(k.size() - 18, 18, "sf_surface_physics") == 0)) &&
-        root_cfg.get_int(k, 0) == 3)
-      throw std::runtime_error("nested runs with the RUC LSM (sf_surface_physics = 3) are not supported");
+  // RUC LSM with nests: proven in FP64 against WRF -r8 (suite case RUCN3); no real*4 reference
+  if (std::is_same_v<real, float>)
+    for (const std::string& k : root_cfg.keys())
+      if ((k == "phys.sf_surface_physics" || (k.size() > 18 && k.compare(k.size() - 18, 18, "sf_surface_physics") == 0)) &&
+          root_cfg.get_int(k, 0) == 3)
+        throw std::runtime_error("nested runs with the RUC LSM (sf_surface_physics = 3) are supported in FP64 only (no "
+                                 "real*4 reference)");
   // lake model with nests: the lake fields' nest interpolation (interp_mask_water_field with ISLAKE), lakeini on the
   // parent after the feedback and the per-domain lake options are not ported (also with the lake on domain 1 only)
   if (max_dom > 1)

@@ -1570,6 +1570,15 @@ class TestValidationAndWarnings(unittest.TestCase):
             self.assertEqual(out["phys"]["mp_physics"], mp)
             self.assertTrue(any("(P3) with nests" in x and "FP64 only" in x for x in t.warnings), t.warnings)
 
+        # 7. RUC (sf_surface_physics 3) with nests: translated with the FP64-only warning
+        t = WrfTranslator(parse_namelist(complete(base.format(e_we=121, e_vert=45, i_start=40, extra="") +
+                                                  "&physics sf_surface_physics = 3, 3, sf_sfclay_physics = 1, 1, "
+                                                  "num_soil_layers = 9, mp_physics = 6, 6 /\n")))
+        out = t.translate()
+        self.assertEqual(t.errors, [])
+        self.assertEqual(out["phys"]["sf_surface_physics"], 3)
+        self.assertTrue(any("(RUC) with nests" in x and "FP64 only" in x for x in t.warnings), t.warnings)
+
 
 class TestWrfNamelistSemantics(unittest.TestCase):
     """WRF's namelist read, check_a_mundo, start_em and input_wrf rules (variants_pm_R32_*.txt on the VM)."""

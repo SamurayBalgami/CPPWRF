@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Nesting: N1 (one-way), N2 / N2S1 / N2S2 (two-way, smoothers), N3 (two-way with the P4 physics), NMPN3 (N3 with
-Noah-MP), TAN3 (N3 with the aerosol-aware Thompson), P3N3 (N3 with P3).
+Noah-MP), TAN3 (N3 with the aerosol-aware Thompson), P3N3 (N3 with P3), RUCN3 (N3 with RUC).
 
 CASES: see tests/verify/cases/__init__.py."""
 from cases.common import WR  # noqa: F401
@@ -16,6 +16,10 @@ _P3N3S = ["real.dir=" + f"{WR}/run_P3N3_r8d8/steps", "phys.table_dir=" + f"{WR}/
 _P3NC = ["real.dir=" + f"{WR}/run_P3NCN3_r8d8", "phys.table_dir=" + f"{WR}/run_P3NCN3_r8d8", "phys.mp_physics=51",
          "moist.species=qv,qc,qr,qi,qnc,qni,qnr,qir,qib"]
 _P3V = ("U", "W", "THM", "QV", "QCLOUD", "QRAIN", "QICE", "QNICE", "QNRAIN", "QIR", "QIB", "REFL_10CM", "RAINNC")
+_RUC = ["phys.sf_surface_physics=3", "phys.num_soil_layers=9"]
+_RUCN3 = ["real.dir=" + f"{WR}/run_RUCN3_r8", "phys.table_dir=" + f"{WR}/run_RUCN3_r8"] + _RUC
+_RUCN3S = ["real.dir=" + f"{WR}/run_RUCN3_r8/steps", "phys.table_dir=" + f"{WR}/run_RUCN3_r8/steps"] + _RUC
+_RUCV = ("U", "W", "THM", "QV", "TSK", "HFX", "LH", "TSLB", "SMOIS", "SH2O")
 _TAV = ("U", "W", "THM", "QV", "QCLOUD", "QNCLOUD", "QNWFA", "QNIFA", "QNWFA2D")
 _NMPN3 = ["real.dir=" + f"{WR}/run_NMPN3_r8", "phys.table_dir=" + f"{WR}/run_NMPN3_r8"] + _NMP
 _NMPN3S = ["real.dir=" + f"{WR}/run_NMPN3_r8/steps", "phys.table_dir=" + f"{WR}/run_NMPN3_r8/steps"] + _NMP
@@ -146,6 +150,19 @@ CASES = [
     ("real_p3ncn3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _P3NC,
      {d: f"{WR}/run_P3NCN3_r8d8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
      {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _P3V + ("QNCLOUD",)}),
+    # RUCN3 / RUCN3R = N3 with the RUC LSM (sf_surface_physics 3, 9 soil levels) on both domains: the RUC fields fed
+    # back (Registry), RUCLSMINIT on the parent after the feedback; 3 parent steps / 1 h, RUCN3R restarted at 30 min.
+    # Reference WRF-4.8.0-r8 on real.exe's RUC inputs of both domains (wrfref run.real on v17rucn_met.tar's met_N3:
+    # the N3 met_em files of d01 and d02; v17rucn_data.tar run_RUCN3_r8)
+    ("real_rucn3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _RUCN3S,
+     {d: f"{WR}/run_RUCN3_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _RUCV}),
+    ("real_rucn3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _RUCN3,
+     {d: f"{WR}/run_RUCN3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _RUCV}),
+    ("real_rucn3r_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _RUCN3 + ["suite.restart_at=1800"],
+     {d: f"{WR}/run_RUCN3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _RUCV}),
 ]
 
 # the rows of docs/STATUS.md's table of the CPU FP64 cases (wrf_suite.py --status-table): case, configuration,
@@ -159,6 +176,7 @@ STATUS = [
     ('NMPN3 / NMPN3R', 'N3 with Noah-MP on both domains (WRF with the Registry fix of the Noah-MP integer fields\' nest interpolation); NMPN3R restarted at 30 min', '3 parent steps, 1 h'),
     ('TAN3 / TAN3R', 'N3 with the aerosol-aware Thompson (mp_physics 28) on both domains (nest aerosols from the parent, fed back); TAN3R restarted at 30 min', '3 parent steps, 1 h'),
     ('P3N3 / P3N3R / P3NCN3', 'N3 with P3 (mp_physics 50; P3NCN3: 51) on both domains (TH_OLD / QV_OLD fed back and smoothed); P3N3R restarted at 30 min', '3 parent steps, 1 h'),
+    ('RUCN3 / RUCN3R', 'N3 with the RUC LSM (9 soil levels) on both domains, inputs from real.exe with RUC (RUCLSMINIT on the parent after the feedback); RUCN3R restarted at 30 min', '3 parent steps, 1 h'),
 ]
 
 # the data tars (tests/verify/vm_data.txt) each case reads, in that file's order (tests/verify/case_data.py
@@ -193,4 +211,7 @@ DATA = {
     'real_p3n3_r8_fp64_cpu_1h': 'v17p3n_data.tar',
     'real_p3n3r_r8_fp64_cpu_1h': 'v17p3n_data.tar',
     'real_p3ncn3_r8_fp64_cpu_1h': 'v17p3n_data.tar',
+    'real_rucn3_r8_fp64_cpu': 'v17rucn_data.tar',
+    'real_rucn3_r8_fp64_cpu_1h': 'v17rucn_data.tar',
+    'real_rucn3r_r8_fp64_cpu_1h': 'v17rucn_data.tar',
 }
