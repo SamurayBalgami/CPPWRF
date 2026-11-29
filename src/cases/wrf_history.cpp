@@ -1070,6 +1070,12 @@ void WrfHistory::feedback_physics(WrfHistory& child, int ipos, int jpos, int rat
       auto find2 = [&](const Model& m, const std::vector<const Field2*>& l) -> Field2* {
         for (const Field2* f : l)
           if (f->name() == vn) return const_cast<Field2*>(f);
+        // slope_rad / topo_shading: SLOPE and SLP_AZI (Registry rdu, copy_fcn) are the suite's topo_slope /
+        // topo_slp_azi, which the surface driver's TOPO_RAD_ADJ reads; fed back after every parent step
+        if (m.suite && m.suite->topo_) {
+          if (vn == "slope") return &m.suite->topo_->slope;
+          if (vn == "slp_azi") return &m.suite->topo_->slp_azi;
+        }
         if (m.rk && m.rk->physics()) {
           dyn::PhysicsCoupling& pc = *m.rk->physics();
           for (Field2* f : {&pc.rainnc, &pc.snownc, &pc.graupelnc})

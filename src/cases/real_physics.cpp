@@ -125,6 +125,7 @@ LanduseInit landuse_init(const std::string& table_dir, const std::string& mminlu
 #ifndef CPPWRF_HAVE_NETCDF
 void init_real_physics(const io::Config&, Model&) { throw std::runtime_error("column physics needs NetCDF"); }
 void phy_init_after_feedback(const io::Config&, Model&) {}
+void phy_init_topo(const io::Config&, Model&) {}
 void check_phy_init_moved(const io::Config&, const Model&, const std::string&) {
   throw std::runtime_error("moving nests need NetCDF support");
 }
@@ -389,8 +390,6 @@ void init_real_physics(const io::Config& cfg, Model& m) {
   o.slope_rad = int(cfg.get_int("phys.slope_rad", 0));
   o.topo_shading = int(cfg.get_int("phys.topo_shading", 0));
   o.shadlen = cfg.get_double("phys.shadlen", 25000.);
-  if ((o.topo_wind != 0 || o.slope_rad != 0 || o.topo_shading != 0) && cfg.get_bool("real.nested", false))
-    throw std::runtime_error("topo_wind / slope_rad / topo_shading on a nest are not supported");
   if ((o.slope_rad != 0 || o.topo_shading != 0) && cfg.get_bool("time.adaptive", false))
     throw std::runtime_error("slope_rad / topo_shading with the adaptive time step (use_adaptive_time_step) are not "
                              "supported");
@@ -881,6 +880,34 @@ void init_real_physics(const io::Config& cfg, Model& m) {
 // (fractional_seaice), XICEM (sst_update) and Noah's LSMINIT SNOALB (rdmaxalb = .false.). LSMINIT's SH2O is a
 // function of the point's ISLTYP, TSLB and SMOIS, which are fed back from the same nest point as SH2O (copy_fcni /
 // copy_fcnm): it is the nest's value already. Pointwise: each worker its patch.
+void phy_init_topo(const io::Config& cfg, Model& m) {
+  if (!m.suite) return;
+  phys::driver::PhysicsSuite& su = *m.suite;
+  if (su.options().topo_wind == 0 && !su.topo_) return;
+  if (tile::tiled())
+    throw std::runtime_error("topo_wind / slope_rad / topo_shading on nests are not supported in a decomposed run");
+  const Grid& g = m.g;
+  const int nx = g.nx, ny = g.ny;
+  const std::size_t n2 = std::size_t(nx) * ny;
+  const NcIn in(cfg.get_string("real.dir") + "/" + cfg.get_string("real.wrfinput", "wrfinput_d01"));
+  // the domain's current values (the whole domain: not decomposed)
+  auto host2 = [&](const auto& f, bool uniform) {
+    std::vector<real> h;
+    f.download(h);
+    const Layout& L = f.layout();
+    std::vector<double> a(n2, 0.0);
+    for (int j = 0; j < ny; ++j)
+      for (int i = 0; i < nx; ++i) a[i + std::size_t(nx) * j] = double(h[L.index(uniform ? 0 : i, uniform ? 0 : j, 0)]);
+    return a;
+  };
+  const std::vector<io_netcdf::DimSpec> mass = {{"Time", 0}, {"south_north", std::size_t(ny)},
+                                                {"west_east", std::size_t(nx)}};
+  const std::vector<double> zero(n2, 0.0);
+  su.init_topo(host2(m.base->ht, m.base->ht.uniform()), in.var("MAPFAC_MX", n2), in.var("MAPFAC_MY", n2),
+               in.var("SINALPHA", n2), in.var("COSALPHA", n2), m.xlat, m.xlong, host2(su.xland, false),
+               in.has("VAR_SSO") ? in.var("VAR_SSO", n2) : zero, in.has("VAR") ? in.rec("VAR", mass) : zero);
+}
+
 void phy_init_after_feedback(const io::Config& cfg, Model& m) {
   if (!m.suite) return;
   phys::driver::PhysicsSuite& su = *m.suite;
@@ -1003,6 +1030,8 @@ void phy_init_after_feedback(const io::Config& cfg, Model& m) {
     copy_to_dev(su.sh2o.data() - su.sh2o.layout().offset, sw_h.data(), su.sh2o.bytes());
     copy_to_dev(su.smfr3d.data() - su.smfr3d.layout().offset, fr_h.data(), su.smfr3d.bytes());
   }
+  // start_em's terrain part on the fed-back HT and landuse_init's XLAND (topo_wind: CTOPO / CTOPO2)
+  phy_init_topo(cfg, m);
 }
 
 // dyn_em/start_em.F:1007-1101 for a moved nest (share/mediation_nest_move.F:264-271, WRF dmpar): set_tiles with

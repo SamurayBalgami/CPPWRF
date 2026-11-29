@@ -131,6 +131,7 @@ struct KTopoShad {
   View2<int> shadowmask;
   real xt24, gmt, declin, dx, dy;
   int gpshad, nx, ny;
+  bool nested = false;  // a nest: toposhad_init ran apart (KTopoShadInitNested)
   CPPWRF_HD real H(int I, int J) const { return ht_loc(I - 1, J - 1); }  // WRF's 1-based indices
   CPPWRF_HD void operator()(int i0, int j0) const {
     constexpr real piconst = real(3.1415926535897932384626433);
@@ -138,8 +139,10 @@ struct KTopoShad {
     const int i = i0 + 1, j = j0 + 1;
     const int ips = 1, jps = 1, ipe = nx, jpe = ny;
     // toposhad_init (iter = 1, nested = .false.)
-    shadowmask(i0, j0) = 0;
-    ht_shad(i0, j0) = H(i, j) - real(0.001);
+    if (!nested) {
+      shadowmask(i0, j0) = 0;
+      ht_shad(i0, j0) = H(i, j) - real(0.001);
+    }
     // toposhad (iter = 1)
     const real pi = real(4.) * libm::atan(real(1.));
     const real TLOCTM = gmt + xt24 / real(60.) + xlong(i0, j0) / real(15.);
@@ -206,6 +209,29 @@ struct KTopoShad {
         if ((ii <= ips - 3) || (j1 <= jps - 3) || (j2 >= jpe + 3)) return;
         hit(libm::atan((wgt * H(ii, j2) + (real(1.) - wgt) * H(ii, j1) - H(i, j)) / dxabs), dxabs);
       }
+    }
+  }
+};
+
+// a nest's spec_bdyfield of HT_SHAD (spec_zone 2) and toposhad_init (iter = 1, nested = .true.): SHADOWMASK = 0;
+// HT_SHAD = HT_LOC - 0.001 inside the domain's 2 boundary rows; on those rows HT_SHAD is HT_SHAD_B*, and where it is
+// above HT_LOC, SHADOWMASK = 1 and HT_LOC (the call's copy) = HT_SHAD (one patch: no tile edges)
+struct KTopoShadInitNested {
+  View2<const real> ht_shad_b;
+  View2<real> ht_loc, ht_shad;
+  View2<int> shadowmask;
+  int nx, ny;
+  CPPWRF_HD void operator()(int i0, int j0) const {
+    shadowmask(i0, j0) = 0;
+    if (i0 >= 2 && i0 <= nx - 3 && j0 >= 2 && j0 <= ny - 3) {
+      ht_shad(i0, j0) = ht_loc(i0, j0) - real(0.001);
+      return;
+    }
+    const real hs = ht_shad_b(i0, j0);
+    ht_shad(i0, j0) = hs;
+    if (hs > ht_loc(i0, j0)) {
+      shadowmask(i0, j0) = 1;
+      ht_loc(i0, j0) = hs;
     }
   }
 };

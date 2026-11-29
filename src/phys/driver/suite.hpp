@@ -468,6 +468,9 @@ class PhysicsSuite : public dyn::ColumnPhysics {
     explicit TopoFields(const Grid& g);
     Field2 slope, slp_azi, ht_loc, xlat, xlong, sina, cosa, ht_shad, swnorm, gswsave;
     IntField2 shadowmask;
+    // a nest (topo_nested): HT_SHAD_B* (Registry ht_shad rdf=(bdy_interp:dt): bdy_interp1 keeps the nest's own
+    // HT_SHAD of the boundary points at med_nest_force) and pre_radiation_driver's ht_loc of the call
+    Field2 ht_shad_b, ht_loc_call;
   };
   std::unique_ptr<TopoFields> topo_;
   // start_em's terrain arrays of a real-data run (not a restart; i + nx*j of the domain): CTOPO / CTOPO2 for
@@ -478,6 +481,10 @@ class PhysicsSuite : public dyn::ColumnPhysics {
                  const std::vector<double>& var_sso, const std::vector<double>& var2d);
   // pre_radiation_driver with topo_shading = 1 (every radiation call and the first step)
   void topo_shading_step();
+  // a nest's domain (toposhad's nested branches: the boundary's HT_SHAD from HT_SHAD_B*, toposhad_init keeps it)
+  bool topo_nested = false;
+  // med_nest_force of a nest with topo_shading: bdy_interp1's HT_SHAD_B* = the nest's HT_SHAD
+  void topo_shading_force();
   // WSM6 effective radii (PhysicsCoupling, has_reqc = has_reqi = has_reqs = 1) seen by the radiation
   void set_effective_radii(Field3* re_cloud, Field3* re_ice, Field3* re_snow) {
     re_cloud_ = re_cloud; re_ice_ = re_ice; re_snow_ = re_snow;
