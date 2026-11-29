@@ -375,9 +375,7 @@ void init_real_physics(const io::Config& cfg, Model& m) {
   o.usemonalb = cfg.get_bool("phys.usemonalb", false);  // landuse_init and Noah: ALBBCK from the input
   o.sf_urban_physics = int(cfg.get_int("phys.sf_urban_physics", 0));  // 1: single-layer UCM (with Noah)
   o.use_wudapt_lcz = int(cfg.get_int("phys.use_wudapt_lcz", 0));      // 1: URBPARM_LCZ.TBL
-  if (o.sf_urban_physics != 0 && cfg.get_bool("real.nested", false))
-    throw std::runtime_error("sf_urban_physics = " + std::to_string(o.sf_urban_physics) +
-                             " on a nest is not supported");
+  // on nests: FP64 without use_wudapt_lcz only (nest_driver refuses the rest)
   // the lake model (module_sf_lake.F): one domain (the nest interpolation of the lake fields, interp_mask_water_field
   // with ISLAKE, is not ported)
   o.sf_lake_physics = int(cfg.get_int("phys.sf_lake_physics", 0));
@@ -877,8 +875,8 @@ void phy_init_after_feedback(const io::Config& cfg, Model& m) {
   if (!m.suite) return;
   phys::driver::PhysicsSuite& su = *m.suite;
   const phys::driver::SuiteOptions& o = su.options();
-  if (su.urb_ || su.lake_)  // not ported for nests (refused)
-    throw std::runtime_error("phy_init after the nest feedback: the UCM and the lake model are not ported for nests");
+  if (su.lake_)  // not ported for nests (refused)
+    throw std::runtime_error("phy_init after the nest feedback: the lake model is not ported for nests");
   // the model keeps no LU_INDEX of its own (IVGTYP stands for it below): Noah's NLCD40 remapping of IVGTYP (23, 25 ->
   // 24, init_real_physics) would give landuse_init other categories than WRF's fed-back LU_INDEX
   if (o.sf_surface_physics == 2 && o.mminlu == "NLCD40")
@@ -942,6 +940,11 @@ void phy_init_after_feedback(const io::Config& cfg, Model& m) {
   // bl_init's NoahmpWRFinit (not a restart) on the fed-back SNOW, SNOWH, CANWAT, ISLTYP, IVGTYP, TSLB, SMOIS, SH2O,
   // TSK, TMN, XICE: the Noah-MP state of every point again (FNDSNOWH as at the start)
   if (o.sf_surface_physics == 4) su.init_noahmp(in.has("SNOWH"));
+  // phy_init's urban_var_init after LSMINIT (not a restart) on the fed-back TSK, TSLB, IVGTYP and FRC_URB2D
+  // (copy_fcnm): the UCM state of every point again; HGT_URB2D (Registry i012rh) is the input's
+  // (the UCM state is fed back too, from the same nest point, so this gives the fed-back state again: kept as WRF does)
+  if (su.urb_)
+    su.init_urban(get2(su.urb_->frc_urb2d), in.has("HGT_URB2D") ? in.var("HGT_URB2D", n2) : std::vector<double>());
   // bl_init's RUCLSMINIT (not a restart) on the fed-back TSLB, SMOIS, ISLTYP, XICE and landuse_init's MAVAIL / Z0:
   // MAVAIL, ZNT, SH2O and SMFR3D of every point again (SMFR3D has no Registry feedback function)
   if (o.sf_surface_physics == 3) {

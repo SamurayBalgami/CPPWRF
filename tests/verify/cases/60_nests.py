@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Nesting: N1 (one-way), N2 / N2S1 / N2S2 (two-way, smoothers), N3 (two-way with the P4 physics), NMPN3 (N3 with
-Noah-MP), TAN3 (N3 with the aerosol-aware Thompson), P3N3 (N3 with P3), RUCN3 (N3 with RUC).
+Noah-MP), TAN3 (N3 with the aerosol-aware Thompson), P3N3 (N3 with P3), RUCN3 (N3 with RUC), UCN3 (N3 with the UCM).
 
 CASES: see tests/verify/cases/__init__.py."""
 from cases.common import WR  # noqa: F401
@@ -20,6 +20,10 @@ _RUC = ["phys.sf_surface_physics=3", "phys.num_soil_layers=9"]
 _RUCN3 = ["real.dir=" + f"{WR}/run_RUCN3_r8", "phys.table_dir=" + f"{WR}/run_RUCN3_r8"] + _RUC
 _RUCN3S = ["real.dir=" + f"{WR}/run_RUCN3_r8/steps", "phys.table_dir=" + f"{WR}/run_RUCN3_r8/steps"] + _RUC
 _RUCV = ("U", "W", "THM", "QV", "TSK", "HFX", "LH", "TSLB", "SMOIS", "SH2O")
+_UCN3 = ["real.dir=" + f"{WR}/run_UCN3_r8", "phys.table_dir=" + f"{WR}/run_UCN3_r8", "phys.sf_urban_physics=1"]
+_UCN3S = ["real.dir=" + f"{WR}/run_UCN3_r8/steps", "phys.table_dir=" + f"{WR}/run_UCN3_r8/steps",
+          "phys.sf_urban_physics=1"]
+_UCV = ("U", "W", "THM", "QV", "TSK", "HFX", "LH", "T2", "U10")
 _TAV = ("U", "W", "THM", "QV", "QCLOUD", "QNCLOUD", "QNWFA", "QNIFA", "QNWFA2D")
 _NMPN3 = ["real.dir=" + f"{WR}/run_NMPN3_r8", "phys.table_dir=" + f"{WR}/run_NMPN3_r8"] + _NMP
 _NMPN3S = ["real.dir=" + f"{WR}/run_NMPN3_r8/steps", "phys.table_dir=" + f"{WR}/run_NMPN3_r8/steps"] + _NMP
@@ -163,6 +167,15 @@ CASES = [
     ("real_rucn3r_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _RUCN3 + ["suite.restart_at=1800"],
      {d: f"{WR}/run_RUCN3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
      {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _RUCV}),
+    # UCN3 = N3 with the single-layer UCM (sf_urban_physics 1, URBPARM.TBL) on both domains: the UCM state fed back
+    # (Registry), urban_var_init on the parent after the feedback; 3 parent steps / 1 h (restarts with the UCM are not
+    # ported). Reference WRF-4.8.0-r8 (wrfref, v17ucmn_data.tar run_UCN3_r8: the N3 inputs with SF_URBAN_PHYSICS = 1)
+    ("real_ucn3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _UCN3S,
+     {d: f"{WR}/run_UCN3_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _UCV}),
+    ("real_ucn3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _UCN3,
+     {d: f"{WR}/run_UCN3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _UCV}),
 ]
 
 # the rows of docs/STATUS.md's table of the CPU FP64 cases (wrf_suite.py --status-table): case, configuration,
@@ -177,6 +190,7 @@ STATUS = [
     ('TAN3 / TAN3R', 'N3 with the aerosol-aware Thompson (mp_physics 28) on both domains (nest aerosols from the parent, fed back); TAN3R restarted at 30 min', '3 parent steps, 1 h'),
     ('P3N3 / P3N3R / P3NCN3', 'N3 with P3 (mp_physics 50; P3NCN3: 51) on both domains (TH_OLD / QV_OLD fed back and smoothed); P3N3R restarted at 30 min', '3 parent steps, 1 h'),
     ('RUCN3 / RUCN3R', 'N3 with the RUC LSM (9 soil levels) on both domains, inputs from real.exe with RUC (RUCLSMINIT on the parent after the feedback); RUCN3R restarted at 30 min', '3 parent steps, 1 h'),
+    ('UCN3', 'N3 with the single-layer UCM (sf_urban_physics 1) on both domains (urban_var_init on the parent after the feedback)', '3 parent steps, 1 h'),
 ]
 
 # the data tars (tests/verify/vm_data.txt) each case reads, in that file's order (tests/verify/case_data.py
@@ -214,4 +228,6 @@ DATA = {
     'real_rucn3_r8_fp64_cpu': 'v17rucn_data.tar',
     'real_rucn3_r8_fp64_cpu_1h': 'v17rucn_data.tar',
     'real_rucn3r_r8_fp64_cpu_1h': 'v17rucn_data.tar',
+    'real_ucn3_r8_fp64_cpu': 'v17ucmn_data.tar',
+    'real_ucn3_r8_fp64_cpu_1h': 'v17ucmn_data.tar',
 }

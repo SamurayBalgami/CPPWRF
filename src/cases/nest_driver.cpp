@@ -1170,11 +1170,14 @@ int run_nested(const io::Config& root_cfg, const std::string& out_dir) {
                                "FP64 only (no real*4 reference)");
     if (mp == 18)  // NSSL: the scalars' nest interpolation and feedback with the hail species are not proven
       throw std::runtime_error(sp.tag + ": phys.mp_physics = 18 (NSSL) with nests is not ported");
-    // the UCM's and the terrain options' nest fields (tr_urb2d..., utype_urb2d; start_em's CTOPO / CTOPO2 from
-    // topo_wind, which the reset to 1 after the initial feedback assumes 0) are not ported; WRF gives every domain
-    // the innermost domain's sf_urban_physics (check_a_mundo)
-    if (sp.cfg.get_int("phys.sf_urban_physics", 0) != 0)
-      throw std::runtime_error(sp.tag + ": phys.sf_urban_physics with nests is not supported");
+    // the single-layer UCM on nests: proven in FP64 with the old URBPARM.TBL classes (suite case UCN3); the LCZ
+    // classes (the nest's FRC_URB2D is the parent cell's, interp_fcnm, which urban_var_init keeps where nonzero) and
+    // FP32 are not. The terrain options' nest fields (start_em's CTOPO / CTOPO2 from topo_wind, which the reset to 1
+    // after the initial feedback assumes 0) are not ported
+    if (sp.cfg.get_int("phys.sf_urban_physics", 0) != 0 &&
+        (std::is_same_v<real, float> || sp.cfg.get_int("phys.use_wudapt_lcz", 0) != 0))
+      throw std::runtime_error(sp.tag + ": phys.sf_urban_physics with nests is supported in FP64 without "
+                               "use_wudapt_lcz only");
     if (sp.cfg.get_int("phys.topo_wind", 0) != 0 || sp.cfg.get_int("phys.slope_rad", 0) != 0 ||
         sp.cfg.get_int("phys.topo_shading", 0) != 0)
       throw std::runtime_error(sp.tag + ": phys.topo_wind / slope_rad / topo_shading with nests are not supported");

@@ -2496,9 +2496,14 @@ class TestWrfNamelistSemantics(unittest.TestCase):
             self.assertNotIn("sf_urban_physics", sec["phys"])
             self.assertTrue(any("sf_urban_physics option must be identical in each domain" in n
                                 for n in t.notices), (vals, t.notices))
-        for vals in ("0, 1", "1, 1"):
-            t, _ = self.translate(self.NEST + f"&physics {sfc}sf_urban_physics = {vals} /\n")
-            self.assertTrue(any("sf_urban_physics = 1 with nests" in e for e in t.errors), (vals, t.errors))
+        for vals in ("0, 1", "1, 1"):  # the UCM on every domain: translated (FP64 only, suite case UCN3)
+            t, sec = self.translate(self.NEST + f"&physics {sfc}sf_urban_physics = {vals} /\n")
+            self.assertEqual(t.errors, [], vals)
+            self.assertEqual(sec["phys"]["sf_urban_physics"], 1)
+            self.assertTrue(any("sf_urban_physics = 1 with nests" in w and "FP64 only" in w for w in t.warnings),
+                            (vals, t.warnings))
+            t, _ = self.translate(self.NEST + f"&physics {sfc}sf_urban_physics = {vals}, use_wudapt_lcz = 1 /\n")
+            self.assertTrue(any("use_wudapt_lcz = 1 is not supported" in e for e in t.errors), (vals, t.errors))
 
     def test_mskf_icloud_and_cu_diag_order(self):
         # check_a_mundo:1390-1398 runs before L2198-2239: MSKF sets icloud = 1 and cu_rad_feedback = .true.

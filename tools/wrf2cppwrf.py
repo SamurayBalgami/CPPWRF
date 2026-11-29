@@ -3205,8 +3205,14 @@ class WrfTranslator:
                            "single-layer UCM is ported with the Noah LSM (sf_surface_physics = 2) only.")
                 ok = False
             if max(1, self._max_dom) > 1:
-                self.error("WRF sf_urban_physics = 1 with nests (max_dom > 1) is not supported by CPPWRF.")
-                ok = False
+                if lcz:
+                    # the nest's FRC_URB2D is the parent cell's (interp_fcnm): proven with the old URBPARM classes only
+                    self.error("WRF sf_urban_physics = 1 with nests and use_wudapt_lcz = 1 is not supported by CPPWRF.")
+                    ok = False
+                else:
+                    # urban_var_init on the parent after the feedback (suite case UCN3)
+                    self.warn("WRF sf_urban_physics = 1 with nests: CPPWRF matches WRF in FP64 only (the FP32 build "
+                              "refuses it: no real*4 reference).")
             if drag:
                 # check_a_mundo stops slucm_distributed_drag with use_wudapt_lcz = 1
                 self.error("WRF slucm_distributed_drag = .true. (distributed urban drag of the UCM) is not supported "
@@ -3673,8 +3679,8 @@ class WrfTranslator:
                     if self.has_opt("physics", pk):
                         v_d = self.get_dom_opt("physics", pk, d, None)
                         v_0 = self.get_dom_opt("physics", pk, 0, None)
-                        if pk == "sf_urban_physics" and v_d not in (0, None):  # the UCM runs on one domain only
-                            self.error(f"Domain {tag}: WRF sf_urban_physics = {v_d} on a nest is not supported by CPPWRF.")
+                        if pk == "sf_urban_physics":  # check_a_mundo: every domain runs the innermost domain's
+                            pass
                         elif pk in SUPPORTED_OPTIONS and v_d is not None and v_d not in SUPPORTED_OPTIONS[pk]:
                             self.error(f"Domain {tag}: WRF {pk} = {v_d} is not supported by CPPWRF.")
                         elif pk == "cu_physics" and v_d != v_0 and v_d != 0:

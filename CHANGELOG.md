@@ -8,6 +8,9 @@ resumes across versions from WRF's wrfrst files.
 ## Unreleased
 
 ### Added
+- The single-layer UCM (sf_urban_physics = 1) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8: the UCM state
+  fed back (Registry), urban_var_init on the parent after the feedback (suite case UCN3). Refused on nests: FP32 (no
+  real*4 reference) and use_wudapt_lcz = 1 (not proven); restarts with the UCM stay unported.
 - The RUC LSM (sf_surface_physics = 3) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8: the RUC fields fed
   back (Registry), RUCLSMINIT on the parent after the feedback (MAVAIL, ZNT, SH2O, SMFR3D), restart (suite cases
   RUCN3, RUCN3R on real.exe's RUC inputs of both domains): 9 soil levels with sfclayrev; 6 levels and MYJSFC / MYJ
