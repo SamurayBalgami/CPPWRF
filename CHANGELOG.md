@@ -7,6 +7,16 @@ resumes across versions from WRF's wrfrst files.
 
 ## Unreleased
 
+### Fixed
+- CUDA builds: a min / max selection with a NaN operand that passes the NaN through (`c_min(0.0f, x)`,
+  `std::min(x, 0.0f)` in device code: `0 < x ? 0 : x`) gives x's own bits, as x86 does. ptxas (13.0 and 13.1, sm_89
+  and sm_120) folded v1.6.1's PTX setp + selp against a zero into FMNMX.NAN, which returns the canonical NaN
+  0x7fffffff instead (the sign and payload of a NaN were lost; zeros and subnormals were already right). sel_lt /
+  sel_gt now compare and select on the device in the integer domain (inline PTX: the operands' bits as signed keys,
+  +0 and -0 equal, a NaN unordered; selp on the bits), FP32 and FP64, so neither nvcc nor ptxas has a floating-point
+  comparison to fold; the host's code is unchanged. tests/unit/test_device_minmax.cpp is now strict: results bit for
+  bit, a NaN's sign and payload included, with NaNs carrying payloads and more constant-zero forms among its inputs.
+
 ## 1.6.1 (2026-11-29)
 
 ### Added

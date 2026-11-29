@@ -566,7 +566,11 @@ CPPWRF_HD inline void soil(const Geo& g, const Atm& a, const Consts& c, const Ru
   } else {
     for (int k = 1; k <= g.nroot; ++k) {
       transp[k] = vegfrac * ras * a.qkms * (a.qvatm - qsg) * tranf[k] * drycan / g.zshalf[g.nroot + 1];
+#if defined(__CUDA_ARCH__)
+      transp[k] = ::cppwrf::sel_lt(real(0.), transp[k]);  // the branch below (ptxas: FMNMX.NAN, a canonical NaN)
+#else
       if (transp[k] > real(0.)) transp[k] = 0;
+#endif
       f.ett1 = f.ett1 - transp[k];
     }
     for (int k = g.nroot + 1; k <= nzs; ++k) transp[k] = 0;

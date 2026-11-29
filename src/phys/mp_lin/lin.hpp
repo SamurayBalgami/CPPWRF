@@ -25,10 +25,23 @@ constexpr int kMaxLevels = 128;
 
 // Fortran MAX(a, b) / MIN(a, b) as gfortran expands them for REAL (b replaces a only when it is larger / smaller:
 // MAX(0., -0.) = 0., MAX(-0., 0.) = -0.)
+// (on the CUDA device sel_gt / sel_lt: nvcc and ptxas would fold the conditional into PTX max / min)
 template <typename T>
-CPPWRF_HD inline T fmax_(T a, T b) { return (b > a) ? b : a; }
+CPPWRF_HD inline T fmax_(T a, T b) {
+#if defined(__CUDA_ARCH__)
+  return ::cppwrf::sel_gt(b, a);
+#else
+  return (b > a) ? b : a;
+#endif
+}
 template <typename T>
-CPPWRF_HD inline T fmin_(T a, T b) { return (b < a) ? b : a; }
+CPPWRF_HD inline T fmin_(T a, T b) {
+#if defined(__CUDA_ARCH__)
+  return ::cppwrf::sel_lt(b, a);
+#else
+  return (b < a) ? b : a;
+#endif
+}
 
 // ggamma(X): WRF's gamma function (recursion down to (1, 2], then the 8-term polynomial; TEMP**K1 = __powidf2)
 template <typename Real>

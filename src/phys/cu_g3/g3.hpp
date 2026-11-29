@@ -322,7 +322,11 @@ CPPWRF_HD inline void cup_dd_moisture_3d(A zd, A hcd, A hes_cup, A qcd, A qes_cu
     bu = bu + dz * dh;
     qrcd[ki] = qes_cup[ki] + (R(1.) / xl) * (gamma_cup[ki] / (R(1.) + gamma_cup[ki])) * dh;
     R dqeva = qcd[ki] - qrcd[ki];
+#if defined(__CUDA_ARCH__)
+    dqeva = ::cppwrf::sel_lt(R(0.), dqeva);  // the branch below (ptxas: FMNMX.NAN, a canonical NaN)
+#else
     if (dqeva > R(0.)) dqeva = R(0.);
+#endif
     pwd[ki] = zd[ki] * dqeva;
     qcd[ki] = qrcd[ki];
     pwev = pwev + pwd[ki];
@@ -864,10 +868,15 @@ CPPWRF_HD inline void cup_output_ens_3d(W& w, int& ierr, R& pre, R& xmb, int kto
   massflx_stats<R>(xf_ens, xmb_ave, xmb_std, ierr, 1, apr, pr);
   massflx_stats<R>(pr_ens, pr_ave, pr_std, ierr, 2, apr, pr);
   if (ierr == 0) {
+#if defined(__CUDA_ARCH__)
+    if (xmb_ave <= R(0.)) ierr = 13;
+    xmb_ave = ::cppwrf::sel_ge(R(0.), xmb_ave);  // the branch below (ptxas: FMNMX.NAN, a canonical NaN)
+#else
     if (xmb_ave <= R(0.)) {
       ierr = 13;
       xmb_ave = R(0.);
     }
+#endif
     xmb = c_max(R(.1) * xmb_ave, xmb_ave - tuning * xmb_std);
     const R clos_wei = R(16.) / c_max(R(1.), closure_n);
     if (xland1 < R(0.5)) xmb = xmb * clos_wei;
