@@ -1,11 +1,15 @@
 # CPPWRF: status and verification
 
-Version 1.6.0. See [RELEASE_NOTES.md](RELEASE_NOTES.md) for the verified scope of the release.
+Version 1.6.1. See [RELEASE_NOTES.md](RELEASE_NOTES.md) for the verified scope of the release.
 
 CPPWRF reproduces WRF-ARW v4.8.0 statement by statement. This page lists what is implemented, how it
-is verified against WRF, and the current results. At `8e8b1fc` (v1.6.0), `tests/verify/wrf_suite.py` defines 1223
-cases (654 CPU FP64, 428 CUDA FP64, 45 fast CUDA FP32, 48 CPU FP32 (`cpu_sp`) and 48 CUDA FP32 identity
-(`cuda_sp_id`)), plus 19 restart configurations. CPU CI at `8e8b1fc` passed 567 suite checks at tolerance 0 against
+is verified against WRF, and the current results. The full CPU suite for v1.6.1 passed all 40 jobs at `418e0e60`
+in CI run `46286135536`. Colab G4 (`sm_120`, `nvcc` 13.1.115) at `06429864` passed 465/465 CUDA FP64 and
+63/63 CUDA FP32 identity checks at tolerance 0, and 47/47 fast CUDA FP32 checks at suite tolerances.
+
+At `8e8b1fc` (v1.6.0), `tests/verify/wrf_suite.py` defined 1223 cases (654 CPU FP64, 428 CUDA FP64, 45 fast CUDA
+FP32, 48 CPU FP32 (`cpu_sp`) and 48 CUDA FP32 identity (`cuda_sp_id`)), plus 19 restart configurations. CPU CI at
+`8e8b1fc` passed 567 suite checks at tolerance 0 against
 WRF: 500 CPU FP64 cases outside `--slow`, 19 restart checks and 48 `cpu_sp` cases. CPU CI also passed 43 WRF output
 file checks, 14 ideal file checks, `ctest -L diff` 34/34 and CTest 48/48. The 154 slow CPU cases are 9 runs of 24 h, 30 h and 72 h and 145 Noah-MP option cases. The
 `ideal_grav2d_x` cases verify the Straka density current against WRF real*8 at tolerance 0 on CPU and CUDA.
@@ -14,7 +18,7 @@ For v1.6.0 at `8e8b1fc`, two Tesla T4 GPUs on Kaggle (sm_75, CUDA 13.0.88) passe
 FP32 identity checks against WRF at tolerance 0. For v1.5.0 at `40628eb`, the Colab G4 passed all 423 CUDA FP64 and
 44 CUDA FP32 identity checks. For 1.1.0 the Colab G4 reported 338 CUDA FP64 passes, including all 319 cases at tolerance 0, 18 GPU
 restart checks and the legacy `straka_wrf_cuda` RMS check. The 43 CUDA FP32 cases with `restart_p1_fp32_cuda` gave
-44 runs within their tolerances. See [RELEASE_NOTES.md](RELEASE_NOTES.md) for the GPU runs from v1.2.0 through v1.6.0.
+44 runs within their tolerances. See [RELEASE_NOTES.md](RELEASE_NOTES.md) for the GPU runs from v1.2.0 through v1.6.1.
 
 ## Implemented
 

@@ -43,10 +43,11 @@ resumes across versions from WRF's wrfrst files.
   ROCR_VISIBLE_DEVICES hide the devices) or the CPU FP64 build; the namelist's unported options are named before
   anything runs. Bash completion for cppwrf-run.
 - AMD mode: CMake `CPPWRF_LIBMVEC_VENDOR=amd` (default `intel`) computes glibc libmvec's vector log / log10, float powf
-  and SSE4 acos / asin / tan with AMD's rcpps / rsqrtps (src/core/libmvec_tables_amd.hpp, `tools/libmvec_tables.py
-  --amd`; one table for Zen 3, Zen 4 and Zen 5), on the CPU and on the GPU, to reproduce plain WRF as it runs on AMD
-  CPUs. The unit tests check the vendor's libmvec hashes; tools/rcpps_fingerprint.cpp and tools/libmvec_proof_cuda.cu
-  prove the tables against the hardware fingerprints and on the device (docs/STATUS.md "AMD mode").
+  and SSE4 acos / asin / tan with AMD's rcpps / rsqrtps to reproduce plain WRF on AMD CPUs. It uses one table for
+  Zen 3, Zen 4 and Zen 5 (`src/core/libmvec_tables_amd.hpp`, `tools/libmvec_tables.py --amd`). The unit tests check
+  the vendor's libmvec hashes. `P4`, `NMP1`, and `MYNN` matched plain WRF on AMD EPYC Zen 3/5 in CPU FP64.
+  `tools/rcpps_fingerprint.cpp` checked the tables against CPU hardware fingerprints. The GPU implementation is
+  built in and remains untested (`tools/libmvec_proof_cuda.cu` has yet to run).
 - nwp_diagnostics = 1 (WRF's module_diag_nwp.F diagnostic_output_nwp and cal_helicity): WSPD10MAX, UP_HELI_MAX,
   W_UP_MAX, W_DN_MAX, W_MEAN, GRPL_MAX, REFD_MAX, HAIL_MAXK1 and HAIL_MAX2D in the history (and UH in the restart),
   the maxima over the namelist history_interval; check_a_mundo's do_radar_ref = 1, the reflectivity every step at the
@@ -61,12 +62,14 @@ resumes across versions from WRF's wrfrst files.
 
 ### Fixed
 - CUDA builds: the min / max selections of the kernels give the CPU build's value on two zeros of opposite sign and
-  on NaN operands. nvcc compiles a C++ conditional with a constant (`x < 0 ? x : 0`, `std::min(0.0, x)`) and
-  std::fmin / std::fmax into PTX min / max, which order -0.0 below +0.0 and return the non-NaN operand (x86's minsd /
-  maxsd return their second operand there): `min(-0.0, 0.)` was -0.0 on the device and +0.0 on the CPU. c_min /
-  c_max, the std::min / std::max of device code (CPPWRF_STD_MIN / CPPWRF_STD_MAX), New Tiedtke's fmin_x86 /
-  fmax_x86 and the local min / max helpers of the dycore, the nest interpolation and observation nudging select in
-  PTX (setp + selp) on the device; the host's code is unchanged (tests/unit/test_device_minmax.cpp).
+  on NaN operands, with the FP32 exception below. nvcc compiles a C++ conditional with a constant (`x < 0 ? x : 0`,
+  `std::min(0.0, x)`) and std::fmin / std::fmax into PTX min / max, which order -0.0 below +0.0 and return the
+  non-NaN operand (x86's minsd / maxsd return their second operand there): `min(-0.0, 0.)` was -0.0 on the device
+  and +0.0 on the CPU. c_min / c_max, the std::min / std::max of device code (CPPWRF_STD_MIN / CPPWRF_STD_MAX),
+  New Tiedtke's fmin_x86 / fmax_x86 and the local min / max helpers of the dycore, the nest interpolation and
+  observation nudging select in PTX (setp + selp) on the device; the host's code is unchanged
+  (tests/unit/test_device_minmax.cpp).
+- Known issue: on `sm_89` and `sm_120`, `ptxas` turns an FP32 min/max against a constant zero into an instruction that returns the canonical NaN, so a NaN passing through it loses its payload and sign (x86 keeps them). Finite values, signed zeros and subnormals are not affected. The fix is planned for 1.6.2.
 - FP32 nests whose time step is not a whole number (d01 20 s, ratio 3: 20 / 3 s): solve_em's dt_rk and dts and
   bdy_interp's rdt are computed from the REAL time step, as WRF real*4 does (the double quotient rounded 1 ulp off and
   every field of both domains differed from the first nest step). A nest of a nest whose real*4 time step differs
