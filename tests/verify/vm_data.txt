@@ -199,4 +199,7 @@ real_exe_data.tar
 v17out_data.tar
 # p_lev_diags / z_lev_diags (PL1, PL2, ZL1, ZL2: WRF r8's runs with P4's inputs, tables and namelist; feat/V17PZ)
 v17pz_data.tar
+# the Purdue Lin microphysics (L4 / L4R: WRF r8's run from P4's inputs, wrfrst at 30 min; L4 FP32: WRF real*4 from
+# run_P4_cpu_sp's; LINN3: N3 with Lin, r8; feat/V17LIN)
+v17lin_data.tar
 # not here: the slow cases' data (gcp_run.sh --slow --data ...,long_data.tar,long72_data.tar,long72n3_data.tar)

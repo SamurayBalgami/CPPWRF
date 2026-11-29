@@ -11,6 +11,7 @@
 
 #include "core/field.hpp"
 #include "dyn/state.hpp"
+#include "phys/mp_lin/lin.hpp"
 #include "phys/mp_morrison/morrison.hpp"
 #include "phys/mp_nssl/nssl_args.hpp"
 #include "phys/mp_p3/p3.hpp"
@@ -24,7 +25,7 @@
 namespace cppwrf::dyn {
 
 struct PhysicsParams {
-  int mp_physics = 0;        // 0 = none, 1 = Kessler, 3 = WSM3, 4 = WSM5, 6 = WSM6, 8 = Thompson, 10 = Morrison,
+  int mp_physics = 0;        // 0 = none, 1 = Kessler, 2 = Purdue Lin, 3 = WSM3, 4 = WSM5, 6 = WSM6, 8 = Thompson, 10 = Morrison,
                              // 16 = WDM6, 28 = aerosol-aware Thompson,
                              // 50 / 51 = P3 one ice category (specified / predicted droplet number),
                              // 18 = NSSL 2-moment with hail, CCN and graupel / hail volume (17 becomes 18)
@@ -53,10 +54,10 @@ class PhysicsCoupling {
   bool wdm() const { return p_.mp_physics == 14 || p_.mp_physics == 16; }  // WDM5, WDM6
   bool p3() const { return p_.mp_physics == 50 || p_.mp_physics == 51; }
   bool nssl() const { return p_.mp_physics == 18; }
-  // the schemes with snow and graupel accumulations (SNOWNC, GRAUPELNC) and SR: WSM3, WSM5, WSM6, Thompson, Morrison,
-  // P3 (WSM3, WSM5, P3: no graupel, GRAUPELNC stays 0 as in WRF)
+  // the schemes with snow and graupel accumulations (SNOWNC, GRAUPELNC) and SR: Lin, WSM3, WSM5, WSM6, Thompson,
+  // Morrison, P3 (WSM3, WSM5, P3: no graupel, GRAUPELNC stays 0 as in WRF)
   bool ice_precip() const {
-    return p_.mp_physics == 3 || p_.mp_physics == 4 || p_.mp_physics == 6 || p_.mp_physics == 10 || thompson() ||
+    return p_.mp_physics == 2 || p_.mp_physics == 3 || p_.mp_physics == 4 || p_.mp_physics == 6 || p_.mp_physics == 10 || thompson() ||
            p3() || wdm() || nssl();
   }
   // P3's and WDM's grid%itimestep (incremented per step; the restart's step after a restart)
@@ -108,7 +109,8 @@ class PhysicsCoupling {
   Field3 th_phy, rho, pii, z, dz8w, qv_diabatic, qc_diabatic, p_phy;
   phys::wsm6::Wsm6Params<real> wp_{};  // WSM6 constants (wsm6init), computed once
   phys::wsm5::Wsm5Params<real> w5_{};  // WSM5 / WSM3 constants (wsm5init = wsm3init), computed once
-  phys::wdm6::Wdm6Params<real> wd6_{};  // WDM6 / WDM5 constants (wdm6init / wdm5init), computed once
+  phys::wdm6::Wdm6Params<real> wd6_{};
+  phys::lin::LinParams<real> lin_{};  // Lin: clphy1d's constants, computed once  // WDM6 / WDM5 constants (wdm6init / wdm5init), computed once
 #if defined(CPPWRF_SPLIT_PATHS)
   Buffer wsm6_work_;  // the values WSM6's column stages carry between them (Wsm6Work; wsm6.hpp)
 #endif

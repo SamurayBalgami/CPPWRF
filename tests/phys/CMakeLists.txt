@@ -66,6 +66,13 @@ target_compile_definitions(driver_wsm_cpu PRIVATE CPPWRF_DOUBLE)
 target_compile_options(driver_wsm_cpu PRIVATE -O3 ${CPPWRF_TEST_MARCH} -ffp-contract=off)
 target_link_libraries(driver_wsm_cpu PRIVATE OpenMP::OpenMP_CXX mvec m)
 
+# Purdue Lin (header-only kernel; FP64 and, with WRF_R4_DIR, FP32)
+add_executable(driver_lin_cpu mp_lin/driver_lin.cpp ${CPPWRF_ROOT}/src/core/backend.cpp)
+target_include_directories(driver_lin_cpu PRIVATE ${CPPWRF_ROOT}/src ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(driver_lin_cpu PRIVATE CPPWRF_DOUBLE)
+target_compile_options(driver_lin_cpu PRIVATE -O3 ${CPPWRF_TEST_MARCH} -ffp-contract=off)
+target_link_libraries(driver_lin_cpu PRIVATE OpenMP::OpenMP_CXX mvec m)
+
 # WDM6 (header-only kernel; libmvec: WRF's vectorised log / exp of the diffac loop)
 add_executable(driver_wdm_cpu mp_wdm/driver_wdm.cpp ${CPPWRF_ROOT}/src/core/backend.cpp)
 target_include_directories(driver_wdm_cpu PRIVATE ${CPPWRF_ROOT}/src ${CMAKE_CURRENT_SOURCE_DIR})
@@ -95,6 +102,7 @@ foreach(t "kessler;mp_kessler;${PHYS_BIN}"
           "ysu;bl_ysu;${PHYS_BIN}"
           "p3;mp_p3;${PHYS_BIN}"
           "wsm35;mp_wsm35;${PHYS_BIN}"
+          "lin;mp_lin;${PHYS_BIN}"
           "wdm;mp_wdm;${PHYS_BIN}"
           "nssl;mp_nssl;${PHYS_BIN}"
           "bl_myj;bl_myj;${PHYS_BIN}/bl_myj_test"

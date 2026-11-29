@@ -459,6 +459,12 @@ Model Model::build(const io::Config& cfg) {
     if (pp.mp_physics == 52 || pp.mp_physics == 53)
       throw std::runtime_error("phys.mp_physics = " + std::to_string(pp.mp_physics) +
                                " (P3 with two ice categories / three-moment ice) is not ported");
+    if (pp.mp_physics == 2) {  // Purdue Lin (module_mp_lin.F; column driver tests/phys/mp_lin, suite cases L4)
+      if (cname != "real") throw std::runtime_error("phys.mp_physics = 2 (Lin): real-data runs only");
+      if (cfg.get_int("phys.progn", 0) != 0)
+        throw std::runtime_error("phys.progn = 1 with mp_physics = 2 (Lin's prognostic droplet number QNDROP, "
+                                 "prescribe_aerosol_mixactivate and Liu's autoconversion) is not ported");
+    }
     if (pp.mp_physics == 3 || pp.mp_physics == 4) {  // WSM3 / WSM5 (proven in column drivers: tests/phys/mp_wsm35)
       if (cname != "real") throw std::runtime_error("phys.mp_physics = 3 / 4 (WSM3 / WSM5): real-data runs only");
     }
