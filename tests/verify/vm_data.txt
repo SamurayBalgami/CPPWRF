@@ -197,4 +197,6 @@ port_c09_diff.tar
 real_exe_data.tar
 # nwp_diagnostics = 1 (NWP1: WRF r8d8's run with P4's inputs, tables and namelist; feat/V17OUT)
 v17out_data.tar
+# tslist time series (TS1 / TS2: WRF r8's runs with P4's inputs, tables, namelist and tslist; feat/V17TS)
+v17ts_data.tar
 # not here: the slow cases' data (gcp_run.sh --slow --data ...,long_data.tar,long72_data.tar,long72n3_data.tar)
