@@ -1,16 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Grid (analysis) nudging, grid_fdda = 1 (statement ports, WRF v4.8.0, C++ k = WRF k - 1):
+// Grid (analysis) nudging, grid_fdda = 1 and 2 (statement ports, WRF v4.8.0, C++ k = WRF k - 1):
 //   fddagd_driver   phys/module_fddagd_driver.F (first_rk_step_part1, after the cumulus driver)
 //   fddagd          phys/module_fdda_psufddagd.F (PSUFDDAGD: tendencies toward the analyses of wrffdda_d0N,
 //                   interpolated in time; the weights of the PBL, of the lowest layers and of the ramp)
+//   spectral_nudging phys/module_fdda_spnudging.F (SPNUDGING, WRF's real*4 build: the same analyses, the
+//                   differences low-pass filtered in x and then in y by FFTPACK5's rfftmf / rfftmb, keeping the
+//                   wave numbers <= xwavenum / ywavenum; serial path: one patch)
 // The tendencies are coupled, added and decoupled in tendency_coupling.cpp (calculate_phy_tend, phy_fg_ten,
 // phy_prep_part2); the analyses are read when the auxinput10 alarm rings (DomainRunner, read_wrffdda).
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <stdexcept>
+#include <utility>
+#include <vector>
 
+#include "core/tiles.hpp"
 #include "core/wrf_time.hpp"
 #include "phys/driver/suite.hpp"
+#include "phys/fdda/spnudging_filter.hpp"
 
 namespace cppwrf::phys::driver {
 
@@ -191,6 +199,125 @@ struct KFddagdTQ {
   }
 };
 
+
+// ---- spectral nudging (module_fdda_spnudging.F, the serial path; WRF's real*4 build) -----------------------------
+// The weights of spectral_nudging, WRF array wpbl(:,:,:,v) (1 where not set): v = 0 u, 1 v, 2 t, 3 ph, 4 q
+using fdda::SnGrid;
+using fdda::KSnFilter;
+
+// val_analysis = old * (1 - coef) + new * coef; dif = val_analysis - model (+ 300 for theta), i < nx, j < ny
+struct KSnDif {
+  SnGrid d;
+  C3 old_a, new_a, model;
+  real coef;
+  bool theta;
+  CPPWRF_HD void operator()(int i, int j, int k) const {
+    const real val_analysis = old_a(i, j, k) * (real(1.0) - coef) + new_a(i, j, k) * coef;
+    d.at(i, j, k) = theta ? val_analysis - model(i, j, k) + real(300.) : val_analysis - model(i, j, k);
+  }
+};
+
+
+struct SnWeights {
+  int no_pbl_uv, no_pbl_t, no_pbl_ph, no_pbl_q;
+  int if_zfac_uv, k_zfac_uv, dk_zfac_uv, if_zfac_t, k_zfac_t, dk_zfac_t, if_zfac_ph, k_zfac_ph, dk_zfac_ph;
+  int if_zfac_q, k_zfac_q, dk_zfac_q, ktrop, nz;
+};
+CPPWRF_HD inline real sn_ramp(int kw, int k0, int dk) {  // max(min(float(k-k0) / float(dk), 1.), 0.)
+  real x = real(kw - k0) / real(dk);
+  x = x < real(1.) ? x : real(1.);
+  return x > real(0.) ? x : real(0.);
+}
+
+// RUNDGDTEN / RVNDGDTEN / RTHNDGDTEN / RPHNDGDTEN / RQVNDGDTEN = g * wpbl * wzfac * tfac * dif (wzfac = 1.0), per
+// column with WRF's PBL level of that variable
+struct KSnTend {
+  SnWeights w;
+  SnGrid d;
+  V3 ten;
+  C3 z_at_w;
+  C2 pblh;
+  B2 ht;
+  real g, tfac;
+  int var;
+  CPPWRF_HD void operator()(int i, int j) const {
+    const int nz = w.nz;
+    // the PBL level / the lowest-layer weight base of this column (kpbl < 0: wpbl = 1)
+    int kpbl = -1, dk = 1;
+    if (var == 0 || var == 1) {
+      if (w.no_pbl_uv == 1) {
+        if ((var == 0 && i >= 1) || (var == 1 && j >= 1)) {  // itsu / jtsv: the first column / row keeps 1
+          const int i2 = var == 0 ? i - 1 : i, j2 = var == 0 ? j : j - 1;
+          kpbl = 1;
+          const real zpbl = real(0.5) * (pblh(i2, j2) + pblh(i, j));
+          for (int kw = 1; kw <= nz; ++kw) {
+            const int k = kw - 1;
+            const real zagl_bot = real(0.5) * (z_at_w(i2, j2, k) - ht(i2, j2) + z_at_w(i, j, k) - ht(i, j));
+            const real zagl_top = real(0.5) * (z_at_w(i2, j2, k + 1) - ht(i2, j2) + z_at_w(i, j, k + 1) - ht(i, j));
+            if (zpbl >= zagl_bot && zpbl < zagl_top) {
+              kpbl = kw;
+              break;
+            }
+          }
+        }
+        dk = w.dk_zfac_uv;
+      } else if (w.if_zfac_uv == 1) {
+        kpbl = w.k_zfac_uv;
+        dk = w.dk_zfac_uv;
+      }
+    } else if (var == 2 || var == 4) {
+      const int no_pbl = var == 2 ? w.no_pbl_t : w.no_pbl_q;
+      if (no_pbl == 1) {
+        kpbl = 1;
+        const real zpbl = pblh(i, j);
+        for (int kw = 1; kw <= nz; ++kw) {
+          const int k = kw - 1;
+          const real zagl_bot = z_at_w(i, j, k) - ht(i, j);
+          const real zagl_top = z_at_w(i, j, k + 1) - ht(i, j);
+          if (zpbl >= zagl_bot && zpbl < zagl_top) {
+            kpbl = kw;
+            break;
+          }
+        }
+        dk = var == 2 ? w.dk_zfac_t : w.dk_zfac_q;
+      } else if ((var == 2 ? w.if_zfac_t : w.if_zfac_q) == 1) {
+        kpbl = var == 2 ? w.k_zfac_t : w.k_zfac_q;
+        dk = var == 2 ? w.dk_zfac_t : w.dk_zfac_q;
+      }
+    } else {  // ph: loop_kph takes the first level with zpbl >= zagl (k = 1 unless zpbl < 0)
+      if (w.no_pbl_ph == 1) {
+        kpbl = 1;
+        const real zpbl = pblh(i, j);
+        for (int kw = 1; kw <= nz; ++kw) {
+          const real zagl = z_at_w(i, j, kw - 1) - ht(i, j);
+          if (zpbl >= zagl) {
+            kpbl = kw;
+            break;
+          }
+        }
+        dk = w.dk_zfac_ph;
+      } else if (w.if_zfac_ph == 1) {
+        kpbl = w.k_zfac_ph;
+        dk = w.dk_zfac_ph;
+      }
+    }
+    for (int kw = 1; kw <= nz; ++kw) {
+      const int k = kw - 1;
+      real wpbl = kpbl >= 0 ? sn_ramp(kw, kpbl, dk) : real(1.0);
+      if ((var == 2 || var == 4) && w.ktrop > 0) {  // above the tropopause level: no t / q nudging
+        if (kw == w.ktrop) wpbl = wpbl * real(0.5);
+        if (kw > w.ktrop) wpbl = real(0.0);
+      }
+      ten(i, j, k) = g * wpbl * real(1.0) * tfac * d.at(i, j, k);
+    }
+  }
+};
+
+// the nudging tendencies RPHNDGDTEN = 0 (with the other four: KFddaZero)
+struct KSnZeroPh {
+  V3 rph;
+  CPPWRF_HD void operator()(int i, int j, int k) const { rph(i, j, k) = real(0.); }
+};
 }  // namespace
 
 void PhysicsSuite::fddagd_driver(const dyn::State& s, const dyn::BaseState& b) {
@@ -199,14 +326,26 @@ void PhysicsSuite::fddagd_driver(const dyn::State& s, const dyn::BaseState& b) {
   const int nx = g_.nx, ny = g_.ny, nz = g_.nz;
   const Range3D mr{0, nx, 0, ny, 0, nz};
   const KFddaZero zero{pt.rundgdten.view(), pt.rvndgdten.view(), pt.rthndgdten.view(), pt.rqvndgdten.view()};
-  if (itimestep == 1)  // grid_fdda = 1
+  const bool sp = f.grid_fdda == 2;
+  const KSnZeroPh zero_ph{sp ? pt.rphndgdten.view() : V3{}};
+  if (itimestep == 1 && f.grid_fdda == 1)  // grid_fdda = 1 only
     parallel_for(mr, KFddaOldFromState{u_ndg_old.view(), v_ndg_old.view(), t_ndg_old.view(), ph_ndg_old.view(),
                                        q_ndg_old.view(), mu_ndg_old.view(), s.u_2.cview(), s.v_2.cview(),
                                        prep.th_phy.cview(), s.ph_2.cview(), s.q_2[s.P_QV].cview()});
   // fgdtzero = 1: the tendencies are 0 between the calls
-  if ((itimestep - 1) % stepfg == 0 && f.fgdtzero == 1) parallel_for(mr, zero);
+  if ((itimestep - 1) % stepfg == 0 && f.fgdtzero == 1) {
+    parallel_for(mr, zero);
+    if (sp) parallel_for(mr, zero_ph);
+  }
   if (!(itimestep == 1 || itimestep % stepfg == 0)) return;
   parallel_for(mr, zero);
+  if (sp) parallel_for(mr, zero_ph);
+  if (sp) {  // CASE (SPNUDGING)
+    const real xtime = wrf_time::minutes<real>(clock_since_start());
+    const real curr_mins2 = real(wrf_time::real_time<double>(clock_since_run_start()) / 60.0);
+    spectral_nudging(s, b, xtime, curr_mins2);
+    return;
+  }
 
   // PSUFDDAGD (the begin / end / interval unit checks of the driver: tools/wrf2cppwrf.py and the model's options)
   if (o_.sf_sfclay_physics != 1 && o_.sf_sfclay_physics != 5 && o_.sf_sfclay_physics != 7 && o_.sf_sfclay_physics != 91)
@@ -266,6 +405,87 @@ void PhysicsSuite::fddagd_driver(const dyn::State& s, const dyn::BaseState& b) {
                        t_ndg_new.cview(), q_ndg_old.cview(), q_ndg_new.cview(), prep.th_phy.cview(),
                        s.q_2[s.P_QV].cview(), prep.p_phy.cview(), prep.dz8w.cview(), prep.z_at_w.cview(), pblh.cview(),
                        b.ht.view()});
+}
+
+}  // namespace cppwrf::phys::driver
+
+namespace cppwrf::phys::driver {
+
+void PhysicsSuite::spnudging_alloc(const Grid& g) {
+  if (tile::count() > 1)
+    throw std::runtime_error("grid_fdda = 2 (spectral nudging): decomposed runs (tiles, MPI) are not supported: WRF's "
+                             "filter transforms whole rows and columns of the domain");
+  spn_ = std::make_unique<SpNudging>();
+  SpNudging& p = *spn_;
+  p.nxf = g.nx + 1;
+  p.nyf = g.ny + 1;
+  p.nk = g.nz;
+  p.dif = Buffer(std::size_t(p.nxf) * p.nyf * p.nk);
+  p.wsave_x = Buffer(std::size_t(p.nxf) + 15);
+  p.wsave_y = Buffer(std::size_t(p.nyf) + 15);
+  p.scratch = Buffer(std::size_t(2) * p.nk * std::max(std::size_t(p.nxf) * g.ny, std::size_t(p.nyf) * g.nx));
+  pt.rphndgdten = Field3(g, Stagger::W, "rphndgdten");
+  // rfftmi of each length (WRF calls it before every transform; the coefficients do not change)
+  namespace fp = ::cppwrf::phys::fftpack5;
+  for (auto [n, buf] : {std::pair<int, Buffer*>{p.nxf, &p.wsave_x}, std::pair<int, Buffer*>{p.nyf, &p.wsave_y}}) {
+    std::vector<float> ws(std::size_t(n) + 15, 0.f);
+    fp::rfftmi<float>(n, ws.data(), n + 15, 0);
+    copy_to_dev(buf->get(), ws.data(), ws.size() * sizeof(float));
+  }
+}
+
+// module_fdda_spnudging.F spectral_nudging (called each fddagd call after the driver's zeroing)
+void PhysicsSuite::spectral_nudging(const dyn::State& s, const dyn::BaseState& b, real xtime, real curr_mins2) {
+  const FddaOptions& f = o_.fdda;
+  SpNudging& p = *spn_;
+  const int nx = g_.nx, ny = g_.ny, nz = g_.nz;
+  const int end_h = f.end_h;
+  const real dtramp = real(f.dtramp_min);
+  real actual_end_fdda_min = real(end_h) * real(60.0);
+  if (f.if_ramping == 1 && dtramp > real(0.0)) actual_end_fdda_min = real(end_h) * real(60.0) + std::fabs(dtramp);
+  if (xtime > actual_end_fdda_min) return;  // the tendencies stay 0
+  const int analysis_interval = f.interval_m;
+  const real xtime_old = real(int(std::floor(curr_mins2 / real(analysis_interval))) * analysis_interval) * real(1.0);
+  const real xtime_new = xtime_old + real(analysis_interval);
+  real coef = (curr_mins2 - xtime_old) / (xtime_new - xtime_old);
+  real tfac = real(1.0);
+  if (f.if_ramping == 1 && std::fabs(dtramp) > real(0.0)) {
+    if (dtramp <= real(0.0)) actual_end_fdda_min = real(end_h) * real(60.0);
+    else actual_end_fdda_min = real(end_h) * real(60.0) + dtramp;
+    if (xtime < actual_end_fdda_min - std::fabs(dtramp)) {
+      tfac = real(1.0);
+    } else if (xtime >= actual_end_fdda_min - std::fabs(dtramp) && xtime <= actual_end_fdda_min) {
+      tfac = (actual_end_fdda_min - xtime) / std::fabs(dtramp);
+      if (dtramp > real(0.0)) coef = (curr_mins2 - xtime_old + real(analysis_interval)) / real(analysis_interval);
+    } else {
+      tfac = real(0.0);
+    }
+  }
+  SnWeights w{f.if_no_pbl_nudging_uv, f.if_no_pbl_nudging_t, f.if_no_pbl_nudging_ph, f.if_no_pbl_nudging_q,
+              f.if_zfac_uv, f.k_zfac_uv, f.dk_zfac_uv, f.if_zfac_t, f.k_zfac_t, f.dk_zfac_t, f.if_zfac_ph,
+              f.k_zfac_ph, f.dk_zfac_ph, f.if_zfac_q, f.k_zfac_q, f.dk_zfac_q, f.ktrop, nz};
+  const SnGrid d{p.dif.get(), p.nxf, p.nyf};
+  // the FFT buffers hold FFTPACK5's real(kind=4) values (Buffers of real: at least as many bytes as needed)
+  auto f32 = [](const Buffer& buf) { return reinterpret_cast<float*>(buf.get()); };
+  float* scr = f32(p.scratch);
+  const Range3D mr{0, nx, 0, ny, 0, nz};
+  auto filter = [&]() {  // spectral_nudging_filter_3dx, then _3dy (the levels of the variable: nz each)
+    column_for(Range2D{0, ny, 0, nz}, KSnFilter{d, scr, f32(p.wsave_x), p.nxf, f.xwavenum, ny, true});
+    column_for(Range2D{0, nx, 0, nz}, KSnFilter{d, scr, f32(p.wsave_y), p.nyf, f.ywavenum, nx, false});
+  };
+  auto one = [&](int var, const Field3& old_a, const Field3& new_a, const Field3& model, Field3& ten, real g) {
+    parallel_for(mr, KSnDif{d, old_a.cview(), new_a.cview(), model.cview(), coef, var == 2});
+    if (!(var == 4 && f.spn_q_unfiltered)) filter();  // (WRF's serial build: q through its empty transposes)
+    column_for(Range2D{0, nx, 0, ny},
+               KSnTend{w, d, ten.view(), prep.z_at_w.cview(), pblh.cview(), b.ht.view(), g, tfac, var});
+  };
+  if (real(f.guv) > real(0.)) {
+    one(0, u_ndg_old, u_ndg_new, s.u_2, pt.rundgdten, real(f.guv));
+    one(1, v_ndg_old, v_ndg_new, s.v_2, pt.rvndgdten, real(f.guv));
+  }
+  if (real(f.gt) > real(0.)) one(2, t_ndg_old, t_ndg_new, prep.th_phy, pt.rthndgdten, real(f.gt));
+  if (real(f.gph) > real(0.)) one(3, ph_ndg_old, ph_ndg_new, s.ph_2, pt.rphndgdten, real(f.gph));
+  if (real(f.gq) > real(0.)) one(4, q_ndg_old, q_ndg_new, s.q_2[s.P_QV], pt.rqvndgdten, real(f.gq));
 }
 
 }  // namespace cppwrf::phys::driver

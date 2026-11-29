@@ -513,12 +513,25 @@ PhysicsSuite::PhysicsSuite(const Grid& g, const SuiteOptions& o)
     tlag = Field3(gl, Stagger::M, "tlag");
   }
   // grid nudging: package psufddagd (grid_fdda == 1); fddagdinit's checks (module_fdda_psufddagd.F)
-  if (o.fdda.grid_fdda != 0 && o.fdda.grid_fdda != 1)
+  if (o.fdda.grid_fdda != 0 && o.fdda.grid_fdda != 1 && o.fdda.grid_fdda != 2)
     throw std::runtime_error("PhysicsSuite: grid_fdda = " + std::to_string(o.fdda.grid_fdda) +
-                             " is not supported (0 or 1; spectral nudging, grid_fdda = 2, is not ported)");
-  if (o.fdda.grid_fdda == 1) {
+                             " is not supported (0, 1, or 2 in an FP32 build)");
+  // spectral nudging (package spnudging): WRF's real*4 build only. In WRF 4.8.0's -r8 build the filter
+  // (module_fdda_spnudging.F spectralnudgingfilterfft2dncar, REAL = real(8)) passes its real(8) sheets to FFTPACK5,
+  // whose arrays are declared real(kind = 4), which -fdefault-real-8 does not promote: the transforms read the bytes
+  // of the doubles as floats, the tendencies are NaN or ~1e281 and wrf.exe stops in the physics of its first steps.
+  // CPPWRF's FP64 builds therefore have no WRF reference for it.
+  if (o.fdda.grid_fdda == 2 && sizeof(real) != sizeof(float))
+    throw std::runtime_error(
+        "grid_fdda = 2 (spectral nudging) needs the FP32 build (cpu-fp32 / gpu-fp32, WRF real*4's arithmetic): "
+        "WRF 4.8.0's -r8 build passes real(8) arrays to FFTPACK5's real(kind=4) routines (external/fftpack/fftpack5, "
+        "not promoted by -fdefault-real-8), so its spectral nudging gives NaN tendencies and wrf.exe stops; an FP64 run "
+        "has no WRF result to be identical to");
+  if (o.fdda.grid_fdda == 1 || o.fdda.grid_fdda == 2) {
+    // fddagdinit / fddaspnudginginit
     if (o.fdda.guv < 0) throw std::runtime_error("In grid FDDA, Guv must be positive.");
     if (o.fdda.gt < 0) throw std::runtime_error("In grid FDDA, Gt must be positive.");
+    if (o.fdda.grid_fdda == 2 && o.fdda.gph < 0) throw std::runtime_error("In grid FDDA, Gph must be positive.");
     if (o.fdda.gq < 0) throw std::runtime_error("In grid FDDA, Gq must be positive.");
     if (o.fdda.interval_m <= 0) throw std::runtime_error("In grid FDDA, gfdda_interval_m must be > 0");
     for (auto [f, name] : std::initializer_list<std::pair<Field3*, const char*>>{
@@ -532,6 +545,7 @@ PhysicsSuite::PhysicsSuite(const Grid& g, const SuiteOptions& o)
     pt.rvndgdten = Field3(g, Stagger::V, "rvndgdten");
     pt.rthndgdten = Field3(g, Stagger::M, "rthndgdten");
     pt.rqvndgdten = Field3(g, Stagger::M, "rqvndgdten");
+    if (o.fdda.grid_fdda == 2) spnudging_alloc(g);
   }
   if (o.obs.obs_nudge_opt != 0 && o.obs.obs_nudge_opt != 1)
     throw std::runtime_error("PhysicsSuite: obs_nudge_opt = " + std::to_string(o.obs.obs_nudge_opt) + " (0 or 1)");
@@ -1332,7 +1346,7 @@ std::vector<std::pair<std::string, Field2*>> PhysicsSuite::carried2() {
   if (o_.topo_shading == 1) v.emplace_back("sfc_ht_shad", &topo_->ht_shad);
   for (Field2* f : clwrf_) v.emplace_back("sfc_" + f->name(), f);  // output_diagnostics (Registry rh3)
   for (Field2* f : nwp_) v.emplace_back("sfc_" + f->name(), f);  // nwp_diagnostics (Registry r)
-  if (o_.fdda.grid_fdda == 1)  // fdda2d members (Registry i{10}r)
+  if (o_.fdda.grid_fdda >= 1)  // fdda2d members (Registry i{10}r)
     for (Field2* f : {&mu_ndg_old, &mu_ndg_new}) v.emplace_back("sfc_" + f->name(), f);
   if (o_.cu_physics == 2)  // package bmjscheme and CLDEFI (Registry r)
     for (Field2* f : {&cldefi, &convcld}) v.emplace_back("sfc_" + f->name(), f);
@@ -1423,6 +1437,11 @@ std::vector<std::pair<std::string, Field3*>> PhysicsSuite::carried3() {
   if (o_.fdda.grid_fdda == 1)  // package psufddagd: the analyses (i{10}r), the tendencies (r) and HFX_FDDA (rh)
     for (Field3* f : {&u_ndg_old, &v_ndg_old, &t_ndg_old, &q_ndg_old, &ph_ndg_old, &u_ndg_new, &v_ndg_new, &t_ndg_new,
                       &q_ndg_new, &ph_ndg_new, &hfx_fdda, &pt.rundgdten, &pt.rvndgdten, &pt.rthndgdten, &pt.rqvndgdten})
+      v.emplace_back("sfc_" + f->name(), f);
+  if (o_.fdda.grid_fdda == 2)  // package spnudging: the analyses (i{10}r) and the tendencies (r); no HFX_FDDA
+    for (Field3* f : {&u_ndg_old, &v_ndg_old, &t_ndg_old, &q_ndg_old, &ph_ndg_old, &u_ndg_new, &v_ndg_new, &t_ndg_new,
+                      &q_ndg_new, &ph_ndg_new, &pt.rundgdten, &pt.rvndgdten, &pt.rthndgdten, &pt.rqvndgdten,
+                      &pt.rphndgdten})
       v.emplace_back("sfc_" + f->name(), f);
   for (Field3* f : {re_cloud_, re_ice_, re_snow_})
     if (f) v.emplace_back("sfc_" + f->name(), f);
@@ -1728,7 +1747,7 @@ std::vector<const Field2*> PhysicsSuite::fields2() const {
     v.insert(v.end(), {&soilt1, &tsnav, &qvg, &qsg, &qcg, &dew, &rhosnf, &snowfallac, &precipfr, &acrunoff});
     if (o_.sf_sfclay_physics != 5) v.push_back(&cqs);
   }
-  if (o_.fdda.grid_fdda == 1) v.insert(v.end(), {&mu_ndg_old, &mu_ndg_new});
+  if (o_.fdda.grid_fdda >= 1) v.insert(v.end(), {&mu_ndg_old, &mu_ndg_new});
   if (o_.cu_physics == 2) v.insert(v.end(), {&cldefi, &convcld});
   if (o_.cu_physics == 5)
     v.insert(v.end(), {&apr_gr, &apr_w, &apr_mc, &apr_st, &apr_as, &apr_capma, &apr_capme, &apr_capmi, &mass_flux,
@@ -1766,6 +1785,10 @@ std::vector<const Field3*> PhysicsSuite::fields3() const {
   if (o_.fdda.grid_fdda == 1)
     v.insert(v.end(), {&u_ndg_old, &v_ndg_old, &t_ndg_old, &q_ndg_old, &ph_ndg_old, &u_ndg_new, &v_ndg_new, &t_ndg_new,
                        &q_ndg_new, &ph_ndg_new, &hfx_fdda, &pt.rundgdten, &pt.rvndgdten, &pt.rthndgdten, &pt.rqvndgdten});
+  if (o_.fdda.grid_fdda == 2)
+    v.insert(v.end(), {&u_ndg_old, &v_ndg_old, &t_ndg_old, &q_ndg_old, &ph_ndg_old, &u_ndg_new, &v_ndg_new, &t_ndg_new,
+                       &q_ndg_new, &ph_ndg_new, &pt.rundgdten, &pt.rvndgdten, &pt.rthndgdten, &pt.rqvndgdten,
+                       &pt.rphndgdten});
   if (o_.cu_physics == 2) v.insert(v.end(), {&ccldfra, &qcconv, &qiconv});
   if (o_.cu_physics == 5)
     v.insert(v.end(), {&cugd_tten, &cugd_qvten, &cugd_ttens, &cugd_qvtens, &cugd_qcten, &xf_ens, &pr_ens});

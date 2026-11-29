@@ -2055,6 +2055,31 @@ class TestWrfNamelistSemantics(unittest.TestCase):
         self.assertEqual(t.errors, [])
         self.assertNotIn("fdda", sec)
 
+    def test_spectral_nudging(self):
+        # grid_fdda = 2 (module_fdda_spnudging.F) on domain 1: the &fdda options of PSUFDDAGD and the spectral ones
+        # (gph, xwavenum, ywavenum, the ph / dk_zfac weights, ktrop) to [fdda]; nests, negative Gph and dk_zfac = 0
+        # are errors
+        single = self.NEST.replace("max_dom = 2", "max_dom = 1")
+        phys = self.FDDA_PHYS.replace("2*", "")
+        text = single + phys + (
+            "&fdda grid_fdda = 2, gfdda_inname = 'wrffdda_d<domain>', gfdda_interval_m = 360, gfdda_end_h = 12,"
+            " io_form_gfdda = 2, guv = 0.0003, gt = 0.0003, gph = 0.0003, gq = 0.0001, xwavenum = 5, ywavenum = 4,"
+            " if_no_pbl_nudging_ph = 1, dk_zfac_uv = 3, dk_zfac_q = 2, ktrop = 30, if_zfac_ph = 1, k_zfac_ph = 6 /\n")
+        t, sec = self.translate(text)
+        self.assertEqual(t.errors, [])
+        f = sec["fdda"]
+        self.assertEqual((f["grid_fdda"], f["gph"], f["xwavenum"], f["ywavenum"], f["ktrop"]), (2, 0.0003, 5, 4, 30))
+        self.assertEqual((f["if_no_pbl_nudging_ph"], f["dk_zfac_uv"], f["dk_zfac_t"], f["dk_zfac_q"], f["k_zfac_ph"]),
+                         (1, 3, 1, 2, 6))
+        self.assertFalse(any("xwavenum" in n or "gph" in n for n in t.notices), t.notices)
+        for extra, expected in [(", gph = -1.", "Gph must be positive"), (", dk_zfac_t = 0", "divides by zero")]:
+            t, _ = self.translate(text[:-3] + extra + " /\n")
+            self.assertTrue(any(expected in e for e in t.errors), (extra, t.errors))
+        t, _ = self.translate(self.NEST + self.FDDA_PHYS + (
+            "&fdda grid_fdda = 2, 0, gfdda_inname = 'wrffdda_d<domain>', gfdda_interval_m = 360, 360,"
+            " gfdda_end_h = 6, 6 /\n"))
+        self.assertTrue(any("with nests is not supported" in e for e in t.errors), t.errors)
+
     def test_grid_fdda_errors(self):
         base = ("&fdda grid_fdda = 1, 1, gfdda_inname = 'wrffdda_d<domain>', gfdda_interval_m = 360, 360,"
                 " gfdda_end_h = 6, 6, guv = 0.0003, 0.0003 X /\n")

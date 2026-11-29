@@ -124,6 +124,12 @@ Range3D a2a_range(const Grid& g) {
   if (g.specified()) return {1, g.nx - 1, 1, g.ny - 1, 0, g.nz};
   return {0, g.nx, 0, g.ny, 0, g.nz};
 }
+// add_a2a_ph: add_a2a's i / j bounds (specified: i = ids+1..ide-2, j = jds+1..jde-2), k = kts..kte with kte = kde
+// (update_phy_ten's k_end = kpe): the w levels, the top one included (RPHNDGDTEN is 0 there)
+Range3D a2a_ph_range(const Grid& g) {
+  if (g.specified()) return {1, g.nx - 1, 1, g.ny - 1, 0, g.nz + 1};
+  return {0, g.nx, 0, g.ny, 0, g.nz + 1};
+}
 Range3D a2c_u_range(const Grid& g) {
   if (g.specified()) return {1, g.nx, 1, g.ny - 1, 0, g.nz};
   return {0, g.nx + 1, 0, g.ny, 0, g.nz};
@@ -240,6 +246,13 @@ void update_phy_ten(dyn::Tendencies& t, PhysicsTendencies& pt, const dyn::State&
     add.add(a2c_v_range(g), KAdd::A2A, t.rv_tendf, pt.rvndgdten);
     if (s.P_QV >= 0) add.add(ar, KAdd::A2A, t.q_tendf[s.P_QV], pt.rqvndgdten);
   }
+  if (f.grid_fdda == 2) {  // phy_fg_ten, SPNUDGING: add_c2c_u / add_c2c_v, add_a2a (theta), add_a2a_ph, add_a2a (qv)
+    add.add(a2c_u_range(g), KAdd::A2A, t.ru_tendf, pt.rundgdten);
+    add.add(a2c_v_range(g), KAdd::A2A, t.rv_tendf, pt.rvndgdten);
+    add.add(ar, KAdd::A2A, t.t_tendf, pt.rthndgdten);
+    add.add(a2a_ph_range(g), KAdd::A2A, t.ph_tendf, pt.rphndgdten);
+    if (s.P_QV >= 0) add.add(ar, KAdd::A2A, t.q_tendf[s.P_QV], pt.rqvndgdten);
+  }
   add.run();
 }
 
@@ -283,6 +296,11 @@ void phy_prep_part2(PhysicsTendencies& pt, const dyn::State& s, const dyn::BaseS
     batch.add(Range3D{0, g.nx, 1, g.ny, 0, g.nz}, KDecouple{pt.rvndgdten.view(), s.muvs.cview(), b.c1h.view(), b.c2h.view()});
     decouple(pt.rthndgdten);  // RMUNDGDTEN: no coupling
     if (f.grid_fdda == 1 && s.P_QV >= 0) decouple(pt.rqvndgdten);  // grid_fdda = 2 decouples RPHNDGDTEN instead
+    // grid_fdda = 2: RPHNDGDTEN / (c1f(k)*MUT + c2f(k)), k = k_start..kte (kte = kde: the w levels; calculate_phy_tend
+    // does not couple it)
+    if (f.grid_fdda == 2)
+      batch.add(Range3D{0, g.nx, 0, g.ny, 0, g.nz + 1},
+                KDecouple{pt.rphndgdten.view(), s.muts.cview(), b.c1f.view(), b.c2f.view()});
   }
   batch.run();
   if (f.cu_physics == 16 || f.cu_physics == 3 || f.cu_physics == 5) {

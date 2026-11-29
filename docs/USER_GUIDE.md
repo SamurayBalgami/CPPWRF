@@ -215,7 +215,7 @@ enforce them:
 ## 4. From WRF Inputs to wrfout
 
 A CPPWRF real-data run needs what wrf.exe needs: `namelist.input`, `wrfinput_d0N` and `wrfbdy_d01` (from WRF's
-real.exe or from `cppwrf_real`), `wrflowinp_d0N` with `sst_update = 1`, `wrffdda_d0N` with `grid_fdda = 1`, and the table files of WRF's `run/`
+real.exe or from `cppwrf_real`), `wrflowinp_d0N` with `sst_update = 1`, `wrffdda_d0N` with `grid_fdda = 1` or `2`, and the table files of WRF's `run/`
 directory. The RRTMG tables come with CPPWRF (`data/rrtmg`); everything else is read from WRF's `run/` directory, so
 download WRF v4.8.0's source (WRF itself does not need to be built).
 
@@ -415,7 +415,7 @@ non-default value is an error unless it only concerns WPS / real.exe or I/O quil
 | `output_diagnostics`, `auxhist3_interval`, `io_form_auxhist3`, `frames_per_auxhist3`, `auxhist3_outname` | 0, 1 (with column physics, not with the adaptive time step) |
 | `auxinput4_interval`, `io_form_auxinput4`, `auxinput4_inname` | with `sst_update = 1` (wrflowinp); each domain's interval a multiple of its time step (else WRF stops at the first read: "Could not find matching time in input file"; the translation and the model refuse it) |
 | **&fdda** | |
-| `grid_fdda` | 0, 1 (analysis nudging toward `wrffdda_d0N`, per domain; real-data runs with column physics, not with the adaptive time step) |
+| `grid_fdda` | 0, 1 (analysis nudging toward `wrffdda_d0N`, per domain; real-data runs with column physics, not with the adaptive time step), 2 (spectral nudging, domain 1 only, FP32 builds only: see docs/MIGRATING_FROM_WRF.md) |
 | `gfdda_inname`, `gfdda_interval_m`, `gfdda_end_h`, `io_form_gfdda` | the file name (`wrffdda_d<domain>` is real.exe's; WRF's default is `gfdda_d<domain>`), minutes between the analyses (> 0, a multiple of the domain's time step: as `auxinput4_interval`), the end of the nudging in hours; 2. WRF stops with `gfdda_begin_*`, `gfdda_end_y/d/m/s` or `gfdda_interval_y/d/h/s`, and so does the translation |
 | `guv`, `gt`, `gq`, `fgdt`, `fgdtzero`, `if_no_pbl_nudging_uv/t/q`, `if_zfac_uv/t/q`, `k_zfac_uv/t/q`, `if_ramping`, `dtramp_min` | any (per domain but `if_ramping`, `dtramp_min`); `guv`, `gt`, `gq` >= 0 |
 | `obs_nudge_opt` | 0, 1 (observation nudging of wind, temperature and moisture toward `OBS_DOMAIN<id>01` in the case directory (`fdda.obs_file` names another file; WRF's OBSGRID / little_r format), per domain; real-data runs with column physics on a Lambert conformal grid, one process without tiles or MPI ranks, not with the adaptive time step) |
@@ -501,7 +501,7 @@ an error, never silently:
 | `ra_lw_physics` / `ra_sw_physics` other than 0, 1, 4; a longwave scheme without a shortwave scheme or the reverse; `aer_opt` != 0 | not ported; wrf.exe stops |
 | `nwp_diagnostics = 1` with Thompson (mp_physics 8 / 28), with run.tiles / run.ranks or without specified boundaries | not ported (Thompson's lowest-level reflectivity between history steps, cal_helicity's halo and boundary branches) |
 | `do_avgflx_em`, `do_avgflx_cugd` and the other diagnostic packages | not ported (the averaged fluxes) |
-| `iau`, `dyn_lightning_option`, `swint_opt`, `seaice_thickness_opt`, `seaice_snowdepth_opt`, `ra_call_offset`, `shalwater_z0`, `scm_force_flux`, spectral nudging (`grid_fdda = 2`), surface analysis nudging (`grid_sfdda`: OBSGRID's `wrfsfdda_d0N`), observation nudging (`obs_nudge_opt`) on grids other than Lambert conformal, with tiles or MPI ranks or with the adaptive time step, stochastic physics, chemistry | not ported |
+| `iau`, `dyn_lightning_option`, `swint_opt`, `seaice_thickness_opt`, `seaice_snowdepth_opt`, `ra_call_offset`, `shalwater_z0`, `scm_force_flux`, spectral nudging (`grid_fdda = 2`) in FP64 builds and on nests, surface analysis nudging (`grid_sfdda`: OBSGRID's `wrfsfdda_d0N`), observation nudging (`obs_nudge_opt`) on grids other than Lambert conformal, with tiles or MPI ranks or with the adaptive time step, stochastic physics, chemistry | not ported |
 | `cu_physics`, `ra_lw_physics` / `ra_sw_physics` or `bl_pbl_physics` without both a surface layer (`sf_sfclay_physics`) and a land surface model (`sf_surface_physics`); one of these two without the other | not ported (wrf.exe runs them: module_physics_init.F's sfclay_select and sfc_select do nothing for 0; CPPWRF's column physics runs its schemes over a surface layer and a land surface model) |
 | `sst_update = 1` without surface-layer, land-surface, PBL, cumulus or radiation physics | not ported (WRF still reads wrflowinp into SST, VEGFRA, LAI, ... of the history output; CPPWRF reads it with the column physics suite) |
 | cppwrf_real with `sf_lake_physics` /= 0, `sf_ocean_physics = 2`, `seaice_albedo_opt = 2`, `seaice_snowdepth_opt = 1` or `seaice_thickness_opt = 1` | not ported (real.exe's LAKE_DEPTH, the PWP ocean's OM_* profiles, ALBSI, SNOWSI, ICEDEPTH and their flags) |
