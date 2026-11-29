@@ -1082,6 +1082,14 @@ void PhysicsSuite::init_lake(const std::vector<double>& ht, const std::vector<do
       pts.push_back({real(ht[p]), hsnow[q], htsk[q], lake_depth.empty() ? real(0) : real(lake_depth[p]), hisl[qi]});
       iv.push_back(hivg[qi]); xl.push_back(hxland[q]); xi.push_back(hxice[q]); lm.push_back(hmask[q]);
     }
+  // lakeini leaves SAVEDTKE12D, T_GRND2D, WATSAT3D, CSOL3D, TKMG3D, TKDRY3D, TKSATU3D, ZI3D and H2OSOI_VOL3D as
+  // they are off the lakes (zero at the start; on a nest the parent's, on the parent after the nest's feedback the
+  // fed-back values): their values before lakeini
+  Field2* keep2[] = {&lk.savedtke12d, &lk.t_grnd2d};
+  Field3* keep3[] = {&lk.watsat3d, &lk.csol3d, &lk.tkmg3d, &lk.tkdry3d, &lk.tksatu3d, &lk.zi3d, &lk.h2osoi_vol3d};
+  std::vector<std::vector<real>> prior2(2), prior3(7);
+  for (int f = 0; f < 2; ++f) keep2[f]->download(prior2[f]);
+  for (int f = 0; f < 7; ++f) keep3[f]->download(prior3[f]);
   std::vector<lake::LakeInitPoint> st;
   lake::lakeini_points(lo, pts, iv, xl, xi, lm, st);
   std::size_t n = 0;
@@ -1122,6 +1130,21 @@ void PhysicsSuite::init_lake(const std::vector<double>& ht, const std::vector<do
   lk.z3d.fill_host([&](int i, int j, int k) { return at(i, j).z[k]; });
   lk.dz3d.fill_host([&](int i, int j, int k) { return at(i, j).dz[k]; });
   lk.zi3d.fill_host([&](int i, int j, int k) { return at(i, j).zi[k]; });
+  // off the lakes (LAKEMASK /= 1 after lakeini, both LAKEFLAG branches): the values before lakeini again
+  auto restore = [&](auto& f, const std::vector<real>& prior) {
+    std::vector<real> h;
+    f.download(h);
+    const Layout& LF = f.layout();
+    const int nk = std::max(1, LF.nz);
+    for (int j = L.j0(); j < L.j1(); ++j)
+      for (int i = L.i0(); i < L.i1(); ++i) {
+        if (hmask[L.index(i, j, 0)] == real(1)) continue;
+        for (int k = 0; k < nk; ++k) h[LF.index(i, j, k)] = prior[LF.index(i, j, k)];
+      }
+    copy_to_dev(f.data() - LF.offset, h.data(), f.bytes());
+  };
+  for (int f = 0; f < 2; ++f) restore(*keep2[f], prior2[f]);
+  for (int f = 0; f < 7; ++f) restore(*keep3[f], prior3[f]);
 }
 
 void PhysicsSuite::init_urban(const std::vector<double>& frc_in, const std::vector<double>& hgt_urb) {

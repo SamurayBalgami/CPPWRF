@@ -474,9 +474,7 @@ Model Model::build(const io::Config& cfg) {
     if (pp.mp_physics == 14 || pp.mp_physics == 16) {  // WDM5 / WDM6 (proven in column drivers: tests/phys/mp_wdm)
       const std::string nm = pp.mp_physics == 14 ? "14 (WDM5)" : "16 (WDM6)";
       if (cname != "real") throw std::runtime_error("phys.mp_physics = " + nm + ": real-data runs only");
-      if (cfg.get_bool("real.nested", false))
-        throw std::runtime_error("phys.mp_physics = " + nm + " on a nest is not ported (QNCCN / QNCLOUD / QNRAIN nest "
-                                 "interpolation and feedback)");
+      // on nests: FP64 (nest_driver refuses FP32: no real*4 reference)
       if (pp.mp_physics == 16 && !wants_column_physics(cfg))
         throw std::runtime_error("phys.mp_physics = 16 (WDM6) needs the column physics suite (its land mask XLAND)");
     }

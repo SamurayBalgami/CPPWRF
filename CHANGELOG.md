@@ -7,6 +7,27 @@ resumes across versions from WRF's wrfrst files.
 
 ## Unreleased
 
+### Added
+- WDM6 and WDM5 (mp_physics = 16, 14) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8: QNCCN / QNCLOUD /
+  QNRAIN interpolated, fed back and smoothed as the other scalars, the nest's QNCCN boundaries from the parent,
+  restart (suite cases D6N3, D6N3R, D5N3; hail_opt 1 and ccn_conc: D6HN3, D6CN3). The FP32 build refuses WDM on nests (no real*4 reference).
+- The NSSL 2-moment microphysics (mp_physics = 18 with its defaults, and 17) on two-way nests, CPU FP64, identical
+  to WRF 4.8.0 -r8d8: the NSSL species interpolated, fed back and smoothed as the other scalars, restart (suite cases
+  NSN3, NSN3R). The FP32 build refuses NSSL on nests (no real*4 reference).
+- The CLM lake model (sf_lake_physics = 1) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8: the nest's lake
+  state from the parent at its start (interp_mask_water_field: with LAKEFLAG = 1 input the parent's coarse point),
+  lakeini keeping SAVEDTKE12D, T_GRND2D, WATSAT3D, CSOL3D, TKMG3D, TKDRY3D, TKSATU3D, ZI3D and H2OSOI_VOL3D off the
+  lakes as WRF does, lakeini on the parent after the feedback, restart (suite cases LKN3, LKN3R, LKN3M). Refused on
+  nests: FP32 (no real*4 reference), lake options differing between the domains, nest inputs with LU_INDEX = ISLAKE
+  and decomposed runs.
+- The single-layer UCM (sf_urban_physics = 1) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8: the UCM state
+  fed back (Registry), urban_var_init on the parent after the feedback (suite case UCN3). Refused on nests: FP32 (no
+  real*4 reference) and use_wudapt_lcz = 1 (not proven); restarts with the UCM stay unported.
+- The RUC LSM (sf_surface_physics = 3) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8: the RUC fields fed
+  back (Registry), RUCLSMINIT on the parent after the feedback (MAVAIL, ZNT, SH2O, SMFR3D), restart (suite cases
+  RUCN3, RUCN3R on real.exe's RUC inputs of both domains): 9 soil levels with sfclayrev; 6 levels and MYJSFC / MYJ
+  are refused on nests, as is the FP32 build (no real*4 reference).
+
 ## 1.6.1 (2026-11-29)
 
 ### Added

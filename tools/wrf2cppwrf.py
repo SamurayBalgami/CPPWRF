@@ -868,7 +868,8 @@ class WrfTranslator:
         """NSSL microphysics (mp_physics 17 / 18): check_a_mundo's settings must be mp_physics 18's defaults
         (2-moment, hail, CCN, graupel and hail volume); every nssl_2mom_init parameter its Registry default."""
         if self._max_dom > 1:
-            self.error(f"WRF mp_physics = {mp_physics} (NSSL) with nests is not supported by CPPWRF.")
+            self.warn(f"WRF mp_physics = {mp_physics} (NSSL) with nests: CPPWRF matches WRF in FP64 only (the FP32 "
+                      "build refuses it: no real*4 reference).")
         if "nssl_mp_params" in self.nml:
             self.error("WRF namelist group &nssl_mp_params (nssl_2mom_init's module settings) is not supported by "
                        "CPPWRF.")
@@ -2464,7 +2465,8 @@ class WrfTranslator:
                     self.error(f"WRF do_radar_ref = 1 with {wdm}'s refl10cm_wdm{5 if mp_physics == 14 else 6}) is "
                                f"not supported by CPPWRF.")
                 if self._max_dom > 1:
-                    self.error(f"WRF {wdm}) with nests is not supported by CPPWRF.")
+                    self.warn(f"WRF {wdm}) with nests: CPPWRF matches WRF in FP64 only (the FP32 build refuses it: no "
+                              "real*4 reference).")
                 if mp_physics == 16 and not has_physics_suite:
                     self.error("WRF mp_physics = 16 (WDM6) needs the column physics (surface layer, land surface, "
                                "PBL or cumulus) in CPPWRF.")
@@ -3252,8 +3254,14 @@ class WrfTranslator:
                            "single-layer UCM is ported with the Noah LSM (sf_surface_physics = 2) only.")
                 ok = False
             if max(1, self._max_dom) > 1:
-                self.error("WRF sf_urban_physics = 1 with nests (max_dom > 1) is not supported by CPPWRF.")
-                ok = False
+                if lcz:
+                    # the nest's FRC_URB2D is the parent cell's (interp_fcnm): proven with the old URBPARM classes only
+                    self.error("WRF sf_urban_physics = 1 with nests and use_wudapt_lcz = 1 is not supported by CPPWRF.")
+                    ok = False
+                else:
+                    # urban_var_init on the parent after the feedback (suite case UCN3)
+                    self.warn("WRF sf_urban_physics = 1 with nests: CPPWRF matches WRF in FP64 only (the FP32 build "
+                              "refuses it: no real*4 reference).")
             if drag:
                 # check_a_mundo stops slucm_distributed_drag with use_wudapt_lcz = 1
                 self.error("WRF slucm_distributed_drag = .true. (distributed urban drag of the UCM) is not supported "
@@ -3286,9 +3294,20 @@ class WrfTranslator:
             ok = True
             sfs = self.get_opt("physics", "sf_surface_physics", 0)
             if max(1, self._max_dom) > 1:
-                self.error("WRF sf_lake_physics = 1 with nests (max_dom > 1) is not supported by CPPWRF.")
-                ok = False
-            elif lake != 1:
+                # nests: proven with the same lake options on every domain (lakeini on the parent after the feedback)
+                nd = self._max_dom
+                # (a domain without a value has the Registry default, as in WRF's namelist read)
+                diff = [key for key, dflt in (("sf_lake_physics", 0), ("use_lakedepth", 1), ("lakedepth_default", 50.0),
+                                              ("lake_min_elev", 5.0))
+                        if len({float(v) for v in (list(self.get_opt_list("physics", key))[:nd] + [dflt] * nd)[:nd]}) > 1]
+                if diff:
+                    self.error(f"WRF {', '.join(diff)} differing between the domains with the lake model and nests is "
+                               "not supported by CPPWRF (proven with the same lake options on every domain only).")
+                    ok = False
+                else:
+                    self.warn("WRF sf_lake_physics = 1 with nests: CPPWRF matches WRF in FP64 only (the FP32 build "
+                              "refuses it: no real*4 reference).")
+            if lake != 1:
                 ok = False
             if sfs not in (2, 4):
                 self.error(f"WRF sf_lake_physics = 1 with sf_surface_physics = {sfs} is not supported by CPPWRF; the "
@@ -3575,7 +3594,16 @@ class WrfTranslator:
                           "start (Registry bug of the Noah-MP integer fields' nest interpolation); CPPWRF matches WRF "
                           "with that fix, in FP64 only (the FP32 build refuses Noah-MP nests: no real*4 reference).")
             if 3 in self.get_opt_list("physics", "sf_surface_physics")[:max_dom]:
-                self.error("WRF sf_surface_physics = 3 (RUC) with nests is not supported by CPPWRF.")
+                # the RUC fields fed back (Registry), RUCLSMINIT on the parent after the feedback (suite case RUCN3)
+                self.warn("WRF sf_surface_physics = 3 (RUC) with nests: CPPWRF matches WRF in FP64 only (the FP32 "
+                          "build refuses it: no real*4 reference).")
+                # proven with 9 soil levels and the revised MM5 surface layer (RUCN3) only
+                if (self.get_opt("physics", "num_soil_layers", 6) != 9
+                        or self.get_dom_opt("physics", "sf_sfclay_physics", 0, 0) != 1
+                        or self.get_dom_opt("physics", "bl_pbl_physics", 0, 0) == 2):
+                    self.error("WRF sf_surface_physics = 3 (RUC) with nests is supported with num_soil_layers = 9 and "
+                               "sf_sfclay_physics = 1 only (MYJSFC / the MYJ PBL and 6 soil levels are not proven on "
+                               "nests).")
 
             feedback = self.get_dom_opt("domains", "feedback", 0, 1)
             if feedback not in (0, 1):
@@ -3711,8 +3739,8 @@ class WrfTranslator:
                     if self.has_opt("physics", pk):
                         v_d = self.get_dom_opt("physics", pk, d, None)
                         v_0 = self.get_dom_opt("physics", pk, 0, None)
-                        if pk == "sf_urban_physics" and v_d not in (0, None):  # the UCM runs on one domain only
-                            self.error(f"Domain {tag}: WRF sf_urban_physics = {v_d} on a nest is not supported by CPPWRF.")
+                        if pk == "sf_urban_physics":  # check_a_mundo: every domain runs the innermost domain's
+                            pass
                         elif pk in SUPPORTED_OPTIONS and v_d is not None and v_d not in SUPPORTED_OPTIONS[pk]:
                             self.error(f"Domain {tag}: WRF {pk} = {v_d} is not supported by CPPWRF.")
                         elif pk == "cu_physics" and v_d != v_0 and v_d != 0:

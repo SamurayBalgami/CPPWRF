@@ -965,9 +965,12 @@ class TestValidationAndWarnings(unittest.TestCase):
         doms = ("&domains time_step = 60, max_dom = 2, e_we = 100, 61, e_sn = 100, 61, e_vert = 45, 45,"
                 " parent_id = 0, 1, i_parent_start = 1, 30, j_parent_start = 1, 30,"
                 " parent_grid_ratio = 1, 3, parent_time_step_ratio = 1, 3 /\n")
-        t = WrfTranslator(parse_namelist(real_case(f"&time_control /\n{doms}&physics mp_physics = 18, 18 /\n")))
-        t.translate()
-        self.assertIn("mp_physics = 18 (NSSL) with nests is not supported", " ".join(t.errors))
+        t = WrfTranslator(parse_namelist(real_case(f"&time_control input_from_file = .true., .true. /\n{doms}"
+                                                   "&physics mp_physics = 18, 18 /\n")))
+        out = t.translate()  # NSSL on nests: translated with the FP64-only warning
+        self.assertEqual(t.errors, [])
+        self.assertEqual(out["phys"]["mp_physics"], 18)
+        self.assertTrue(any("(NSSL) with nests" in x and "FP64 only" in x for x in t.warnings), t.warnings)
         t = WrfTranslator(parse_namelist(complete("&time_control /\n&domains time_step = 6 /\n"
                                                    "&physics mp_physics = 18 /\n")), override_case="quarter_ss")
         t.translate()
@@ -1083,6 +1086,19 @@ class TestValidationAndWarnings(unittest.TestCase):
                                                    "&physics mp_physics = 16 /\n")), override_case="quarter_ss")
         t.translate()
         self.assertIn("mp_physics = 16 (WDM6) is supported for real-data runs only", " ".join(t.errors))
+        # WDM5 / WDM6 on nests: translated with the FP64-only warning
+        for mp in (14, 16):
+            t = WrfTranslator(parse_namelist(real_case(
+                "&time_control input_from_file = .true., .true. /\n&domains time_step = 60, max_dom = 2, "
+                "e_we = 100, 61, e_sn = 100, 61, e_vert = 45, 45, parent_id = 0, 1, i_parent_start = 1, 30, "
+                "j_parent_start = 1, 30, parent_grid_ratio = 1, 3, parent_time_step_ratio = 1, 3 /\n"
+                f"&physics mp_physics = {mp}, {mp}, sf_sfclay_physics = 1, 1, sf_surface_physics = 2, 2, "
+                "bl_pbl_physics = 1, 1 /\n")))
+            g = t.translate()
+            self.assertEqual(t.errors, [])
+            self.assertEqual(g["phys"]["mp_physics"], mp)
+            self.assertTrue(any(f"WDM{5 if mp == 14 else 6}) with nests" in x and "FP64 only" in x for x in t.warnings),
+                            t.warnings)
 
     def test_ruc_lsm(self):
         # sf_surface_physics = 3 (module_sf_ruclsm.F): 6 or 9 soil levels (check_a_mundo), sfclayrev or MYJSFC, a
@@ -1611,6 +1627,39 @@ class TestValidationAndWarnings(unittest.TestCase):
             self.assertEqual(t.errors, [])
             self.assertEqual(out["phys"]["mp_physics"], mp)
             self.assertTrue(any("(P3) with nests" in x and "FP64 only" in x for x in t.warnings), t.warnings)
+
+        # 7. RUC (sf_surface_physics 3) with nests: translated with the FP64-only warning
+        t = WrfTranslator(parse_namelist(complete(base.format(e_we=121, e_vert=45, i_start=40, extra="") +
+                                                  "&physics sf_surface_physics = 3, 3, sf_sfclay_physics = 1, 1, "
+                                                  "num_soil_layers = 9, mp_physics = 6, 6 /\n")))
+        out = t.translate()
+        self.assertEqual(t.errors, [])
+        self.assertEqual(out["phys"]["sf_surface_physics"], 3)
+        self.assertTrue(any("(RUC) with nests" in x and "FP64 only" in x for x in t.warnings), t.warnings)
+        for phys in ("num_soil_layers = 6, mp_physics = 6, 6", "num_soil_layers = 9, mp_physics = 6, 6, "
+                     "sf_sfclay_physics = 2, 2, bl_pbl_physics = 2, 2"):
+            t = WrfTranslator(parse_namelist(complete(base.format(e_we=121, e_vert=45, i_start=40, extra="") +
+                                                      f"&physics sf_surface_physics = 3, 3, {phys} /\n")))
+            t.translate()
+            self.assertTrue(any("(RUC) with nests is supported with num_soil_layers = 9" in x for x in t.errors),
+                            (phys, t.errors))
+        # 8. the lake model with nests: translated with the FP64-only warning when the lake options are the same on
+        # every domain; the lake on d01 only (d02 has the Registry default 0) or other per-domain values are errors
+        lk = ("&physics sf_surface_physics = 2, 2, sf_sfclay_physics = 1, 1, mp_physics = 6, 6, "
+              "use_lakedepth = 0, 0, {lake} /\n")
+        t = WrfTranslator(parse_namelist(complete(base.format(e_we=121, e_vert=45, i_start=40, extra="") +
+                                                  lk.format(lake="sf_lake_physics = 1, 1"))))
+        out = t.translate()
+        self.assertEqual(t.errors, [])
+        self.assertEqual((out["phys"]["sf_lake_physics"], out["phys"]["use_lakedepth"]), (1, 0))
+        self.assertTrue(any("sf_lake_physics = 1 with nests" in x and "FP64 only" in x for x in t.warnings), t.warnings)
+        for lake, key in (("sf_lake_physics = 1", "sf_lake_physics"),
+                          ("sf_lake_physics = 1, 1, lakedepth_default = 50., 10.", "lakedepth_default"),
+                          ("sf_lake_physics = 1, 1, lake_min_elev = 5., 1.", "lake_min_elev")):
+            t = WrfTranslator(parse_namelist(complete(base.format(e_we=121, e_vert=45, i_start=40, extra="") +
+                                                      lk.format(lake=lake))))
+            t.translate()
+            self.assertTrue(any(key in x and "differing between the domains" in x for x in t.errors), (lake, t.errors))
 
 
 class TestWrfNamelistSemantics(unittest.TestCase):
@@ -2560,9 +2609,14 @@ class TestWrfNamelistSemantics(unittest.TestCase):
             self.assertNotIn("sf_urban_physics", sec["phys"])
             self.assertTrue(any("sf_urban_physics option must be identical in each domain" in n
                                 for n in t.notices), (vals, t.notices))
-        for vals in ("0, 1", "1, 1"):
-            t, _ = self.translate(self.NEST + f"&physics {sfc}sf_urban_physics = {vals} /\n")
-            self.assertTrue(any("sf_urban_physics = 1 with nests" in e for e in t.errors), (vals, t.errors))
+        for vals in ("0, 1", "1, 1"):  # the UCM on every domain: translated (FP64 only, suite case UCN3)
+            t, sec = self.translate(self.NEST + f"&physics {sfc}sf_urban_physics = {vals} /\n")
+            self.assertEqual(t.errors, [], vals)
+            self.assertEqual(sec["phys"]["sf_urban_physics"], 1)
+            self.assertTrue(any("sf_urban_physics = 1 with nests" in w and "FP64 only" in w for w in t.warnings),
+                            (vals, t.warnings))
+            t, _ = self.translate(self.NEST + f"&physics {sfc}sf_urban_physics = {vals}, use_wudapt_lcz = 1 /\n")
+            self.assertTrue(any("use_wudapt_lcz = 1 is not supported" in e for e in t.errors), (vals, t.errors))
 
     def test_mskf_icloud_and_cu_diag_order(self):
         # check_a_mundo:1390-1398 runs before L2198-2239: MSKF sets icloud = 1 and cu_rad_feedback = .true.

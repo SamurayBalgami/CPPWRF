@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Nesting: N1 (one-way), N2 / N2S1 / N2S2 (two-way, smoothers), N3 (two-way with the P4 physics), NMPN3 (N3 with
-Noah-MP), TAN3 (N3 with the aerosol-aware Thompson), P3N3 (N3 with P3).
+Noah-MP), TAN3 (N3 with the aerosol-aware Thompson), P3N3 (N3 with P3), RUCN3 (N3 with RUC), UCN3 (N3 with the UCM), LKN3 (N3 with the lake model), NSN3 (N3 with NSSL), D6N3 / D5N3 (N3 with WDM6 / WDM5).
 
 CASES: see tests/verify/cases/__init__.py."""
 from cases.common import WR  # noqa: F401
@@ -16,6 +16,35 @@ _P3N3S = ["real.dir=" + f"{WR}/run_P3N3_r8d8/steps", "phys.table_dir=" + f"{WR}/
 _P3NC = ["real.dir=" + f"{WR}/run_P3NCN3_r8d8", "phys.table_dir=" + f"{WR}/run_P3NCN3_r8d8", "phys.mp_physics=51",
          "moist.species=qv,qc,qr,qi,qnc,qni,qnr,qir,qib"]
 _P3V = ("U", "W", "THM", "QV", "QCLOUD", "QRAIN", "QICE", "QNICE", "QNRAIN", "QIR", "QIB", "REFL_10CM", "RAINNC")
+_RUC = ["phys.sf_surface_physics=3", "phys.num_soil_layers=9"]
+_RUCN3 = ["real.dir=" + f"{WR}/run_RUCN3_r8", "phys.table_dir=" + f"{WR}/run_RUCN3_r8"] + _RUC
+_RUCN3S = ["real.dir=" + f"{WR}/run_RUCN3_r8/steps", "phys.table_dir=" + f"{WR}/run_RUCN3_r8/steps"] + _RUC
+_RUCV = ("U", "W", "THM", "QV", "TSK", "HFX", "LH", "TSLB", "SMOIS", "SH2O")
+_UCN3 = ["real.dir=" + f"{WR}/run_UCN3_r8", "phys.table_dir=" + f"{WR}/run_UCN3_r8", "phys.sf_urban_physics=1"]
+_UCN3S = ["real.dir=" + f"{WR}/run_UCN3_r8/steps", "phys.table_dir=" + f"{WR}/run_UCN3_r8/steps",
+          "phys.sf_urban_physics=1"]
+_UCV = ("U", "W", "THM", "QV", "TSK", "HFX", "LH", "T2", "U10")
+_LK = ["phys.sf_lake_physics=1", "phys.use_lakedepth=0"]
+_LKN3 = ["real.dir=" + f"{WR}/run_LKN3_r8", "phys.table_dir=" + f"{WR}/run_LKN3_r8"] + _LK
+_LKN3S = ["real.dir=" + f"{WR}/run_LKN3_r8/steps", "phys.table_dir=" + f"{WR}/run_LKN3_r8/steps"] + _LK
+_LKN3M = ["real.dir=" + f"{WR}/run_LKN3M_r8", "phys.table_dir=" + f"{WR}/run_LKN3M_r8"] + _LK
+_LKN3MS = ["real.dir=" + f"{WR}/run_LKN3M_r8/steps", "phys.table_dir=" + f"{WR}/run_LKN3M_r8/steps"] + _LK
+_LKV = ("U", "W", "THM", "QV", "TSK", "HFX", "LH", "T2", "T_LAKE3D", "T_SOISNO3D", "LAKE_ICEFRAC3D")
+_NS = ["phys.mp_physics=18", "moist.species=qv,qc,qr,qi,qs,qg,qh,qndrop,qnr,qni,qns,qng,qnh,qnn,qvolg,qvolh"]
+_NSN3 = ["real.dir=" + f"{WR}/run_NSN3_r8d8", "phys.table_dir=" + f"{WR}/run_NSN3_r8d8"] + _NS
+_NSN3S = ["real.dir=" + f"{WR}/run_NSN3_r8d8/steps", "phys.table_dir=" + f"{WR}/run_NSN3_r8d8/steps"] + _NS
+_NSV = ("U", "W", "THM", "QV", "QCLOUD", "QRAIN", "QGRAUP", "QHAIL", "QNDROP", "QNRAIN", "QNHAIL", "QNCCN",
+        "QVGRAUPEL", "QVHAIL", "RAINNC", "HAILNC")
+_D6 = ["phys.mp_physics=16", "moist.species=qv,qc,qr,qi,qs,qg,qnn,qnc,qnr"]
+_D5 = ["phys.mp_physics=14", "moist.species=qv,qc,qr,qi,qs,qnn,qnc,qnr"]
+_WDV = ("U", "W", "THM", "QV", "QCLOUD", "QRAIN", "QICE", "QSNOW", "QGRAUP", "QNCCN", "QNCLOUD", "QNRAIN", "RAINNC")
+
+
+def _wd(run, steps, mp):
+    d = f"{WR}/run_{run}_r8" + ("/steps" if steps else "")
+    return ["real.dir=" + d, "phys.table_dir=" + d] + mp
+
+
 _TAV = ("U", "W", "THM", "QV", "QCLOUD", "QNCLOUD", "QNWFA", "QNIFA", "QNWFA2D")
 _NMPN3 = ["real.dir=" + f"{WR}/run_NMPN3_r8", "phys.table_dir=" + f"{WR}/run_NMPN3_r8"] + _NMP
 _NMPN3S = ["real.dir=" + f"{WR}/run_NMPN3_r8/steps", "phys.table_dir=" + f"{WR}/run_NMPN3_r8/steps"] + _NMP
@@ -146,6 +175,89 @@ CASES = [
     ("real_p3ncn3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _P3NC,
      {d: f"{WR}/run_P3NCN3_r8d8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
      {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _P3V + ("QNCLOUD",)}),
+    # RUCN3 / RUCN3R = N3 with the RUC LSM (sf_surface_physics 3, 9 soil levels) on both domains: the RUC fields fed
+    # back (Registry), RUCLSMINIT on the parent after the feedback; 3 parent steps / 1 h, RUCN3R restarted at 30 min.
+    # Reference WRF-4.8.0-r8 on real.exe's RUC inputs of both domains (wrfref run.real on v17rucn_met.tar's met_N3:
+    # the N3 met_em files of d01 and d02; v17rucn_data.tar run_RUCN3_r8)
+    ("real_rucn3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _RUCN3S,
+     {d: f"{WR}/run_RUCN3_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _RUCV}),
+    ("real_rucn3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _RUCN3,
+     {d: f"{WR}/run_RUCN3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _RUCV}),
+    ("real_rucn3r_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _RUCN3 + ["suite.restart_at=1800"],
+     {d: f"{WR}/run_RUCN3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _RUCV}),
+    # UCN3 = N3 with the single-layer UCM (sf_urban_physics 1, URBPARM.TBL) on both domains: the UCM state fed back
+    # (Registry), urban_var_init on the parent after the feedback; 3 parent steps / 1 h (restarts with the UCM are not
+    # ported). Reference WRF-4.8.0-r8 (wrfref, v17ucmn_data.tar run_UCN3_r8: the N3 inputs with SF_URBAN_PHYSICS = 1)
+    ("real_ucn3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _UCN3S,
+     {d: f"{WR}/run_UCN3_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _UCV}),
+    ("real_ucn3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _UCN3,
+     {d: f"{WR}/run_UCN3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _UCV}),
+    # LKN3 / LKN3R = N3 with the CLM lake model (sf_lake_physics 1, use_lakedepth 0) on both domains (1715 / 68 lake
+    # points, 8 parent ones under the nest): the lake state fed back (Registry), lakeini on the parent after the
+    # feedback; 3 parent steps / 1 h, LKN3R restarted at 30 min. Reference WRF-4.8.0-r8 (wrfref, v17lakn_data.tar
+    # run_LKN3_r8)
+    ("real_lkn3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _LKN3S,
+     {d: f"{WR}/run_LKN3_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _LKV}),
+    ("real_lkn3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _LKN3,
+     {d: f"{WR}/run_LKN3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _LKV}),
+    ("real_lkn3r_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _LKN3 + ["suite.restart_at=1800"],
+     {d: f"{WR}/run_LKN3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _LKV}),
+    # LKN3M = LKN3 with the nest's LAKEMASK changed at three nest centre points (lake on the parent only at two,
+    # on the nest only at one): lakeini keeps SAVEDTKE12D, T_GRND2D, WATSAT3D, ... off the lakes (the nest's from
+    # the parent, the parent's fed back). Reference WRF-4.8.0-r8 (wrfref, v17lakn_data.tar run_LKN3M_r8)
+    ("real_lkn3m_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _LKN3MS,
+     {d: f"{WR}/run_LKN3M_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _LKV}),
+    ("real_lkn3m_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _LKN3M,
+     {d: f"{WR}/run_LKN3M_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _LKV}),
+    # NSN3 / NSN3R = N3 with the NSSL 2-moment microphysics (mp_physics 18, its defaults) on both domains: the NSSL
+    # species interpolated, fed back and smoothed as the other scalars; 3 parent steps / 1 h, NSN3R restarted at
+    # 30 min. Reference WRF-4.8.0-r8d8 (wrfref, v17nssln_data.tar run_NSN3_r8d8)
+    ("real_nsn3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _NSN3S,
+     {d: f"{WR}/run_NSN3_r8d8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _NSV}),
+    ("real_nsn3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _NSN3,
+     {d: f"{WR}/run_NSN3_r8d8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _NSV}),
+    ("real_nsn3r_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _NSN3 + ["suite.restart_at=1800"],
+     {d: f"{WR}/run_NSN3_r8d8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _NSV}),
+    # D6N3 / D6N3R / D5N3 = N3 with WDM6 / WDM5 (mp_physics 16 / 14) on both domains: QNCCN / QNCLOUD / QNRAIN
+    # interpolated, fed back and smoothed as the other scalars (NN = ccn_conc at each domain's first step, the nest's
+    # QNCCN boundaries from the parent); 3 parent steps / 1 h, D6N3R restarted at 30 min. Reference WRF-4.8.0-r8
+    # (wrfref, v17wdmn_data.tar run_D6N3_r8 / run_D5N3_r8)
+    ("real_d6n3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _wd("D6N3", True, _D6),
+     {d: f"{WR}/run_D6N3_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _WDV}),
+    ("real_d6n3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _wd("D6N3", False, _D6),
+     {d: f"{WR}/run_D6N3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _WDV}),
+    ("real_d6n3r_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _wd("D6N3", False, _D6) + ["suite.restart_at=1800"],
+     {d: f"{WR}/run_D6N3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _WDV}),
+    ("real_d5n3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _wd("D5N3", True, _D5),
+     {d: f"{WR}/run_D5N3_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _WDV}),
+    ("real_d5n3_r8_fp64_cpu_1h", "cpu_dp", "configs/real_n3.ini", _wd("D5N3", False, _D5),
+     {d: f"{WR}/run_D5N3_r8/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 3600,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _WDV}),
+    # D6HN3 / D6CN3 = D6N3 with hail_opt 1 / ccn_conc 3e8 (one value for all domains), 3 parent steps (wrfref
+    # v17wdmo, v17wdmn_data.tar run_D6HN3_r8 / run_D6CN3_r8)
+    ("real_d6hn3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _wd("D6HN3", True, _D6 + ["phys.hail_opt=1"]),
+     {d: f"{WR}/run_D6HN3_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _WDV}),
+    ("real_d6cn3_r8_fp64_cpu", "cpu_dp", "configs/real_n3_steps.ini", _wd("D6CN3", True, _D6 + ["phys.ccn_conc=3.e8"]),
+     {d: f"{WR}/run_D6CN3_r8/steps/wrfout_{d}_2026-10-12_00:00:00" for d in ("d01", "d02")}, 180,
+     {f"{d}.{x}": 0.0 for d in ("d01", "d02") for x in _WDV}),
 ]
 
 # the rows of docs/STATUS.md's table of the CPU FP64 cases (wrf_suite.py --status-table): case, configuration,
@@ -159,6 +271,13 @@ STATUS = [
     ('NMPN3 / NMPN3R', 'N3 with Noah-MP on both domains (WRF with the Registry fix of the Noah-MP integer fields\' nest interpolation); NMPN3R restarted at 30 min', '3 parent steps, 1 h'),
     ('TAN3 / TAN3R', 'N3 with the aerosol-aware Thompson (mp_physics 28) on both domains (nest aerosols from the parent, fed back); TAN3R restarted at 30 min', '3 parent steps, 1 h'),
     ('P3N3 / P3N3R / P3NCN3', 'N3 with P3 (mp_physics 50; P3NCN3: 51) on both domains (TH_OLD / QV_OLD fed back and smoothed); P3N3R restarted at 30 min', '3 parent steps, 1 h'),
+    ('RUCN3 / RUCN3R', 'N3 with the RUC LSM (9 soil levels) on both domains, inputs from real.exe with RUC (RUCLSMINIT on the parent after the feedback); RUCN3R restarted at 30 min', '3 parent steps, 1 h'),
+    ('UCN3', 'N3 with the single-layer UCM (sf_urban_physics 1) on both domains (urban_var_init on the parent after the feedback)', '3 parent steps, 1 h'),
+    ('LKN3 / LKN3R', 'N3 with the CLM lake model (sf_lake_physics 1) on both domains (lakeini on the parent after the feedback); LKN3R restarted at 30 min', '3 parent steps, 1 h'),
+    ('LKN3M', 'LKN3 with lake points of one domain only under the nest (the nest LAKEMASK changed at three points)', '3 parent steps, 1 h'),
+    ('NSN3 / NSN3R', 'N3 with the NSSL 2-moment microphysics (mp_physics 18) on both domains; NSN3R restarted at 30 min', '3 parent steps, 1 h'),
+    ('D6N3 / D6N3R / D5N3', 'N3 with WDM6 / WDM5 (mp_physics 16 / 14) on both domains; D6N3R restarted at 30 min', '3 parent steps, 1 h'),
+    ('D6HN3 / D6CN3', 'D6N3 with hail_opt 1 / ccn_conc 3e8', '3 parent steps'),
 ]
 
 # the data tars (tests/verify/vm_data.txt) each case reads, in that file's order (tests/verify/case_data.py
@@ -193,4 +312,24 @@ DATA = {
     'real_p3n3_r8_fp64_cpu_1h': 'v17p3n_data.tar',
     'real_p3n3r_r8_fp64_cpu_1h': 'v17p3n_data.tar',
     'real_p3ncn3_r8_fp64_cpu_1h': 'v17p3n_data.tar',
+    'real_rucn3_r8_fp64_cpu': 'v17rucn_data.tar',
+    'real_rucn3_r8_fp64_cpu_1h': 'v17rucn_data.tar',
+    'real_rucn3r_r8_fp64_cpu_1h': 'v17rucn_data.tar',
+    'real_ucn3_r8_fp64_cpu': 'v17ucmn_data.tar',
+    'real_ucn3_r8_fp64_cpu_1h': 'v17ucmn_data.tar',
+    'real_lkn3_r8_fp64_cpu': 'v17lakn_data.tar',
+    'real_lkn3_r8_fp64_cpu_1h': 'v17lakn_data.tar',
+    'real_lkn3r_r8_fp64_cpu_1h': 'v17lakn_data.tar',
+    'real_lkn3m_r8_fp64_cpu': 'v17lakn_data.tar',
+    'real_lkn3m_r8_fp64_cpu_1h': 'v17lakn_data.tar',
+    'real_nsn3_r8_fp64_cpu': 'v17nssln_data.tar',
+    'real_nsn3_r8_fp64_cpu_1h': 'v17nssln_data.tar',
+    'real_nsn3r_r8_fp64_cpu_1h': 'v17nssln_data.tar',
+    'real_d6n3_r8_fp64_cpu': 'v17wdmn_data.tar',
+    'real_d6n3_r8_fp64_cpu_1h': 'v17wdmn_data.tar',
+    'real_d6n3r_r8_fp64_cpu_1h': 'v17wdmn_data.tar',
+    'real_d5n3_r8_fp64_cpu': 'v17wdmn_data.tar',
+    'real_d5n3_r8_fp64_cpu_1h': 'v17wdmn_data.tar',
+    'real_d6hn3_r8_fp64_cpu': 'v17wdmo_data.tar',
+    'real_d6cn3_r8_fp64_cpu': 'v17wdmo_data.tar',
 }
