@@ -218,4 +218,7 @@ v17fer_data.tar
 v17god_data.tar
 # GODV: V3 with the Goddard 4-ice microphysics (WRF r8 from run_V3_r8's inputs, wrfrst at 15 min; feat/V17GOD)
 v17godv_data.tar
+# M (239 x 179 x 44, 4 x P4: WPS 4.6.0 + WRF r8 real.exe on GFS 2026-10-12, P4's physics) with WRF r8's 10 min
+# reference, and the inputs of the large domain L (359 x 269 x 44, timed only; feat/MGPU3)
+mgpu3_bench_data.tar
 # not here: the slow cases' data (gcp_run.sh --slow --data ...,long_data.tar,long72_data.tar,long72n3_data.tar)

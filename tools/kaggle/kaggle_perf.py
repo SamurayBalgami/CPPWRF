@@ -3,7 +3,7 @@
 """Plan, stage, submit and collect one CPPWRF performance session on Kaggle (2 x Tesla T4).
 
   kaggle_perf.sh --out DIR --metadata-dir DIR [--plan | --dry-run | --no-wait] [--rev REV] [--owner USER]
-                 [--hours 4] [--reps 3] [--builds dp,id[,sp]] [--blocks mpi,single,nest,day,io] [--mbps 30]
+                 [--hours 4] [--reps 3] [--builds dp,id[,sp]] [--blocks mpi,big,single,nest,day,io] [--mbps 30]
   kaggle_perf.sh collect --out DIR [--owner USER]
 
 The session measures what docs/PERF.md and docs/MPI.md leave "not measured yet" and a 2 x T4 node can measure with
@@ -67,6 +67,13 @@ CASES = {
              "sph": {"dp": 22.0, "id": 14.0, "sp": 13.0}, "guess": True},
     "N3": {"config": "configs/real_n3.ini", "run": "run_N3h_r8", "tar": "n3_data.tar", "hours": 1, "nested": True,
            "inputs": ("wrfinput_d01", "wrfbdy_d01", "wrfinput_d02"), "sph": {"dp": 55.89, "id": 28.87, "sp": 27.0}},
+    # M and L (mgpu3_bench_data.tar: WPS + WRF r8 real.exe on GFS 2026-10-12, P4's namelist and physics with radt 1;
+    # tests/verify/cases/79_bigdomain.py): 239 x 179 x 44 (4 x P4) and 359 x 269 x 44 (9.1 x P4) cells; T4 rates
+    # scaled from P4's by the cell count
+    "M": {"config": "configs/real_p4_r8.ini", "run": "run_M_r8", "tar": "mgpu3_bench_data.tar", "hours": 1,
+          "sph": {"dp": 63.0, "id": 45.0, "sp": 42.0}, "guess": True},
+    "L": {"config": "configs/real_p4_r8.ini", "run": "run_L_r8", "tar": "mgpu3_bench_data.tar", "hours": 1,
+          "sph": {"dp": 143.0, "id": 103.0, "sp": 96.0}, "guess": True},
     "V1": {"config": "configs/real_v1_r8.ini", "run": "run_V1_r8", "tar": "suite_data.tar", "hours": 2,
            "sph": {"dp": 30.0, "id": 21.0, "sp": 20.0}, "guess": True},
 }
@@ -100,6 +107,11 @@ MEASURES = {
           "reserves; fast FP32 (cuda) with --builds dp,id,sp.",
     "M7": "The two-way nest N3 with two MPI ranks (one per GPU) against one GPU, CPPWRF_HALO_STATS of 1x2: the cost "
           "of the nest's whole-field copies and single-field exchanges under MPI.",
+    "M9": "Strong scaling on domains a T4 can be saturated with: one GPU (plain) against two MPI ranks, one per GPU "
+          "(1x2, 2x1), history off, FP64 and FP32 identity, on M (239 x 179 x 44, 4 x P4) and L (359 x 269 x 44, 9.1 "
+          "x P4; it may not fit one 15 GB T4: then only the two-GPU layouts run), P4 for contrast. CPPWRF_MEMINFO in "
+          "a diagnostic run per build and layout family; CPPWRF_HALO_STATS of 1x2. Open MPI 4.1.6 without CUDA "
+          "support: the halo goes through pinned host buffers.",
     "M8": "Node and binary probe (no model run): nvidia-smi topo (PHB expected), P2P access, pinned H2D / D2H and "
           "peer-copy bandwidths, both GPUs' copies at once, Open MPI's CUDA support, nsys / ncu presence, cuobjdump "
           "resource usage and the byte loads (.U8) of the RRTMG kernels (the tables are #pragma pack(1): "
@@ -183,6 +195,18 @@ def plan_runs(blocks, builds, reps, single_cases=("P1", "P4", "P8", "MORR", "D0"
                 c += [("M1", "2x1 ov0", "2x1", "step_s"), ("M2", "1x2 g0", "1x2", "step_s"),
                       ("M2", "plain g0", "plain", "step_s")]
             p.group("mpi", ["M1", "M2", "M8"], case, f"mpi/{case}/{build}", v, d, reps, comparisons=c)
+    if "big" in blocks:
+        for case, reps_c in (("M", reps), ("L", min(reps, 2)), ("P4", min(reps, 2))):
+            for build in builds:
+                if build not in ("dp", "id"):
+                    continue
+                v = [("plain", build, "plain", {}, ()), ("1x2", build, "1x2", {}, ()), ("2x1", build, "2x1", {}, ())]
+                d = [("plain meminfo", build, "plain", {"CPPWRF_MEMINFO": "1"}, ()),
+                     ("1x2 meminfo", build, "1x2", {"CPPWRF_MEMINFO": "1"}, ()),
+                     ("1x2 halo-stats", build, "1x2", HALO, ())]
+                c = [("M9", "plain", "1x2", "step_s"), ("M9", "plain", "2x1", "step_s"),
+                     ("M9", "plain", "1x2", "wall"), ("M9", "plain", "2x1", "wall")]
+                p.group("big", ["M9"], case, f"big/{case}/{build}", v, d, reps_c, comparisons=c)
     if "single" in blocks:
         for case in single_cases:
             v = [(b, b, "plain", {}, ()) for b in builds]
@@ -252,8 +276,8 @@ def make_job(args, src, commit, release):
     blocks = [b for b in args.blocks.split(",") if b]
     if not builds or any(b not in BUILDS for b in builds) or len(set(builds)) != len(builds):
         raise ValueError("--builds: a comma list of dp, id, sp")
-    if any(b not in ("mpi", "single", "nest", "day", "io") for b in blocks):
-        raise ValueError("--blocks: a comma list of mpi, single, nest, day, io")
+    if any(b not in ("mpi", "big", "single", "nest", "day", "io") for b in blocks):
+        raise ValueError("--blocks: a comma list of mpi, big, single, nest, day, io")
     runs, comps = plan_runs(blocks, builds, args.reps)
     if not runs:
         raise ValueError("the selection plans no run")
@@ -396,7 +420,8 @@ def main():
     ap.add_argument("--hours", type=float, default=4.0, help="session limit incl. builds (default 4, at most 11)")
     ap.add_argument("--reps", type=int, default=3, help="rounds of each timed group (default 3; nest/day: at most 2)")
     ap.add_argument("--builds", default="dp,id", help="dp, id, sp (default dp,id)")
-    ap.add_argument("--blocks", default="mpi,single,nest,day,io", help="in priority order (default all)")
+    ap.add_argument("--blocks", default="mpi,single,nest,day,io",
+                    help="in priority order (default: all but big, the large-domain scaling M9)")
     ap.add_argument("--mbps", type=float, default=30, help="data transfer estimate, MB/s (default 30)")
     args = ap.parse_args()
     out = args.out.resolve()
