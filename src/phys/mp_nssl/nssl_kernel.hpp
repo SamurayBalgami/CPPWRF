@@ -210,7 +210,7 @@ CPPWRF_HD inline void calczgr1d(const NsslParams<Real>& P, Work W, int nx, int n
         if ((lvol > 1)) {  // 5001
           if ((a(ix, jy, kz, lvol) > NR(0.0))) {  // 5002
             xdn = ((db(ix, kz) * a(ix, jy, kz, l)) / a(ix, jy, kz, lvol));  // 5003
-            xdn = c_min(NR(900.0), c_max(P.hdnmn, xdn));  // 5004
+            xdn = c_min(NR(900.0), c_max_r4first(P.hdnmn, xdn));  // 5004
           } else {  // 5005
             xdn = rho_qx;  // 5006
           }  // 5007
@@ -222,7 +222,7 @@ CPPWRF_HD inline void calczgr1d(const NsslParams<Real>& P, Work W, int nx, int n
         xv = ((db(ix, kz) * a(ix, jy, kz, l)) / ((xdn * a(ix, jy, kz, ln))));  // 5015
         chw = a(ix, jy, kz, ln);  // 5016
         if (((xv < xvmn) || (xv > xvmx))) {  // 5018
-          xv = c_min(xvmx, c_max(xvmn, xv));  // 5019
+          xv = c_min(c_max(xvmn, xv), xvmx);  // 5019
           chw = ((db(ix, kz) * a(ix, jy, kz, l)) / ((xv * xdn)));  // 5020
         }  // 5021
         g1 = (((((NR(6.0) + alpha)) * ((NR(5.0) + alpha))) * ((NR(4.0) + alpha))) / (((((NR(3.0) + alpha)) * ((NR(2.0) + alpha))) * ((NR(1.0) + alpha)))));  // 5023
@@ -290,7 +290,7 @@ CPPWRF_HD inline void calcnfromz1d(const NsslParams<Real>& P, Work W, int nx, in
         if ((lvol > 1)) {  // 5135
           if ((a(ix, jy, kz, lvol) > NR(0.0))) {  // 5136
             xdn = ((db(ix, kz) * a(ix, jy, kz, l)) / a(ix, jy, kz, lvol));  // 5137
-            xdn = c_min(NR(900.0), c_max(P.hdnmn, xdn));  // 5138
+            xdn = c_min(NR(900.0), c_max_r4first(P.hdnmn, xdn));  // 5138
           } else {  // 5139
             xdn = rho_qx;  // 5140
           }  // 5141
@@ -302,7 +302,7 @@ CPPWRF_HD inline void calcnfromz1d(const NsslParams<Real>& P, Work W, int nx, in
         xv = ((db(ix, kz) * a(ix, jy, kz, l)) / ((xdn * a(ix, jy, kz, ln))));  // 5149
         chw = a(ix, jy, kz, ln);  // 5150
         if (((xv < xvmn) || (xv > xvmx))) {  // 5152
-          xv = c_min(xvmx, c_max(xvmn, xv));  // 5153
+          xv = c_min(c_max(xvmn, xv), xvmx);  // 5153
           chw = ((db(ix, kz) * a(ix, jy, kz, l)) / ((xv * xdn)));  // 5154
         }  // 5155
         zx = ((((g1 * ipow<2>(db(ix, kz))) * (a(ix, jy, kz, l))) * a(ix, jy, kz, l)) / chw);  // 5157
@@ -648,7 +648,7 @@ CPPWRF_HD inline void setvtz(const NsslParams<Real>& P, Work W, int ngscnt, Real
             xdia(mgs, P.ls, 1) = pow((((xv(mgs, P.ls) * cwc0) * NR(6.0))), ((NR(1.0) / NR(3.0))));  // 6874
           }  // 6875
           if ((xv(mgs, P.ls) > (P.xvmx(P.ls) * c_max(NR(1.0), (NR(100.0) / c_min(NR(100.0), xdn(mgs, P.ls))))))) {  // 6877
-            xv(mgs, P.ls) = c_min(P.xvmx(P.ls), c_max(P.xvmn(P.ls), xv(mgs, P.ls)));  // 6878
+            xv(mgs, P.ls) = c_min(c_max(P.xvmn(P.ls), xv(mgs, P.ls)), P.xvmx(P.ls));  // 6878
             xmas(mgs, P.ls) = (NR(0.106214) * pow(xv(mgs, P.ls), ((NR(2.0) / NR(3.0)))));  // 6879
             cx(mgs, P.ls) = ((rho0(mgs) * qx(mgs, P.ls)) / (xmas(mgs, P.ls)));  // 6880
             xdn(mgs, P.ls) = (NR(0.0346159) * sqrt((cx(mgs, P.ls) / ((qx(mgs, P.ls) * rho0(mgs))))));  // 6881
@@ -676,7 +676,7 @@ CPPWRF_HD inline void setvtz(const NsslParams<Real>& P, Work W, int ngscnt, Real
           xv(mgs, P.lh) = ((rho0(mgs) * qx(mgs, P.lh)) / ((xdn(mgs, P.lh) * c_max(NR(1.0e-9), cx(mgs, P.lh)))));  // 6923
           xmas(mgs, P.lh) = (xv(mgs, P.lh) * xdn(mgs, P.lh));  // 6924
           if (((xv(mgs, P.lh) < P.xvmn(P.lh)) || (xv(mgs, P.lh) > P.xvmx(P.lh)))) {  // 6926
-            xv(mgs, P.lh) = c_min(P.xvmx(P.lh), c_max(P.xvmn(P.lh), xv(mgs, P.lh)));  // 6927
+            xv(mgs, P.lh) = c_min(c_max(xv(mgs, P.lh), P.xvmn(P.lh)), P.xvmx(P.lh));  // 6927
             xmas(mgs, P.lh) = (xv(mgs, P.lh) * xdn(mgs, P.lh));  // 6928
             cx(mgs, P.lh) = ((rho0(mgs) * qx(mgs, P.lh)) / (xmas(mgs, P.lh)));  // 6929
           }  // 6930
@@ -685,7 +685,7 @@ CPPWRF_HD inline void setvtz(const NsslParams<Real>& P, Work W, int ngscnt, Real
         } else {  // 6939
           xdia(mgs, P.lh, 1) = pow((((qx(mgs, P.lh) * rho0(mgs)) / (((P.pi * xdn(mgs, P.lh)) * cno(P.lh))))), (NR(0.25)));  // 6940
           cx(mgs, P.lh) = (cno(P.lh) * xdia(mgs, P.lh, 1));  // 6942
-          xv(mgs, P.lh) = c_max(P.xvmn(P.lh), ((rho0(mgs) * qx(mgs, P.lh)) / ((xdn(mgs, P.lh) * cx(mgs, P.lh)))));  // 6943
+          xv(mgs, P.lh) = c_max(((rho0(mgs) * qx(mgs, P.lh)) / ((xdn(mgs, P.lh) * cx(mgs, P.lh)))), P.xvmn(P.lh));  // 6943
           xdia(mgs, P.lh, 3) = pow((((xv(mgs, P.lh) * NR(6.0)) / P.pi)), ((NR(1.0) / NR(3.0))));  // 6944
         }  // 6945
       } else {  // 6946
@@ -702,7 +702,7 @@ CPPWRF_HD inline void setvtz(const NsslParams<Real>& P, Work W, int ngscnt, Real
           xv(mgs, P.lhl) = ((rho0(mgs) * qx(mgs, P.lhl)) / ((xdn(mgs, P.lhl) * c_max(NR(1.0e-9), cx(mgs, P.lhl)))));  // 6969
           xmas(mgs, P.lhl) = (xv(mgs, P.lhl) * xdn(mgs, P.lhl));  // 6970
           if (((xv(mgs, P.lhl) < P.xvmn(P.lhl)) || (xv(mgs, P.lhl) > P.xvmx(P.lhl)))) {  // 6973
-            xv(mgs, P.lhl) = c_min(P.xvmx(P.lhl), c_max(P.xvmn(P.lhl), xv(mgs, P.lhl)));  // 6974
+            xv(mgs, P.lhl) = c_min(c_max(xv(mgs, P.lhl), P.xvmn(P.lhl)), P.xvmx(P.lhl));  // 6974
             xmas(mgs, P.lhl) = (xv(mgs, P.lhl) * xdn(mgs, P.lhl));  // 6975
             cx(mgs, P.lhl) = ((rho0(mgs) * qx(mgs, P.lhl)) / (xmas(mgs, P.lhl)));  // 6976
           }  // 6977
@@ -711,7 +711,7 @@ CPPWRF_HD inline void setvtz(const NsslParams<Real>& P, Work W, int ngscnt, Real
         } else {  // 6987
           xdia(mgs, P.lhl, 1) = pow((((qx(mgs, P.lhl) * rho0(mgs)) / (((P.pi * xdn(mgs, P.lhl)) * cno(P.lhl))))), (NR(0.25)));  // 6988
           cx(mgs, P.lhl) = (cno(P.lhl) * xdia(mgs, P.lhl, 1));  // 6990
-          xv(mgs, P.lhl) = c_max(P.xvmn(P.lhl), ((rho0(mgs) * qx(mgs, P.lhl)) / ((xdn(mgs, P.lhl) * cx(mgs, P.lhl)))));  // 6991
+          xv(mgs, P.lhl) = c_max(((rho0(mgs) * qx(mgs, P.lhl)) / ((xdn(mgs, P.lhl) * cx(mgs, P.lhl)))), P.xvmn(P.lhl));  // 6991
           xdia(mgs, P.lhl, 3) = pow((((xv(mgs, P.lhl) * NR(6.0)) / P.pi)), ((NR(1.0) / NR(3.0))));  // 6992
         }  // 6993
       } else {  // 6994
@@ -1135,7 +1135,7 @@ CPPWRF_HD inline void ziegfall1d(const NsslParams<Real>& P, Work W, int nx, int 
           for (mgs = 1; mgs <= ngscnt; ++mgs) {  // 8080
             vx(mgs, il) = c_max(an(igs(mgs), jy, kgs(mgs), P.lvol(il)), NR(0.0));  // 8081
             if (((vx(mgs, il) > ((rho0(mgs) * qxmin(il)) * NR(1.0e-3))) && (qx(mgs, il) > qxmin(il)))) {  // 8082
-              xdn(mgs, il) = c_min(xdnmx(il), c_max(xdnmn(il), ((rho0(mgs) * qx(mgs, il)) / vx(mgs, il))));  // 8083
+              xdn(mgs, il) = c_min(c_max(((rho0(mgs) * qx(mgs, il)) / vx(mgs, il)), xdnmn(il)), xdnmx(il));  // 8083
             }  // 8084
           }  // 8085
         }  // 8087
@@ -1203,7 +1203,7 @@ CPPWRF_HD inline void ziegfall1d(const NsslParams<Real>& P, Work W, int nx, int 
                 g1 = (((((NR(6.0) + alpha(mgs, il))) * ((NR(5.0) + alpha(mgs, il)))) * ((NR(4.0) + alpha(mgs, il)))) / (((((NR(3.0) + alpha(mgs, il))) * ((NR(2.0) + alpha(mgs, il)))) * ((NR(1.0) + alpha(mgs, il))))));  // 8426
                 chw = cx(mgs, il);  // 8428
                 qr = qx(mgs, il);  // 8429
-                zx(mgs, il) = c_min((P.zxmin * NR(1.1)), (((g1 * ipow<2>(dn(igs(mgs), jy, kgs(mgs)))) * ipow<2>(((6 * qr)))) / ((chw * ipow<2>(((P.pi * xdn(mgs, il))))))));  // 8431
+                zx(mgs, il) = c_min((((g1 * ipow<2>(dn(igs(mgs), jy, kgs(mgs)))) * ipow<2>(((6 * qr)))) / ((chw * ipow<2>(((P.pi * xdn(mgs, il))))))), (P.zxmin * NR(1.1)));  // 8431
                 an(igs(mgs), jgs, kgs(mgs), P.lz(il)) = zx(mgs, il);  // 8432
               } else if (((zx(mgs, il) <= P.zxmin) && (cx(mgs, il) <= NR(0.0)))) {  // 8433
                 if ((qx(mgs, il) < NR(1.0e-8))) {  // 8439
@@ -3661,8 +3661,8 @@ CPPWRF_HD inline void nssl_2mom_gs(const NsslParams<Real>& P, Work W, int nx, in
   bfnu1 = (((((NR(4.0) + P.alphar)) * ((NR(5.0) + P.alphar))) * ((NR(6.0) + P.alphar))) / (((((NR(1.0) + P.alphar)) * ((NR(2.0) + P.alphar))) * ((NR(3.0) + P.alphar)))));  // 13835
   galpharaut = (((((NR(6.0) + P.alpharaut)) * ((NR(5.0) + P.alpharaut))) * ((NR(4.0) + P.alpharaut))) / (((((NR(3.0) + P.alpharaut)) * ((NR(2.0) + P.alpharaut))) * ((NR(1.0) + P.alpharaut)))));  // 13838
   vfrz = (NR(0.523599) * ipow<3>((P.dfrz)));  // 13841
-  vmlt = c_min(P.xvmx(P.lr), (NR(0.523599) * ipow<3>((P.dmlt))));  // 13842
-  vshd = c_min(P.xvmx(P.lr), (NR(0.523599) * ipow<3>((P.dshd))));  // 13843
+  vmlt = c_min((NR(0.523599) * ipow<3>((P.dmlt))), P.xvmx(P.lr));  // 13842
+  vshd = c_min((NR(0.523599) * ipow<3>((P.dshd))), P.xvmx(P.lr));  // 13843
   tdtol = NR(1.0e-05);  // 13849
   tfrcbw = (P.tfr - P.cbw);  // 13850
   tfrcbi = (P.tfr - P.cbi);  // 13851
@@ -4381,7 +4381,7 @@ CPPWRF_HD inline void nssl_2mom_gs(const NsslParams<Real>& P, Work W, int nx, in
           } else if ((tmpdiam > P.sheddiam)) {  // 15753
             vshdgs(mgs, il) = ((NR(0.523599) * NR(hexd(0x3E5CFDB417C18A1Bull))) / massfacshr);  // 15754
           } else {  // 15755
-            vshdgs(mgs, il) = (c_min(P.xvmx(P.lr), ((((NR(6.0) / P.pi) * xdn(mgs, il)) * NR(0.001)) * ipow<3>(tmpdiam))) / massfacshr);  // 15757
+            vshdgs(mgs, il) = (c_min(((((NR(6.0) / P.pi) * xdn(mgs, il)) * NR(0.001)) * ipow<3>(tmpdiam)), P.xvmx(P.lr)) / massfacshr);  // 15757
           }  // 15758
         }  // 15759
       }  // 15760
@@ -4658,7 +4658,7 @@ CPPWRF_HD inline void nssl_2mom_gs(const NsslParams<Real>& P, Work W, int nx, in
           if ((P.lvol(P.ls) > 1)) {  // 16501
             if ((temg(mgs) < NR(273.15))) {  // 16502
               rimdn(mgs, P.ls) = (P.rimc1 * pow(((-((((((NR(0.5)) * (NR(1.0e+06))) * xdia(mgs, P.lc, 1))) * (((NR(0.60)) * vtxbar(mgs, P.ls, 1)))) / ((temg(mgs) - NR(273.15)))))), (P.rimc2)));  // 16503
-              rimdn(mgs, P.ls) = c_min(c_max(P.rimc3, rimdn(mgs, P.ls)), P.rimc4);  // 16506
+              rimdn(mgs, P.ls) = c_min(P.rimc4, c_max(rimdn(mgs, P.ls), P.rimc3));  // 16506
             } else {  // 16507
               rimdn(mgs, P.ls) = NR(1000.0);  // 16508
             }  // 16509
@@ -4714,7 +4714,7 @@ CPPWRF_HD inline void nssl_2mom_gs(const NsslParams<Real>& P, Work W, int nx, in
           qhacw(mgs) = ((((((NR(0.25) * P.pi) * ehw(mgs)) * cx(mgs, P.lh)) * ((qx(mgs, P.lc) - qcwresv(mgs)))) * vt) * ((((da0lh(mgs) * ipow<2>(xdia(mgs, P.lh, 3))) + ((dab1lh(mgs, P.lh, P.lc) * xdia(mgs, P.lh, 3)) * xdia(mgs, P.lc, 3))) + (da1lc(mgs) * ipow<2>(xdia(mgs, P.lc, 3))))));  // 16650
           qhacw(mgs) = c_min(qhacw(mgs), ((NR(0.5) * qx(mgs, P.lc)) * dtpinv));  // 16656
         } else {  // 16669
-          qhacw(mgs) = c_min(((((((((NR(0.25)) * P.pi)) * ehw(mgs)) * ((qx(mgs, P.lc) - qcwresv(mgs)))) * cx(mgs, P.lh)) * fabs((vtxbar(mgs, P.lh, 1) - vtxbar(mgs, P.lc, 1)))) * ((((gf3 * xdia(mgs, P.lh, 2)) + (((NR(2.0) * gf2) * xdia(mgs, P.lh, 1)) * xdia(mgs, P.lc, 1))) + (gf1 * xdia(mgs, P.lc, 2))))), ((NR(0.5) * ((qx(mgs, P.lc) - qcwresv(mgs)))) * dtpinv));  // 16670
+          qhacw(mgs) = c_min(((NR(0.5) * ((qx(mgs, P.lc) - qcwresv(mgs)))) * dtpinv), ((((((((NR(0.25)) * P.pi)) * ehw(mgs)) * ((qx(mgs, P.lc) - qcwresv(mgs)))) * cx(mgs, P.lh)) * fabs((vtxbar(mgs, P.lh, 1) - vtxbar(mgs, P.lc, 1)))) * ((((gf3 * xdia(mgs, P.lh, 2)) + (((NR(2.0) * gf2) * xdia(mgs, P.lh, 1)) * xdia(mgs, P.lc, 1))) + (gf1 * xdia(mgs, P.lc, 2))))));  // 16670
         }  // 16689
         qhacwmlr(mgs) = qhacw(mgs);  // 16691
         if (((P.lvol(P.lh) > 1) || (P.lhl > 1))) {  // 16696
@@ -5108,7 +5108,7 @@ CPPWRF_HD inline void nssl_2mom_gs(const NsslParams<Real>& P, Work W, int nx, in
           } else {  // 17797
             t2s = (NR(3.72) / ((((NR(1.0e6) * ((rb(mgs) - 7.500e-6))) * rho0(mgs)) * qx(mgs, P.lc))));  // 17803
             qrcnw(mgs) = c_max((xl2p(mgs) / ((t2s * rho0(mgs)))), 0.0e0);  // 17805
-            crcnw(mgs) = c_max(c_min(((NR(3.5e9) * xl2p(mgs)) / t2s), (NR(0.5) * cautn(mgs))), 0.0e0);  // 17806
+            crcnw(mgs) = c_max(c_min_r4first(((NR(3.5e9) * xl2p(mgs)) / t2s), (NR(0.5) * cautn(mgs))), 0.0e0);  // 17806
             if ((((qx(mgs, P.lr) * rho0(mgs)) > (NR(1.2) * xl2p(mgs))) && (cx(mgs, P.lr) > P.cxmin))) {  // 17809
               crcnw(mgs) = ((cx(mgs, P.lr) / qx(mgs, P.lr)) * qrcnw(mgs));  // 17810
             }  // 17841
@@ -5511,7 +5511,7 @@ CPPWRF_HD inline void nssl_2mom_gs(const NsslParams<Real>& P, Work W, int nx, in
           if (((((P.ivhmltsoak > 0) && (qhmlr(mgs) < NR(0.0))) && (P.lvol(P.lh) > 1)) && (xdn(mgs, P.lh) < xdnmx(P.lh)))) {  // 19129
             v1 = ((((NR(1.0) - (xdn(mgs, P.lh) / xdnmx(P.lh)))) * ((vx(mgs, P.lh) + ((rho0(mgs) * qhmlr(mgs)) / xdn(mgs, P.lh))))) / (dtp));  // 19131
             v2 = (-(((NR(1.0) * rho0(mgs)) * qhmlr(mgs)) / xdnmx(P.lh)));  // 19132
-            vhsoak(mgs) = c_min(v1, v2);  // 19134
+            vhsoak(mgs) = c_min(v2, v1);  // 19134
           }  // 19136
         }  // 19138
         if (((P.lhl > 1) && (P.lhlw < 1))) {  // 19141
@@ -5520,7 +5520,7 @@ CPPWRF_HD inline void nssl_2mom_gs(const NsslParams<Real>& P, Work W, int nx, in
             if (((((P.ivhmltsoak > 0) && (qhlmlr(mgs) < NR(0.0))) && (P.lvol(P.lhl) > 1)) && (xdn(mgs, P.lhl) < xdnmx(P.lhl)))) {  // 19159
               v1 = ((((NR(1.0) - (xdn(mgs, P.lhl) / xdnmx(P.lhl)))) * ((vx(mgs, P.lhl) + ((rho0(mgs) * qhlmlr(mgs)) / xdn(mgs, P.lhl))))) / (dtp));  // 19161
               v2 = (-(((NR(1.0) * rho0(mgs)) * qhlmlr(mgs)) / xdnmx(P.lhl)));  // 19162
-              vhlsoak(mgs) = c_min(v1, v2);  // 19164
+              vhlsoak(mgs) = c_min(v2, v1);  // 19164
             }  // 19166
           }  // 19168
         }  // 19169
@@ -5546,7 +5546,7 @@ CPPWRF_HD inline void nssl_2mom_gs(const NsslParams<Real>& P, Work W, int nx, in
         chmlr(mgs) = (((cx(mgs, P.lh) / ((qx(mgs, P.lh) + NR(1.0e-20))))) * qhmlr(mgs));  // 19225
         if (((chmlr(mgs) < NR(0.0)) && (((P.ibinhmlr < 1) || (P.lzh < 1))))) {  // 19260
           if (((xv(mgs, P.lh) > NR(0.0)) && (chmlr(mgs) < NR(0.0)))) {  // 19274
-            tmp = (-((rho0(mgs) * qhmlr(mgs)) / (c_min((xdn(mgs, P.lr) * P.xvmx(P.lr)), (xdn(mgs, P.lh) * xv(mgs, P.lh))))));  // 19280
+            tmp = (-((rho0(mgs) * qhmlr(mgs)) / (c_min((xdn(mgs, P.lh) * xv(mgs, P.lh)), (xdn(mgs, P.lr) * P.xvmx(P.lr))))));  // 19280
             tmp2 = (-((rho0(mgs) * qhmlr(mgs)) / ((xdn(mgs, P.lr) * vr3mm))));  // 19281
             chmlrr(mgs) = (((tmp * ((P.sheddiam0 - xdia(mgs, P.lh, 3)))) / ((P.sheddiam0 - P.sheddiam))) + ((tmp2 * ((xdia(mgs, P.lh, 3) - P.sheddiam))) / ((P.sheddiam0 - P.sheddiam))));  // 19283
             chmlrr(mgs) = (-c_max(tmp, c_min(tmp2, chmlrr(mgs))));  // 19284
@@ -5557,7 +5557,7 @@ CPPWRF_HD inline void nssl_2mom_gs(const NsslParams<Real>& P, Work W, int nx, in
         if (((((P.lhl > 1) && (P.lhlw < 1)) && (!P.mixedphase)) && (qhlmlr(mgs) < NR(0.0)))) {  // 19305
           chlmlr(mgs) = (((cx(mgs, P.lhl) / ((qx(mgs, P.lhl) + NR(1.0e-20))))) * qhlmlr(mgs));  // 19312
           if (((xv(mgs, P.lhl) > NR(0.0)) && (chlmlr(mgs) < NR(0.0)))) {  // 19347
-            tmp = (-((rho0(mgs) * qhlmlr(mgs)) / (c_min((xdn(mgs, P.lr) * P.xvmx(P.lr)), (xdn(mgs, P.lhl) * xv(mgs, P.lhl))))));  // 19351
+            tmp = (-((rho0(mgs) * qhlmlr(mgs)) / (c_min((xdn(mgs, P.lhl) * xv(mgs, P.lhl)), (xdn(mgs, P.lr) * P.xvmx(P.lr))))));  // 19351
             tmp2 = (-((rho0(mgs) * qhlmlr(mgs)) / ((xdn(mgs, P.lr) * vr3mm))));  // 19352
             chlmlrr(mgs) = (((tmp * ((NR(20.0e-3) - xdia(mgs, P.lhl, 3)))) / ((NR(20.0e-3) - P.sheddiam))) + ((tmp2 * ((xdia(mgs, P.lhl, 3) - P.sheddiam))) / ((NR(20.0e-3) - P.sheddiam))));  // 19353
             chlmlrr(mgs) = (-c_max(tmp, c_min(tmp2, chlmlrr(mgs))));  // 19354
@@ -5890,7 +5890,7 @@ CPPWRF_HD inline void nssl_2mom_gs(const NsslParams<Real>& P, Work W, int nx, in
           if ((xdn(mgs, P.lh) < xdnmx(P.lh))) {  // 20405
             v1 = ((((NR(1.0) - (xdn(mgs, P.lh) / xdnmx(P.lh)))) * vx(mgs, P.lh)) / (dtp));  // 20408
             v2 = ((rho0(mgs) * qhwet(mgs)) / xdnmx(P.lh));  // 20410
-            vhsoak(mgs) = c_min(v1, v2);  // 20412
+            vhsoak(mgs) = c_min(v2, v1);  // 20412
           }  // 20415
           vhshdr(mgs) = c_min(((((rho0(mgs) * qhwet(mgs)) / xdnmx(P.lh)) - vhacw(mgs)) - vhacr(mgs)), NR(0.0));  // 20419
         }  // 20424
@@ -5996,7 +5996,7 @@ CPPWRF_HD inline void nssl_2mom_gs(const NsslParams<Real>& P, Work W, int nx, in
                 denominvdp = (1.0e0 / ((felf(mgs) + (fcw(mgs) * temcg(mgs)))));  // 20673
                 h1 = (((-(ftka(mgs) * temcg(mgs))) - (((felv(mgs) * fwvdf(mgs)) * rho0(mgs)) * ((qx(mgs, P.lv) - qvs0)))));  // 20676
                 h2 = ((((ehi(mgs) * qx(mgs, P.li)) * rho0(mgs)) * fci(mgs)) * temcg(mgs));  // 20677
-                h3 = (c_max(P.dwehwmin, ehw(mgs)) * qx(mgs, P.lc));  // 20678
+                h3 = (c_max(ehw(mgs), P.dwehwmin) * qx(mgs, P.lc));  // 20678
                 h4 = (ehr(mgs) * qx(mgs, P.lr));  // 20679
                 for (n = 1; n <= 10; ++n) {  // 20681
                   d = c_max(d, NR(1.0e-4));  // 20682
@@ -6035,7 +6035,7 @@ CPPWRF_HD inline void nssl_2mom_gs(const NsslParams<Real>& P, Work W, int nx, in
                   } else {  // 20762
                     dh0 = NR(1.0e30);  // 20763
                   }  // 20764
-                  dg0(mgs) = c_min(dh0, (P.dg0thresh + NR(0.0001)));  // 20765
+                  dg0(mgs) = c_min((P.dg0thresh + NR(0.0001)), dh0);  // 20765
                 }  // 20766
                 if (((xdia(mgs, P.lh, 3) / dh0) > NR(0.1))) {  // 20771
                   tmp = (((qhacw(mgs) + qhacr(mgs)) + qhaci(mgs)) + qhacs(mgs));  // 20773
@@ -6938,7 +6938,7 @@ CPPWRF_HD inline void nssl_2mom_gs(const NsslParams<Real>& P, Work W, int nx, in
                       xvbarmax = (xvbarmax * c_max(NR(1.0), (NR(100.0) / c_min(NR(100.0), xdn(mgs, P.ls)))));  // 24556
                     }  // 24557
                     if (((xv(mgs, il) < P.xvmn(il)) || (xv(mgs, il) > xvbarmax))) {  // 24559
-                      xv(mgs, il) = c_min(xvbarmax, xv(mgs, il));  // 24560
+                      xv(mgs, il) = c_min(xv(mgs, il), xvbarmax);  // 24560
                       xv(mgs, il) = c_max(P.xvmn(il), xv(mgs, il));  // 24561
                       cx(mgs, il) = ((rho0(mgs) * qx(mgs, il)) / ((xv(mgs, il) * xdn(mgs, il))));  // 24562
                     }  // 24563
@@ -7857,7 +7857,7 @@ CPPWRF_HD inline void nucond(const NsslParams<Real>& P, Work W, int nx, int ny, 
           cnuctmp = cnuc(mgs);  // 11206
           if (((dcloud > P.qxmin(P.lc)) && (wvel(mgs) > NR(0.0)))) {  // 11212
             cn(mgs) = ((P.ccne0 * pow(cnuctmp, ((NR(2.0) / ((NR(2.0) + P.cck)))))) * pow(wvel(mgs), P.cnexp));  // 11214
-            cn(mgs) = c_min(((P.cwccn * rho0(mgs)) / P.rho00), c_max(cn(mgs), ((rho0(mgs) * qx(mgs, P.lc)) / (((xdn(mgs, P.lc) * (((NR(4.0) * P.pi) / NR(3.0)))) * NSSL_R4(0x249392EEu, 0x3C92725DD1D243ABull))))));  // 11225
+            cn(mgs) = c_min(c_max(cn(mgs), ((rho0(mgs) * qx(mgs, P.lc)) / (((xdn(mgs, P.lc) * (((NR(4.0) * P.pi) / NR(3.0)))) * NSSL_R4(0x249392EEu, 0x3C92725DD1D243ABull))))), ((P.cwccn * rho0(mgs)) / P.rho00));  // 11225
           } else {  // 11228
             cn(mgs) = NR(0.0);  // 11229
             dcloud = NR(0.0);  // 11230
@@ -8265,7 +8265,7 @@ CPPWRF_HD inline void smallvalues(const NsslParams<Real>& P, Work W, int nx, int
             } else {  // 12220
               hwdn = P.xdn0(P.lhl);  // 12221
             }  // 12222
-            hwdn = c_max(P.xdnmn(P.lhl), hwdn);  // 12223
+            hwdn = c_max(hwdn, P.xdnmn(P.lhl));  // 12223
           } else {  // 12224
             hwdn = P.xdn0(P.lhl);  // 12225
           }  // 12226
@@ -8274,7 +8274,7 @@ CPPWRF_HD inline void smallvalues(const NsslParams<Real>& P, Work W, int nx, int
             xvol = ((dn(ix, jy, kz) * an(ix, jy, kz, P.lhl)) / ((hwdn * an(ix, jy, kz, P.lnhl))));  // 12230
             chw = an(ix, jy, kz, P.lnhl);  // 12231
             if (((xvol < P.xvmn(P.lhl)) || (xvol > P.xvmx(P.lhl)))) {  // 12233
-              xvol = c_min(P.xvmx(P.lhl), c_max(P.xvmn(P.lhl), xvol));  // 12234
+              xvol = c_min(c_max(P.xvmn(P.lhl), xvol), P.xvmx(P.lhl));  // 12234
               chw = ((dn(ix, jy, kz) * an(ix, jy, kz, P.lhl)) / ((xvol * hwdn)));  // 12235
               an(ix, jy, kz, P.lnhl) = chw;  // 12236
             }  // 12237
@@ -8322,7 +8322,7 @@ CPPWRF_HD inline void smallvalues(const NsslParams<Real>& P, Work W, int nx, int
           xvol = ((dn(ix, jy, kz) * an(ix, jy, kz, P.lh)) / ((hwdn * an(ix, jy, kz, P.lnh))));  // 12388
           chw = an(ix, jy, kz, P.lnh);  // 12389
           if (((xvol < P.xvmn(P.lh)) || (xvol > P.xvmx(P.lh)))) {  // 12391
-            xvol = c_min(P.xvmx(P.lh), c_max(P.xvmn(P.lh), xvol));  // 12392
+            xvol = c_min(c_max(P.xvmn(P.lh), xvol), P.xvmx(P.lh));  // 12392
             chw = ((dn(ix, jy, kz) * an(ix, jy, kz, P.lh)) / ((xvol * hwdn)));  // 12393
             an(ix, jy, kz, P.lnh) = chw;  // 12394
           }  // 12395
@@ -8354,7 +8354,7 @@ CPPWRF_HD inline void smallvalues(const NsslParams<Real>& P, Work W, int nx, int
         if ((an(ix, jy, kz, P.lvs) > NR(0.0))) {  // 12472
           tmp = ((dn(ix, jy, kz) * an(ix, jy, kz, P.ls)) / an(ix, jy, kz, P.lvs));  // 12473
           if (((tmp > P.xdnmx(P.ls)) || (tmp < P.xdnmn(P.ls)))) {  // 12474
-            tmp = c_min(P.xdnmx(P.ls), c_max(P.xdnmn(P.ls), tmp));  // 12475
+            tmp = c_min(c_max(tmp, P.xdnmn(P.ls)), P.xdnmx(P.ls));  // 12475
             an(ix, jy, kz, P.lvs) = ((dn(ix, jy, kz) * an(ix, jy, kz, P.ls)) / tmp);  // 12476
           }  // 12477
         } else {  // 12478
@@ -8739,7 +8739,7 @@ CPPWRF_HD inline void radardd02(const NsslParams<Real>& P, Work W, int nx, int n
           if ((P.lvh > 1)) {  // 9257
             if ((an(ix, jy, kz, P.lvh) > NR(0.0))) {  // 9258
               hwdn = ((db(ix, jy, kz) * an(ix, jy, kz, P.lh)) / an(ix, jy, kz, P.lvh));  // 9259
-              hwdn = c_min(NR(900.0), c_max(P.hdnmn, hwdn));  // 9260
+              hwdn = c_min(NR(900.0), c_max(hwdn, P.hdnmn));  // 9260
             } else {  // 9261
               hwdn = NR(500.0);  // 9262
             }  // 9263
@@ -8749,7 +8749,7 @@ CPPWRF_HD inline void radardd02(const NsslParams<Real>& P, Work W, int nx, int n
           if ((ipconc >= 5)) {  // 9268
             xvh = ((db(ix, jy, kz) * an(ix, jy, kz, P.lh)) / ((hwdn * c_max(NR(1.0e-3), an(ix, jy, kz, P.lnh)))));  // 9270
             if (((xvh < P.xvhmn) || (xvh > P.xvhmx))) {  // 9272
-              xvh = c_min(P.xvhmx, c_max(P.xvhmn, xvh));  // 9273
+              xvh = c_min(c_max(xvh, P.xvhmn), P.xvhmx);  // 9273
               chw = ((db(ix, jy, kz) * an(ix, jy, kz, P.lh)) / ((xvh * hwdn)));  // 9274
             }  // 9275
             hwdia = pow(((xvh * cwc0)), ((NR(1.0) / NR(3.0))));  // 9277
@@ -8828,7 +8828,7 @@ CPPWRF_HD inline void radardd02(const NsslParams<Real>& P, Work W, int nx, int n
               if ((chw > NR(0.0))) {  // 9437
                 xvh = ((db(ix, jy, kz) * an(ix, jy, kz, P.lh)) / ((hwdn * c_max(NR(1.0e-3), chw))));  // 9438
                 if (((xvh < P.xvhmn) || (xvh > P.xvhmx))) {  // 9439
-                  xvh = c_min(P.xvhmx, c_max(P.xvhmn, xvh));  // 9440
+                  xvh = c_min(c_max(xvh, P.xvhmn), P.xvhmx);  // 9440
                   chw = ((db(ix, jy, kz) * an(ix, jy, kz, P.lh)) / ((xvh * hwdn)));  // 9441
                 }  // 9442
                 qh = an(ix, jy, kz, P.lh);  // 9444
@@ -8876,7 +8876,7 @@ CPPWRF_HD inline void radardd02(const NsslParams<Real>& P, Work W, int nx, int n
               if ((chl > NR(0.0))) {  // 9549
                 xvhl = ((db(ix, jy, kz) * an(ix, jy, kz, P.lhl)) / ((hldn * c_max(NR(1.0e-9), an(ix, jy, kz, P.lnhl)))));  // 9550
                 if (((xvhl < P.xvhlmn) || (xvhl > P.xvhlmx))) {  // 9552
-                  xvhl = c_min(P.xvhlmx, c_max(P.xvhlmn, xvhl));  // 9553
+                  xvhl = c_min(c_max(P.xvhlmn, xvhl), P.xvhlmx);  // 9553
                   chl = ((db(ix, jy, kz) * an(ix, jy, kz, P.lhl)) / ((xvhl * hldn)));  // 9554
                 }  // 9556
                 g1 = (((((NR(6.0) + P.alphahl)) * ((NR(5.0) + P.alphahl))) * ((NR(4.0) + P.alphahl))) / (((((NR(3.0) + P.alphahl)) * ((NR(2.0) + P.alphahl))) * ((NR(1.0) + P.alphahl)))));  // 9574
@@ -9293,7 +9293,7 @@ CPPWRF_HD inline void hailmaxd(const NsslParams<Real>& P, Work W, Real dtp, int 
             maxdia = (ratio * diam1);  // 4301
           }  // 4302
           if ((kz == kzb)) {  // 4304
-            hailmaxk1(ix, jy) = c_max(maxdia, hailmaxk1(ix, jy));  // 4305
+            hailmaxk1(ix, jy) = c_max(hailmaxk1(ix, jy), maxdia);  // 4305
           }  // 4313
           hailmax1d(ix, jy) = c_max(maxdia, hailmax1d(ix, jy));  // 4315
         }  // 4319
@@ -9333,7 +9333,7 @@ CPPWRF_HD inline void hailmaxd(const NsslParams<Real>& P, Work W, Real dtp, int 
             maxdia = (ratio * diam1);  // 4372
           }  // 4373
           if ((kz == kzb)) {  // 4375
-            hailmaxk1(ix, jy) = c_max(maxdia, hailmaxk1(ix, jy));  // 4376
+            hailmaxk1(ix, jy) = c_max(hailmaxk1(ix, jy), maxdia);  // 4376
           }  // 4384
           hailmax1d(ix, jy) = c_max(maxdia, hailmax1d(ix, jy));  // 4386
         }  // 4390

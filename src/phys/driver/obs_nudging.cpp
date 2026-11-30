@@ -204,8 +204,8 @@ struct KObsVih {
     real ht1, ht2;
     if (fullr >= real(0.0)) ht1 = fullr;
     else ht1 = pblh(i, j) - (fullr + real(5000.));
-    ht1 = fmaxr(v.fullmin, ht1);
-    if (rampr >= real(0.0)) ht2 = ht1 + fmaxr(v.rampmin, rampr);
+    ht1 = fmaxr(ht1, v.fullmin);
+    if (rampr >= real(0.0)) ht2 = ht1 + fmaxr(rampr, v.rampmin);
     else ht2 = fmaxr(ht1 + v.rampmin, pblh(i, j) - (rampr + real(5000.)));
     ht1 = fminr(ht1, v.hmax - v.rampmin);
     ht2 = fminr(ht2, v.hmax);

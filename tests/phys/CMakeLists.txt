@@ -117,6 +117,7 @@ endforeach()
 # ctest entries (label diff). Schemes with CMake drivers get this build directory; the others (MYJ, Noah ice,
 # Noah-MP, MYNN, BMJ, MSKF, Grell-3D, SLUCM) build their drivers in their own work directory.
 set(PHYS_BIN ${CMAKE_CURRENT_BINARY_DIR})
+set(PHYS_NEGZERO_MIX wsm6 wsm35 nssl cu_g3 lsm_noahmp bl_mynn sf_mynn bl_qnse sf_urban lsm_ruc)
 foreach(t "kessler;mp_kessler;${PHYS_BIN}"
           "wsm6;mp_wsm6;${PHYS_BIN}"
           "radar;mp_radar;${PHYS_BIN}"
@@ -154,7 +155,20 @@ foreach(t "kessler;mp_kessler;${PHYS_BIN}"
   # CPPWRF_LIBMVEC_VENDOR: WRF's side links the vector functions of the same vendor (tests/phys/wrf_fortran.sh)
   set_tests_properties(test_phys_${name} PROPERTIES LABELS diff SKIP_RETURN_CODE 77
                        ENVIRONMENT "CPPWRF_LIBMVEC_VENDOR=${CPPWRF_LIBMVEC_VENDOR}")
+  # The same comparison with each zero of the generated inputs given a sign of its own (tests/phys/negzero,
+  # CPPWRF_NEGZERO=mix): opposite zeros meet in the scheme's MIN / MAX of two variables, whose tie side is the
+  # operand order of WRF's optimized code (tools/varmax.py)
+  if(name IN_LIST PHYS_NEGZERO_MIX)
+    add_test(NAME test_phys_${name}_negzero COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/${dir}/run_test.sh ${work}
+             WORKING_DIRECTORY ${PHYS_BIN})
+    set_tests_properties(test_phys_${name}_negzero PROPERTIES LABELS diff SKIP_RETURN_CODE 77
+                         ENVIRONMENT "CPPWRF_LIBMVEC_VENDOR=${CPPWRF_LIBMVEC_VENDOR};CPPWRF_NEGZERO=mix;PYTHONPATH=${CPPWRF_ROOT}/tests/phys/negzero"
+                         RESOURCE_LOCK phys_${name}_dir)
+    set_tests_properties(test_phys_${name} PROPERTIES RESOURCE_LOCK phys_${name}_dir)
+  endif()
 endforeach()
 # the QNSE, EDKF and lake drivers build with the parent's -march choice (CPPWRF_NATIVE)
 set_tests_properties(test_phys_bl_qnse test_phys_bl_mfshconv test_phys_sf_lake PROPERTIES ENVIRONMENT
                      "CPPWRF_TEST_MARCH=${CPPWRF_TEST_MARCH};CPPWRF_LIBMVEC_VENDOR=${CPPWRF_LIBMVEC_VENDOR}")
+set_tests_properties(test_phys_bl_qnse_negzero PROPERTIES ENVIRONMENT
+                     "CPPWRF_TEST_MARCH=${CPPWRF_TEST_MARCH};CPPWRF_LIBMVEC_VENDOR=${CPPWRF_LIBMVEC_VENDOR};CPPWRF_NEGZERO=mix;PYTHONPATH=${CPPWRF_ROOT}/tests/phys/negzero")

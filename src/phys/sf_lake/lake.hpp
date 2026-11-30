@@ -260,7 +260,7 @@ CPPWRF_HD inline void phase_change(LakeColumn& col, r8* cv, r8* cv_lake, r8& qfl
     if (j >= snl + 1) imelt[j + 4] = 0;
   if (snl == 0 && col.h2osno > 0. && t_lake[1] > tfrz) {
     const r8 heatavail = (t_lake[1] - tfrz) * cv_lake[1];
-    const r8 melt = c_min(col.h2osno, heatavail / hfus);
+    const r8 melt = c_min(heatavail / hfus, col.h2osno);
     const r8 heatrem = c_max(heatavail - melt * hfus, 0.);
     t_lake[1] = tfrz + heatrem / (cv_lake[1]);
     col.snowdp = col.snowdp * (1. - melt / col.h2osno);
@@ -1090,7 +1090,7 @@ CPPWRF_HD inline void shal_lake_hydrology(LakeColumn& col, const LakeSoil& so, r
     }
   } else {
     if (qflx_evap_soi >= 0.) {
-      qflx_sub_snow = c_min(qflx_evap_soi, col.h2osno / dtime);
+      qflx_sub_snow = c_min(col.h2osno / dtime, qflx_evap_soi);
       qflx_evap_grnd = qflx_evap_soi - qflx_sub_snow;
     } else {
       if (col.t_grnd < tfrz - 0.1) {

@@ -426,6 +426,19 @@ CPPWRF_HD inline T c_max(T a, T b) {
   return (a > b) ? a : b;
 #endif
 }
+// MIN / MAX whose tie side differs between WRF's real*8 and real*4 builds (gfortran's register allocation puts the
+// operands of maxsd / minsd in another order; tools/varmax.py reads it from the final RTL of each build): b on a tie
+// (or a NaN) in FP64, a in FP32
+template <class T>
+CPPWRF_HD inline T c_min_r4first(T a, T b) {
+  if constexpr (sizeof(T) == sizeof(float)) return c_min(b, a);
+  else return c_min(a, b);
+}
+template <class T>
+CPPWRF_HD inline T c_max_r4first(T a, T b) {
+  if constexpr (sizeof(T) == sizeof(float)) return c_max(b, a);
+  else return c_max(a, b);
+}
 
 // ---- WRF's vectorised libm ----
 // WRF (gfortran -O2 -ftree-vectorize on x86-64) computes exp/log/pow/sin/... inside vectorised loops

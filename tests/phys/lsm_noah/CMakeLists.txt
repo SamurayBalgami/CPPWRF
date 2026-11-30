@@ -87,5 +87,13 @@ add_test(
 )
 set_tests_properties(test_phys_noah_negzero PROPERTIES LABELS diff SKIP_RETURN_CODE 77
                      ENVIRONMENT "CPPWRF_LIBMVEC_VENDOR=${CPPWRF_LIBMVEC_VENDOR};CPPWRF_NEGZERO=1;PYTHONPATH=${CPPWRF_ROOT}/tests/phys/negzero")
-# both write their inputs and outputs in this directory
-set_tests_properties(test_phys_noah test_phys_noah_negzero PROPERTIES RESOURCE_LOCK lsm_noah_dir)
+# and with each zero's sign drawn (CPPWRF_NEGZERO=mix: opposite zeros meet in the MIN / MAX of two variables)
+add_test(
+  NAME test_phys_noah_negzero_mix
+  COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/run_test.sh ${CMAKE_CURRENT_BINARY_DIR}
+  WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+)
+set_tests_properties(test_phys_noah_negzero_mix PROPERTIES LABELS diff SKIP_RETURN_CODE 77
+                     ENVIRONMENT "CPPWRF_LIBMVEC_VENDOR=${CPPWRF_LIBMVEC_VENDOR};CPPWRF_NEGZERO=mix;PYTHONPATH=${CPPWRF_ROOT}/tests/phys/negzero")
+# all write their inputs and outputs in this directory
+set_tests_properties(test_phys_noah test_phys_noah_negzero test_phys_noah_negzero_mix PROPERTIES RESOURCE_LOCK lsm_noah_dir)

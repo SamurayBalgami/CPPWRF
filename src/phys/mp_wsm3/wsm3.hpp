@@ -251,7 +251,7 @@ struct Wsm3Kernel {
             const Real xni0 = Real(1.e3) * libm::exp(Real(0.1) * supcol);
             const Real roqi0 = Real(4.92e-11) * libm::exp(libm::log(xni0) * (Real(1.33)));
             pgen[k] = c_max((roqi0 / dn[k] - c_max(qc1[k], Real(0.))) / dtcld, Real(0.));
-            pgen[k] = c_min(c_min(pgen[k], satdt), supice);
+            pgen[k] = c_min(supice, c_min(pgen[k], satdt));
           }
           if (qc1[k] > Real(0.)) {  // paut: conversion (aggregation) of ice to snow
             const Real qimax = c.roqimax / dn[k];

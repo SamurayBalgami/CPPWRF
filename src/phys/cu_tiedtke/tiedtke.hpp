@@ -418,7 +418,7 @@ CPPWRF_HD inline void cuasc_new(const TdConst<T>& c, int klev, ColCPtr<T> ptenh,
     if (loflag) {
       if (jk < kcbot) {
         const T zmftest = pmfu[jk + 1] + zdmfen - zdmfde;
-        const T zmfmax = c_min(zmftest, (paph[jk] - paph[jk - 1]) * zcons2);
+        const T zmfmax = c_min((paph[jk] - paph[jk - 1]) * zcons2, zmftest);
         zdmfen = c_max(zdmfen - c_max(zmftest - zmfmax, T(0.)), T(0.));
       }
       zdmfde = c_min(zdmfde, T(0.75) * pmfu[jk + 1]);
@@ -427,7 +427,7 @@ CPPWRF_HD inline void cuasc_new(const TdConst<T>& c, int klev, ColCPtr<T> ptenh,
         const T zdprho = (pgeoh[jk] - pgeoh[jk + 1]) * c.zrg;
         zoentr[jk] = zoentr[jk] * zdprho * pmfu[jk + 1];
         const T zmftest = pmfu[jk] + zoentr[jk] - zodetr[jk];
-        const T zmfmax = c_min(zmftest, (paph[jk] - paph[jk - 1]) * zcons2);
+        const T zmfmax = c_min((paph[jk] - paph[jk - 1]) * zcons2, zmftest);
         zoentr[jk] = c_max(zoentr[jk] - c_max(zmftest - zmfmax, T(0.)), T(0.));
       }
       // limit organized detrainment to not allowing for too deep clouds
@@ -504,7 +504,7 @@ CPPWRF_HD inline void cuasc_new(const TdConst<T>& c, int klev, ColCPtr<T> ptenh,
         }
         const T zdmfeu = zdmfen + zz * zdmfde;
         T zdmfdu = zdmfde + zz * zdmfde;
-        zdmfdu = c_min(zdmfdu, T(0.75) * pmfu[jk + 1]);
+        zdmfdu = c_min(T(0.75) * pmfu[jk + 1], zdmfdu);
         zmfuu = zmfuu + zdmfeu * puen[jk] - zdmfdu * puu[jk + 1];
         zmfuv = zmfuv + zdmfeu * pven[jk] - zdmfdu * pvu[jk + 1];
         if (pmfu[jk] > T(0.)) {
@@ -718,7 +718,7 @@ CPPWRF_HD inline void cuflx(const TdConst<T>& c, int klev, ColCPtr<T> pqen, ColC
         prfl = prfl + pdmfup[jk] + pdmfdp[jk];
         if (psfl > T(0.) && pten[jk] > ztmelp2) {
           const T zfac = zcons1 * (paph[jk + 1] - paph[jk]);
-          const T zsnmlt = c_min(psfl, zfac * (pten[jk] - ztmelp2));
+          const T zsnmlt = c_min(zfac * (pten[jk] - ztmelp2), psfl);
           pdpmel[jk] = zsnmlt;
           psfl = psfl - zsnmlt;
           prfl = prfl + zsnmlt;

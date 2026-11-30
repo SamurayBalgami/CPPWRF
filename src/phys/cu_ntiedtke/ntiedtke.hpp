@@ -618,7 +618,7 @@ CPPWRF_HD inline void cuascn(const NtConst<T>& c, int klev, ColPtr<T> ptenh, Col
         pmfuq[jk + 1] = pmfuq[jk + 1] * zfac;
         pmfub = zmfmax;
       }
-      pmfub = fmin_x86(pmfub, zmfmax);
+      pmfub = fmin_x86(zmfmax, pmfub);
     }
     if (is > 0) llo3 = true;
     cuentrn(c, jk, kcbot, ldcum, llo3, pgeoh, pmfu, zdmfen, zdmfde);
@@ -778,7 +778,7 @@ CPPWRF_HD inline void cuascn(const NtConst<T>& c, int klev, ColPtr<T> ptenh, Col
           else zd = zzco * zdfi;
           const T zint = libm::exp(-zd);
           T zlnew = zluold * zint + zc / zd * (T(1.) - zint);
-          zlnew = fmax_x86_k(T(0.), fmin_x86(plu[jk], zlnew));
+          zlnew = fmax_x86_k(T(0.), fmin_x86(zlnew, plu[jk]));
           zlnew = fmin_x86(z_cldmax, zlnew);
           zprecip = fmax_x86_k(T(0.), zluold + zc - zlnew);
           pdmfup[jk] = zprecip * pmfu[jk];
@@ -1037,7 +1037,7 @@ CPPWRF_HD inline void cuflxn(const NtConst<T>& c, int klev, T ztmst, ColCPtr<T> 
       if (pmflxs[jk] > T(0.) && pten[jk] > tmelt) {
         const T zcons1 = zcons1a * (T(1.) + T(0.5) * (pten[jk] - tmelt));
         const T zfac = zcons1 * (paph[jk + 1] - paph[jk]);
-        const T zsnmlt = fmin_x86(pmflxs[jk], zfac * (pten[jk] - tmelt));
+        const T zsnmlt = fmin_x86(zfac * (pten[jk] - tmelt), pmflxs[jk]);
         pdpmel[jk] = zsnmlt;
         pqsen[jk] = foeewm(c, pten[jk] - zsnmlt / zfac) / pap[jk];
       }

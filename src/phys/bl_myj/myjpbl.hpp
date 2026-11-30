@@ -367,7 +367,7 @@ CPPWRF_HD inline void prodq2(
       real rhsp1 = (arhs * eloq51 + brhs * eloq31 + crhs * eloq11) * rden1 * rden1;
 
       real eloq12 = eloq11 + (dloq1 - eloq11) * libm::exp(rhsp1 * dtturbl);
-      eloq12 = c_max(eloq12, EPS1);
+      eloq12 = c_max(EPS1, eloq12);
 
       real eloq22 = eloq12 * eloq12;
       real eloq32 = eloq22 * eloq12;

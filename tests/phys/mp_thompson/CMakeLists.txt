@@ -119,3 +119,15 @@ add_test(
 # CPPWRF_LIBMVEC_VENDOR: WRF's side links the vector functions of the same vendor (tests/phys/wrf_fortran.sh)
 set_tests_properties(test_phys_mp_thompson PROPERTIES LABELS diff SKIP_RETURN_CODE 77
                      ENVIRONMENT "CPPWRF_LIBMVEC_VENDOR=${CPPWRF_LIBMVEC_VENDOR}")
+# The same comparison with each zero of the generated inputs given a sign of its own (tests/phys/negzero,
+# CPPWRF_NEGZERO=mix): a RAINNC / SNOWNC / GRAUPELNC of -0.0 in a column without microphysics becomes +0.0 as in
+# mp_gt_driver (RAINNC + 0 after the early return)
+add_test(
+  NAME test_phys_mp_thompson_negzero
+  COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/run_test.sh ${CMAKE_CURRENT_BINARY_DIR}
+  WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+)
+set_tests_properties(test_phys_mp_thompson_negzero PROPERTIES LABELS diff SKIP_RETURN_CODE 77
+                     ENVIRONMENT "CPPWRF_LIBMVEC_VENDOR=${CPPWRF_LIBMVEC_VENDOR};CPPWRF_NEGZERO=mix;PYTHONPATH=${CPPWRF_ROOT}/tests/phys/negzero"
+                     RESOURCE_LOCK mp_thompson_dir)
+set_tests_properties(test_phys_mp_thompson PROPERTIES RESOURCE_LOCK mp_thompson_dir)

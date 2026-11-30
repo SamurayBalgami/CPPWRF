@@ -22,7 +22,8 @@ import re
 import sys
 
 # the helpers and the operand each returns on a tie (1: the first, 2: the second); fmax_x86_k(k, x) passes k second
-SECOND = {'c_max', 'c_min', 'fmaxr', 'fminr', 'fmax_x86', 'fmin_x86', 'sel_gt', 'sel_lt'}
+SECOND = {'c_max', 'c_min', 'fmaxr', 'fminr', 'fmax_x86', 'fmin_x86', 'sel_gt', 'sel_lt', 'c_max_r4first',
+          'c_min_r4first'}  # c_m*_r4first: the second in FP64 (tools/varmax.py)
 FIRST = {'std::max', 'std::min', 'max', 'min', 'CPPWRF_STD_MAX', 'CPPWRF_STD_MIN', 'std_max', 'std_min', 'fmax_',
          'fmin_', 'fmax_x86_k', 'fmin_x86_k'}
 LIBM = {'std::fmax', 'std::fmin', 'fmax', 'fmin', 'fmaxf', 'fminf', '::fmax', '::fmin'}

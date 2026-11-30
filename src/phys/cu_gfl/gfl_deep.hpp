@@ -520,11 +520,11 @@ CPPWRF_HOST_DEVICE inline void neg_check(bool is_shallow_or_mid, real dt,
     real qmem = (outt[k] + st[k]) * R(86400.0);
     if (qmem > thresh) {
       real qmem2 = thresh / qmem;
-      qmemf = min(qmemf, qmem2);
+      qmemf = min(qmem2, qmemf);
     }
     if (qmem < R(-0.5) * thresh * names) {
       real qmem2 = R(-0.5) * names * thresh / qmem;
-      qmemf = min(qmemf, qmem2);
+      qmemf = min(qmem2, qmemf);
     }
   }
   for (int k = 1; k <= ktop; ++k) {
@@ -549,7 +549,7 @@ CPPWRF_HOST_DEVICE inline void neg_check(bool is_shallow_or_mid, real dt,
       if (qtest < thresh) {
         real qmem1 = abs(outq[k] + sq[k]);
         real qmem2 = abs((thresh - q[k]) / dt);
-        qmemf = min(qmemf, qmem2 / qmem1);
+        qmemf = min(qmem2 / qmem1, qmemf);
         qmemf = max(R(0.0), qmemf);
       }
     }

@@ -299,7 +299,7 @@ CPPWRF_HD inline void PhenologyMain(NoahmpType& noahmp) {
   CanopyFracSnowBury = ThicknessCanBury / CPPWRF_STD_MAX(real(1.0e-06), (HeightCanopyTop - HeightCanopyBot));
   if ((HeightCanopyTop > real(0.0)) && (HeightCanopyTop <= real(1.0))) {
     SnowDepthVegBury   = HeightCanopyTop * rexp(-CPPWRF_STD_MIN(SnowDepth, real(10.0)) / real(0.2));
-    CanopyFracSnowBury = CPPWRF_STD_MIN(SnowDepth, SnowDepthVegBury) / SnowDepthVegBury;
+    CanopyFracSnowBury = CPPWRF_STD_MIN(SnowDepthVegBury, SnowDepth) / SnowDepthVegBury;
   }
 
   LeafAreaIndEff = LeafAreaIndex * (real(1.0) - CanopyFracSnowBury);
@@ -470,7 +470,7 @@ CPPWRF_HD inline void CanopyWaterIntercept(NoahmpType& noahmp) {
     IceDripFacTemp      = CPPWRF_STD_MAX(real(0.0), (TemperatureCanopy - real(270.15)) / real(1.87e5));
     IceDripFacWind      = std::sqrt(rpow2c(WindEastwardRefHeight) + rpow2c(WindNorthwardRefHeight)) / real(1.56e5);
     CanopySnowDrip      = CPPWRF_STD_MAX(real(0.0), CanopyIce) * (IceDripFacWind + IceDripFacTemp);
-    CanopySnowDrip      = CPPWRF_STD_MIN(CanopyIce / MainTimeStep + InterceptCanopySnow, CanopySnowDrip);
+    CanopySnowDrip      = CPPWRF_STD_MIN(CanopySnowDrip, CanopyIce / MainTimeStep + InterceptCanopySnow);
     DripCanopySnow      = (VegFrac * SnowfallRefHeight - InterceptCanopySnow) + CanopySnowDrip;
     ThroughfallSnow     = (real(1.0) - VegFrac) * SnowfallRefHeight;
     CanopyIce           = CPPWRF_STD_MAX(real(0.0), CanopyIce + (InterceptCanopySnow - CanopySnowDrip) * MainTimeStep);
@@ -1520,7 +1520,7 @@ CPPWRF_HD inline void RunoffSurfaceFreeDrain(NoahmpType& noahmp, real TimeStep) 
 
     SoilDiffusivityConductivityOpt2(noahmp, SoilWatDiffusivity, SoilWatConductivity, SoilLiqWater(1), SoilIceMax, 1);
 
-    InfilRateMax = CPPWRF_STD_MAX(InfilRateMax, SoilWatConductivity);
+    InfilRateMax = CPPWRF_STD_MAX(SoilWatConductivity, InfilRateMax);
     InfilRateMax = CPPWRF_STD_MIN(InfilRateMax, WaterInSfc / TimeStep);
 
     RunoffSurface = CPPWRF_STD_MAX(real(0.0), SoilSfcInflowMean - InfilRateMax);
@@ -1699,8 +1699,8 @@ CPPWRF_HD inline void RunoffSurfaceXinAnJiang(NoahmpType& noahmp, real TimeStep)
     SoilWaterFreeMax = SoilWaterFreeMax +
                        (SoilMoistureSat(LoopInd) - SoilMoistureFieldCap(LoopInd)) * (real(-1.0)) * DepthSoilLayer(LoopInd);
   }
-  SoilWaterTmp  = CPPWRF_STD_MIN(SoilWaterTmp, SoilWaterMax);
-  SoilWaterFree = CPPWRF_STD_MIN(SoilWaterFree, SoilWaterFreeMax);
+  SoilWaterTmp  = CPPWRF_STD_MIN(SoilWaterMax, SoilWaterTmp);
+  SoilWaterFree = CPPWRF_STD_MIN(SoilWaterFreeMax, SoilWaterFree);
 
   RunoffSfcImp = SoilImpervFrac(1) * SoilSfcInflowMean * TimeStep;
 

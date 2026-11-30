@@ -298,7 +298,7 @@ struct LinKernel {
     for (int k = 0; k < kte; ++k) {
       qlz[k] = fmax_(Real(0.0), qlz[k]);
       qiz[k] = fmax_(Real(0.0), qiz[k]);
-      qvz[k] = fmax_(qvmin, qvz[k]);
+      qvz[k] = fmax_(qvz[k], qvmin);
       qsz[k] = fmax_(Real(0.0), qsz[k]);
       qrz[k] = fmax_(Real(0.0), qrz[k]);
       qgz[k] = fmax_(Real(0.0), qgz[k]);
@@ -470,7 +470,7 @@ struct LinKernel {
           tmp2 = (save1 + save2 * qlz[k]);
           const Real xni50mx = qlzodt / tmp2;
           Real xni50 = qiz[k] * (Real(1.0) - libm::exp(-dtb * odtberg)) / Real(P::xmi50);
-          xni50 = fmin_(xni50, xni50mx);
+          xni50 = fmin_(xni50mx, xni50);
           tmp3 = odtb * tmp2 / save2 * (Real(1.0) - libm::exp(-save2 * xni50 * dtb));
           psfw = fmin_(tmp3, qlzodt);
           tmp1 = xni50 * Real(P::xmi50) - psfw;
@@ -509,7 +509,7 @@ struct LinKernel {
             pssub = fmin_(Real(0.), fmax_(tmp2, -qszodt));
             psdep = Real(0.0);
           } else {
-            psdep = fmin_(tmp2, tmp3);
+            psdep = c_min_r4first(tmp3, tmp2);
             pssub = Real(0.0);
           }
           if (qrz[k] > Real(0.0)) {

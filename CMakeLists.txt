@@ -488,6 +488,11 @@ set_tests_properties(fp32_double_rounding PROPERTIES LABELS unit)
 # constant: c_max(x, 0.0), std::max(0.0, x); tools/maxlit.py, lines marked "maxlit: keep" excepted)
 add_test(NAME maxlit COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/maxlit.py --bad WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 set_tests_properties(maxlit PROPERTIES LABELS unit)
+# every MIN / MAX of two variables in src/ that ports a WRF call whose tie side the committed oracles decide
+# (tools/data/varmax_*.json.gz: WRF 4.8.0 r4, r8, r8d8 compiled by gfortran 14.2 -O2) returns the same operand on a
+# tie (tools/varmax.py; lines marked "varmax: keep" excepted)
+add_test(NAME varmax COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/varmax.py check --bad WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+set_tests_properties(varmax PROPERTIES LABELS unit)
 # deliberate faults the model refuses: unknown configuration keys, nz above a column limit, a restart with other
 # options; the non-finite check of every step (tests/robustness/run_test.sh, analytic cases)
 if(TARGET cppwrf)

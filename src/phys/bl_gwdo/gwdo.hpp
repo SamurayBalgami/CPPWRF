@@ -125,9 +125,9 @@ CPPWRF_HD inline void bl_gwdo_run(GwdoColumn<T>& c, int kte, T dx_factor, bool i
     const int nwd = nwdir[idir - 1];
     oa = T(1 - 2 * ((nwd - 1) / 4)) * oa4[(nwd - 1) % 4 + 1];
     ol = c_max(ol4[(nwd - 1) % 4 + 1], olmin);
-    oc = c_min(c_max(c.oc1, oc_min), oc_max);
+    oc = c_min(c_max(oc_min, c.oc1), oc_max);
     ol4p[1] = ol4[2]; ol4p[2] = ol4[1]; ol4p[3] = ol4[4]; ol4p[4] = ol4[3];
-    olp = c_max(ol4p[(nwd - 1) % 4 + 1], olmin);
+    olp = c_max(olmin, ol4p[(nwd - 1) % 4 + 1]);
     od = olp / ol;
     od = c_min(od, odmax);
     od = c_max(od, odmin);

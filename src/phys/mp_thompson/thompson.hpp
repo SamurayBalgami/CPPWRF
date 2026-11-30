@@ -1129,6 +1129,11 @@ struct ThompsonKernel {
             rainncv(i, j) = Real(0.0);
             snowncv(i, j) = Real(0.0);
             graupelncv(i, j) = Real(0.0);
+            // mp_gt_driver adds the four zero totals after the early return as after a full call: RAINNC + 0 is
+            // +0.0 for a RAINNC of -0.0 (the accumulations are not skipped)
+            rainnc(i, j) = rainnc(i, j) + Real(0.0) + Real(0.0) + Real(0.0) + Real(0.0);
+            snownc(i, j) = snownc(i, j) + Real(0.0) + Real(0.0);
+            graupelnc(i, j) = graupelnc(i, j) + Real(0.0);
             sr(i, j) = Real(0.0);
             if (aero) aero_out(i, j, nc1d, nwfa1d, nifa1d);  // mp_thompson returned with nc1d = 0 where qc <= R1
             // mp_gt_driver's calc_refl10cm of the unchanged column (t1d = th*pii; no qr, qs, qg above its
@@ -2209,7 +2214,7 @@ struct ThompsonKernel {
                         idx_n = idx_n < nbc ? idx_n : nbc;
                         idx_n = idx_n > 1 ? idx_n : 1;
                         const int idx_c = (rc[k] > tables.r_c[0]) ? tables.get_table_index(rc[k], tables.nic2, ntb_c) : 1;
-                        prw_vcd[k] = c_max(static_cast<double>(-rc[k] * Real(0.99) * orho * odt), prw_vcd[k]);
+                        prw_vcd[k] = c_max(prw_vcd[k], static_cast<double>(-rc[k] * Real(0.99) * orho * odt));
                         pnc_wcd[k] = c_max(static_cast<double>(-nc[k] * Real(0.99) * orho * odt),
                                            -tables.tnc_wev[tables.idx_wev(idx_d - 1, idx_c - 1, idx_n - 1)] * orho * odt);
                     }

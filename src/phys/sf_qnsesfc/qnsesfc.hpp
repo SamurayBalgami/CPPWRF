@@ -256,7 +256,7 @@ struct QNSESFCKernel {
         real zetalu = zslu * rlmo, zetalt = zslt * rlmo, zetau = zu * rlmo, zetat = zt * rlmo;
         zetalu = c_min(c_max(zetalu, ZTMIN2), ZTMAX2);
         zetalt = c_min(c_max(zetalt, ZTMIN2), ZTMAX2);
-        zetau = c_min(c_max(zetau, ZTMIN2 / rzsu), ZTMAX2 / rzsu);
+        zetau = c_min(c_max(ZTMIN2 / rzsu, zetau), ZTMAX2 / rzsu);
         zetat = c_min(c_max(zetat, ZTMIN2 / rzst), ZTMAX2 / rzst);
         psmz = lookup(tables.psim2, zetau, ZTMIN2, DZETA2);
         const real psmzl = lookup(tables.psim2, zetalu, ZTMIN2, DZETA2);
@@ -288,7 +288,7 @@ struct QNSESFCKernel {
     if (seamask > real(0.5)) {
       ztau10 = c_min(c_max(ztau10, ZTMIN1), ZTMAX1);
       ztat02 = c_min(c_max(ztat02, ZTMIN1), ZTMAX1);
-      ztat10 = c_min(c_max(ztat10, ZTMIN1), ZTMAX1);
+      ztat10 = c_min_r4first(c_max(ztat10, ZTMIN1), ZTMAX1);
       const real simm10 = lookup(tables.psim1, ztau10, ZTMIN1, DZETA1) - psmz + rlnu10;
       const real simh02 = (lookup(tables.psih1, ztat02, ZTMIN1, DZETA1) - pshz + rlnt02) * PRT0;
       const real simh10 = (lookup(tables.psih1, ztat10, ZTMIN1, DZETA1) - pshz + rlnt10) * PRT0;
@@ -319,7 +319,7 @@ struct QNSESFCKernel {
     real u10e_v = u10_v, v10e_v = v10_v;
     if (seamask < real(0.5)) {
       const real zuuz = c_min(zu * real(0.50), real(0.18));
-      zu = c_max(zu * real(0.35), zuuz);
+      zu = c_max(zuuz, zu * real(0.35));
       zu10 = zu + real(10.);
       const real rzsu = zu10 / zu;
       rlnu10 = rlog(rzsu);
