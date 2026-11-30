@@ -555,19 +555,18 @@ std::vector<NestDomainSpec> parse_nest_specs(const io::Config& root_cfg) {
   // Noah-MP with nests: stock WRF 4.8.0 -r8 aborts at the nest's start (med_nest_initial's interp_mask_field writes
   // the INTEGER cropcat, pgsxy, IRNUMSI / MI / FI through a REAL dummy: 8 bytes a point into 4-byte integers). The
   // FP64 build matches WRF with the Registry fix (interp_fcni / copy_fcni for those fields, docs/STATUS.md). Stock
-  // real*4 passes them through the same REAL arguments (4 bytes: no overrun; with opt_crop = opt_irr = 0 its wrfout
-  // and wrfrst equal the fixed build's); the FP32 build has no real*4 reference case and refuses
-  if (std::is_same_v<real, float>)
-    for (const std::string& k : root_cfg.keys())
-      if ((k == "phys.sf_surface_physics" || (k.size() > 18 && k.compare(k.size() - 18, 18, "sf_surface_physics") == 0)) &&
-          root_cfg.get_int(k, 0) == 4)
-        throw std::runtime_error("nested runs with Noah-MP (sf_surface_physics = 4) are supported in FP64 only (the "
-                                 "FP64 build matches WRF 4.8.0 with the Registry fix of the Noah-MP integer fields' nest "
-                                 "interpolation; no real*4 reference)");
-  // aerosol-aware Thompson with nests: proven in FP64 against WRF -r8d8 (suite case TAN3); no real*4 reference
-  if (std::is_same_v<real, float> && max_dom > 1 && root_cfg.get_int("phys.mp_physics", 0) == 28)
-    throw std::runtime_error("nested runs with mp_physics = 28 (aerosol-aware Thompson) are supported in FP64 only (no "
-                             "real*4 reference)");
+  // real*4 passes them through the same REAL arguments (4 bytes: no overrun); with opt_crop = opt_irr = 0 its wrfout
+  // and wrfrst equal the fixed build's, and the FP32 build matches WRF real*4 (suite cases NMPN3 / NMPN3R FP32).
+  // With crops or irrigation real*4 interpolates the integers' bit patterns as REAL: not proven, refused
+  if (std::is_same_v<real, float> && max_dom > 1)
+    for (const std::string& k : root_cfg.keys()) {
+      const bool crop_irr = (k.size() >= 9 && k.compare(k.size() - 9, 9, ".opt_crop") == 0) ||
+                            (k.size() >= 8 && k.compare(k.size() - 8, 8, ".opt_irr") == 0);
+      if (crop_irr && root_cfg.get_int(k, 0) != 0)
+        throw std::runtime_error("nested runs with Noah-MP crops or irrigation (opt_crop / opt_irr != 0) are supported "
+                                 "in FP64 only (WRF real*4 interpolates those integer fields' bits as REAL; no real*4 "
+                                 "reference)");
+    }
   // RUC LSM with nests: proven in FP64 against WRF -r8 (suite case RUCN3); no real*4 reference
   if (std::is_same_v<real, float>)
     for (const std::string& k : root_cfg.keys())
@@ -1233,13 +1232,8 @@ int run_nested(const io::Config& root_cfg, const std::string& out_dir) {
     if ((mp == 50 || mp == 51) && std::is_same_v<real, float>)
       throw std::runtime_error(sp.tag + ": phys.mp_physics = " + std::to_string(mp) + " (P3) with nests is supported in "
                                "FP64 only (no real*4 reference)");
-    if (mp == 2 && std::is_same_v<real, float>)  // Lin on nests: proven in FP64 (suite case LINN3), no real*4 one
-      throw std::runtime_error(sp.tag + ": phys.mp_physics = 2 (Lin) with nests is supported in FP64 only (no real*4 "
-                               "reference)");
-    // WDM5 / WDM6 in a nest: proven in FP64 against WRF -r8 (suite cases D6N3, D6N3R, D5N3); no real*4 reference
-    if ((mp == 14 || mp == 16) && std::is_same_v<real, float>)
-      throw std::runtime_error(sp.tag + ": phys.mp_physics = " + std::to_string(mp) + " (WDM" +
-                               (mp == 14 ? "5" : "6") + ") with nests is supported in FP64 only (no real*4 reference)");
+    // Lin, WDM5 / WDM6, the aerosol-aware Thompson and Noah-MP on nests: FP64 against WRF -r8 / -r8d8 (LINN3, D6N3,
+    // D5N3, TAN3, NMPN3), FP32 against WRF real*4 (the same cases' FP32 ones)
     // NSSL in a nest: proven in FP64 against WRF -r8d8 (suite cases NSN3, NSN3R); no real*4 reference
     if (mp == 18 && std::is_same_v<real, float>)
       throw std::runtime_error(sp.tag + ": phys.mp_physics = 18 (NSSL) with nests is supported in FP64 only (no real*4 "

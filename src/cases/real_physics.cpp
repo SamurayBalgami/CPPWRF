@@ -968,7 +968,8 @@ void phy_init_after_feedback(const io::Config& cfg, Model& m) {
     for (int j = L.j0(); j < L.j1(); ++j)
       for (int i = L.i0(); i < L.i1(); ++i) {
         const std::size_t p = i + std::size_t(nx) * j;
-        snoalb[p] = nt.maxalb[int(std::lround(lu[p])) - 1] * 0.01;
+        snoalb[p] = std::is_same_v<real, float> ? double(real(nt.maxalb[int(std::lround(lu[p])) - 1]) * real(0.01))
+                                                : nt.maxalb[int(std::lround(lu[p])) - 1] * 0.01;  // REAL in WRF
       }
     put2(su.snoalb, snoalb);
   }

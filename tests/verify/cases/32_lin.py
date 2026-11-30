@@ -40,6 +40,12 @@ CASES = [
     ("real_l4_fp32_1h", "cuda", _CFG, ["real.dir=" + _RUN] + _1H, f"{_RUN}/wrfout_d01_{_D}", 3600,
      {"U": 1.9e-3, "W": 5.1e-2, "THM": 2.6e-5, "QV": 1.6e-3}),
 ]
+# LINN3 in FP32 against WRF real*4 (wrfref flavor r4, tag v17fp32n; data v17fp32n_data.tar: run_LINN3_r4 from
+# run_N3_cpu_sp's real*4 inputs, wrfrst at 30 min): the FP64 case's configuration and variables
+_R4 = f"{WR}/run_LINN3_r4"
+CASES += [(c[0].replace("_r8_fp64_cpu", "_fp32_cpu"), "cpu_sp", c[2], [x.replace(_RN3, _R4) for x in c[3]],
+           {d: f.replace(_RN3, _R4) for d, f in c[4].items()}) + tuple(c[5:]) for c in list(CASES)
+          if c[0].startswith("real_linn3") and c[1] == "cpu_dp"]
 # CUDA FP64 twins (tolerance 0) of the CPU FP64 cases: the same configuration, reference and variables
 CASES += [(c[0].replace("_fp64_cpu", "_fp64_cuda"), "cuda_dp") + tuple(c[2:]) for c in list(CASES)
           if c[1] == "cpu_dp"]
@@ -52,4 +58,5 @@ STATUS = [
 ]
 
 # the data tars (tests/verify/vm_data.txt) each case reads
-DATA = {c[0]: 'v17lin_data.tar' for c in CASES}
+DATA = {c[0]: 'v17fp32n_data.tar' if c[0].startswith('real_linn3') and '_fp32_' in c[0] else 'v17lin_data.tar'
+        for c in CASES}

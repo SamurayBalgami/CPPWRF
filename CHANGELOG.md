@@ -7,6 +7,18 @@ resumes across versions from WRF's wrfrst files.
 
 ## Unreleased
 
+### Added
+- FP32 two-way nests with Lin (mp_physics 2), WDM6 / WDM5 (16 / 14), the aerosol-aware Thompson (28) and Noah-MP
+  (sf_surface_physics 4, opt_crop = opt_irr = 0), CPU FP32 bit-identical to WRF 4.8.0 real*4 on both domains, the
+  restart included (suite cases LINN3, LINN3R, D6N3, D6N3R, D5N3, TAN3, TAN3R, NMPN3, NMPN3R in FP32, 3 parent steps
+  and 1 h, the restarted ones also against WRF's wrfrst files at 30 min; data v17fp32n_data.tar; each also a CUDA FP32
+  identity case). The FP32 build no longer refuses these on nests; it still refuses Noah-MP nests with crops or
+  irrigation, and P3, NSSL, RUC, the lake model, the UCM and the terrain options on nests (no real*4 reference).
+
+### Fixed
+- FP32 build: Noah's LSMINIT SNOALB after the nest feedback (rdmaxalb = false) computed MAXALB / 100 in double
+  instead of REAL; the unused averaging branch of the integer feedback kernel summed in double.
+
 ## 1.6.2 (2026-11-30)
 
 ### Changed
