@@ -54,6 +54,7 @@ SKIP = ["wrfout*", "wrfrst*", "rsl.*", "met_em*", "*.exe", "*.log", "namelist.ou
         "termvels.asc", "*.nc"]
 THOMPSON = ["freezeH2O.dat", "qr_acr_qg_V4.dat", "qr_acr_qsV2.dat"]
 P3 = "p3_lookupTable_1.dat-v5.4_2momI"  # p3_init's table of mp_physics 50 / 51 (the other P3 tables: SKIP)
+FER = "ETAMPNEW_DATA.expanded_rain"  # fer_hires_init's table of mp_physics 5 (the other ETAMPNEW files: SKIP)
 COMPARED = ["Times", "XTIME", "U", "V", "W", "PH", "PHB", "MU", "MUB", "P", "PB", "QVAPOR", "QCLOUD", "QRAIN", "QICE",
             "QSNOW", "QGRAUP", "QNICE", "QNRAIN", "TKE", "RAINNC", "THM", "REFL_10CM"]
 
@@ -143,6 +144,7 @@ def main():
         sys.exit(f"no case named {', '.join(unknown)}")
     dirs = {}  # run directory -> whether Thompson tables are needed
     p3dirs = set()  # run directories of P3 cases (its lookup table)
+    ferdirs = set()  # run directories of Ferrier-Aligo cases (ETAMPNEW_DATA.expanded_rain)
     ref_times = {}  # reference wrfout -> compared times
     full_refs = set()  # chains and split runs need every scheduled history frame
     exact = set()  # reference wrfout files of tolerance-0 cases
@@ -215,6 +217,8 @@ def main():
             dirs[rd] = dirs.get(rd, False) or (mp.strip() in ("8", "28") and not a.no_thompson_tables)
         if mp.strip() in ("50", "51") and not a.refs_only:
             p3dirs.add(rd)
+        if mp.strip() == "5" and not a.refs_only:
+            ferdirs.add(rd)
         log(f"{name}: {os.path.relpath(rd, WR)}")
     for tag, cfg, _ in wrf_suite.RESTARTS:  # restart_<tag>_*: the input directory of the configuration
         if not a.refs_only and any(n in want for n in wrf_suite.SPECIAL if n.startswith(f"restart_{tag}_")):
@@ -223,6 +227,8 @@ def main():
             dirs[rd] = dirs.get(rd, False) or (mp in ("8", "28") and not a.no_thompson_tables)
             if mp in ("50", "51"):
                 p3dirs.add(rd)
+            if mp == "5":
+                ferdirs.add(rd)
             log(f"restart_{tag}: {os.path.relpath(rd, WR)}")
     rwhole = {}  # the restart checks' WRF references (wrf_suite.restart_check): whole files
     for tag, cfg, _ in wrf_suite.RESTARTS:
@@ -264,6 +270,8 @@ def main():
         dirs[rd] = dirs.get(rd, False) or (mp in ("8", "28") and not a.no_thompson_tables)
         if mp in ("50", "51"):
             p3dirs.add(rd)
+        if mp == "5":
+            ferdirs.add(rd)
         rsm = rst.replace("/rst_", "/rsm_") if rst else None
         for directory, pattern in ((ref, "wrfout_d??_*"), (rst, "wrfrst_d??_*"), (rsm, "wrfout_d??_*")):
             if directory and not any(os.path.isfile(p) for p in glob.glob(os.path.join(directory, pattern))):
@@ -316,7 +324,7 @@ def main():
                         q = os.path.join(tmp, f)
                         trimmed(p, ref_times[p], q, p in exact)
                         tf.add(q, arcname=arc)
-                elif p in restarts or f in THOMPSON or (f == P3 and d in p3dirs) or \
+                elif p in restarts or f in THOMPSON or (f == P3 and d in p3dirs) or (f == FER and d in ferdirs) or \
                         not any(fnmatch.fnmatch(f, s) for s in SKIP):
                     tf.add(p, arcname=arc, recursive=False)
                 else:
