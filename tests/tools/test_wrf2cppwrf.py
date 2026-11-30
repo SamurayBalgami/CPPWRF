@@ -480,13 +480,13 @@ class TestValidationAndWarnings(unittest.TestCase):
         text = """
         &time_control /
         &domains time_step = 60 /
-        &physics mp_physics = 5 /
+        &physics mp_physics = 15 /
         &dynamics /
         """
         nml = parse_namelist(real_case(text))
         t = WrfTranslator(nml)
         t.translate()
-        self.assertTrue(any("mp_physics = 5" in e for e in t.errors), t.errors)
+        self.assertTrue(any("mp_physics = 15" in e for e in t.errors), t.errors)
 
     def test_unsupported_diff_opt(self):
         text = """
