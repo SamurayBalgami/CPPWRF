@@ -81,7 +81,7 @@ CPPWRF_HD inline void cup_env(A z, A qes, A he, A hes, A t, A q, A p, R z1, R ps
     tv[k] = t[k] + R(.608) * q[k] * t[k];
   }
   if (itest != 2) {
-    z[1] = c_max(R(0.), z1) - (rlog(p[1]) - rlog(psur)) * R(287.) * tv[1] / R(9.81);
+    z[1] = c_max(z1, R(0.)) - (rlog(p[1]) - rlog(psur)) * R(287.) * tv[1] / R(9.81);
     for (int k = 2; k <= ktf; ++k) {
       const R tvbar = R(.5) * tv[k] + R(.5) * tv[k - 1];
       z[k] = z[k - 1] - (rlog(p[k]) - rlog(p[k - 1])) * R(287.) * tvbar / R(9.81);
@@ -309,7 +309,7 @@ CPPWRF_HD inline void cup_dd_moisture_3d(A zd, A hcd, A hes_cup, A qcd, A qes_cu
   qcd[k] = q_cup[k];
   if (high_resolution == 1) qcd[k] = R(.5) * (qes_cup[k] + q_cup[k]);
   qrcd[k] = qes_cup[k];
-  pwd[jmin] = c_min(R(0.), qcd[k] - qrcd[k]);
+  pwd[jmin] = c_min(qcd[k] - qrcd[k], R(0.));
   pwev = pwev + pwd[jmin];
   qcd[k] = qes_cup[k];
   R dh = hcd[k] - hes_cup[k];
@@ -527,7 +527,7 @@ CPPWRF_HD inline void cup_axx(W& w, R tcrit, int kbmax, R z1, R psur, R xl, R rv
         if (qx[kn(k, n)] > qes[k]) qx[kn(k, n)] = qes[k];
         tv[k] = tx[kn(k, n)] + R(.608) * qx[kn(k, n)] * tx[kn(k, n)];
       }
-      z[1] = c_max(R(0.), z1) - (rlog(p[1]) - rlog(psur)) * R(287.) * tv[1] / R(9.81);
+      z[1] = c_max(z1, R(0.)) - (rlog(p[1]) - rlog(psur)) * R(287.) * tv[1] / R(9.81);
       for (int k = 2; k <= ktf; ++k) {
         const R tvbar = R(.5) * tv[k] + R(.5) * tv[k - 1];
         z[k] = z[k - 1] - (rlog(p[k]) - rlog(p[k - 1])) * R(287.) * tvbar / R(9.81);
@@ -593,9 +593,9 @@ CPPWRF_HD inline void cup_forcing_ens_3d(R& closure_n, R xland, R& aa0, R aa1, c
   if (ierr == 0) {
     R a_ave = R(0.);
     for (int ne = 1; ne <= ENS4; ++ne) a_ave = a_ave + axx[ne];
-    a_ave = c_max(R(0.), a_ave / fens4);
+    a_ave = c_max(a_ave / fens4, R(0.));
     a_ave = c_min(a_ave, aa1);
-    a_ave = c_max(R(0.), a_ave);
+    a_ave = c_max(a_ave, R(0.));
     R xff_ens3[17];
     for (int ne = 1; ne <= 16; ++ne) xff_ens3[ne] = R(0.);
     R xff0 = (aa1 - aa0) / dtime;
@@ -694,32 +694,32 @@ CPPWRF_HD inline void cup_forcing_ens_3d(R& closure_n, R xland, R& aa0, R aa1, c
         xf_ens[nall + 2] = massfld;
         xf_ens[nall + 3] = massfld;
         xf_ens[nall + 13] = massfld;
-        if (xff_ens3[1] > R(0)) xf_ens[nall + 1] = c_max(R(0.), -xff_ens3[1] / xk[ne]) + massfld;
-        if (xff_ens3[2] > R(0)) xf_ens[nall + 2] = c_max(R(0.), -xff_ens3[2] / xk[ne]) + massfld;
-        if (xff_ens3[3] > R(0)) xf_ens[nall + 3] = c_max(R(0.), -xff_ens3[3] / xk[ne]) + massfld;
-        if (xff_ens3[13] > R(0)) xf_ens[nall + 13] = c_max(R(0.), -xff_ens3[13] / xk[ne]) + massfld;
+        if (xff_ens3[1] > R(0)) xf_ens[nall + 1] = c_max(-xff_ens3[1] / xk[ne], R(0.)) + massfld;
+        if (xff_ens3[2] > R(0)) xf_ens[nall + 2] = c_max(-xff_ens3[2] / xk[ne], R(0.)) + massfld;
+        if (xff_ens3[3] > R(0)) xf_ens[nall + 3] = c_max(-xff_ens3[3] / xk[ne], R(0.)) + massfld;
+        if (xff_ens3[13] > R(0)) xf_ens[nall + 13] = c_max(-xff_ens3[13] / xk[ne], R(0.)) + massfld;
       } else {
         xf_ens[nall + 1] = massfld;
         xf_ens[nall + 2] = massfld;
         xf_ens[nall + 3] = massfld;
         xf_ens[nall + 13] = massfld;
       }
-      xf_ens[nall + 4] = c_max(R(0.), xff_ens3[4] + massfld);
-      xf_ens[nall + 5] = c_max(R(0.), xff_ens3[5] + massfld);
-      xf_ens[nall + 6] = c_max(R(0.), xff_ens3[6] + massfld);
-      xf_ens[nall + 14] = c_max(R(0.), xff_ens3[14] + massfld);
+      xf_ens[nall + 4] = c_max(xff_ens3[4] + massfld, R(0.));
+      xf_ens[nall + 5] = c_max(xff_ens3[5] + massfld, R(0.));
+      xf_ens[nall + 6] = c_max(xff_ens3[6] + massfld, R(0.));
+      xf_ens[nall + 14] = c_max(xff_ens3[14] + massfld, R(0.));
       R a1 = c_max(R(1.e-3), pr_ens[nall + 7]);
-      xf_ens[nall + 7] = c_max(R(0.), xff_ens3[7] / a1);
+      xf_ens[nall + 7] = c_max(xff_ens3[7] / a1, R(0.));
       a1 = c_max(R(1.e-3), pr_ens[nall + 8]);
-      xf_ens[nall + 8] = c_max(R(0.), xff_ens3[8] / a1);
+      xf_ens[nall + 8] = c_max(xff_ens3[8] / a1, R(0.));
       a1 = c_max(R(1.e-3), pr_ens[nall + 9]);
-      xf_ens[nall + 9] = c_max(R(0.), xff_ens3[9] / a1);
+      xf_ens[nall + 9] = c_max(xff_ens3[9] / a1, R(0.));
       a1 = c_max(R(1.e-3), pr_ens[nall + 15]);
-      xf_ens[nall + 15] = c_max(R(0.), xff_ens3[15] / a1);
+      xf_ens[nall + 15] = c_max(xff_ens3[15] / a1, R(0.));
       if (xk[ne] < R(0.)) {
-        xf_ens[nall + 10] = c_max(R(0.), -xff_ens3[10] / xk[ne]) + massfld;
-        xf_ens[nall + 11] = c_max(R(0.), -xff_ens3[11] / xk[ne]) + massfld;
-        xf_ens[nall + 12] = c_max(R(0.), -xff_ens3[12] / xk[ne]) + massfld;
+        xf_ens[nall + 10] = c_max(-xff_ens3[10] / xk[ne], R(0.)) + massfld;
+        xf_ens[nall + 11] = c_max(-xff_ens3[11] / xk[ne], R(0.)) + massfld;
+        xf_ens[nall + 12] = c_max(-xff_ens3[12] / xk[ne], R(0.)) + massfld;
       } else {
         xf_ens[nall + 10] = massfld;
         xf_ens[nall + 11] = massfld;
@@ -732,7 +732,7 @@ CPPWRF_HD inline void cup_forcing_ens_3d(R& closure_n, R xland, R& aa0, R aa1, c
       xf_ens[nall + 16] = xf_ens[nall + 1];  // irandom = 0
       for (int nens3 = 1; nens3 <= MAXENS3; ++nens3) {
         massfln[nall + nens3] = edt * xf_ens[nall + nens3];
-        massfln[nall + nens3] = c_max(R(0.), massfln[nall + nens3]);
+        massfln[nall + nens3] = c_max(massfln[nall + nens3], R(0.));
       }
       if ((ne == 2 && ierr2 > 0) || (ne == 3 && ierr3 > 0)) {
         for (int c = 1; c <= 16; ++c) xf_ens[nall + c] = R(0.);
@@ -1135,9 +1135,9 @@ CPPWRF_HD inline void cup_enss_3d(W& w, G3Scalars<R>& s, const G3Opts& o, R dtim
       R xkshal = (xaa3 - aa3) / mbdt_s;
       if (xkshal >= R(0.)) xkshal = R(+1.e6);
       if (xkshal > R(-1.e-4) && xkshal < R(0.)) xkshal = R(-1.e-4);
-      xff_shal[1] = c_max(R(0.), -(aa3 - aa3_0) / (xkshal * dtime));
-      xff_shal[2] = c_max(R(0.), -(aa3 - aa3_0) / (xkshal * dtime));
-      xff_shal[3] = c_max(R(0.), -(aa3 - aa3_0) / (xkshal * dtime));
+      xff_shal[1] = c_max(-(aa3 - aa3_0) / (xkshal * dtime), R(0.));
+      xff_shal[2] = c_max(-(aa3 - aa3_0) / (xkshal * dtime), R(0.));
+      xff_shal[3] = c_max(-(aa3 - aa3_0) / (xkshal * dtime), R(0.));
       if (aa3_0 <= R(0)) {
         xff_shal[1] = R(0.);
         xff_shal[2] = R(0.);
@@ -1154,13 +1154,13 @@ CPPWRF_HD inline void cup_enss_3d(W& w, G3Scalars<R>& s, const G3Opts& o, R dtim
         for (int k = 1; k <= kbcon3 - 1; ++k)
           blqe = blqe + R(100.) * w.dhdt[k] * (w.p_cup[k] - w.p_cup[k + 1]) / g;
         trash = c_max((w.hc3[kbcon3] - w.he_cup[kbcon3]), R(1.e1));
-        xff_shal[7] = c_max(R(0.), blqe / trash);
+        xff_shal[7] = c_max(blqe / trash, R(0.));
         xff_shal[7] = c_min(R(0.1), xff_shal[7]);
       } else {
         xff_shal[7] = R(0.);
       }
       if ((xkshal < R(-1.1e-04)) && ((aa3 - aa3_0 > R(0.)) || (xff_shal[7] > R(0)))) {
-        xff_shal[4] = c_max(R(0.), -aa3 / (xkshal * tscl_kf));
+        xff_shal[4] = c_max(-aa3 / (xkshal * tscl_kf), R(0.));
         xff_shal[4] = c_min(R(0.1), xff_shal[4]);
         xff_shal[5] = xff_shal[4];
         xff_shal[6] = xff_shal[4];
@@ -1194,7 +1194,7 @@ CPPWRF_HD inline void cup_enss_3d(W& w, G3Scalars<R>& s, const G3Opts& o, R dtim
         trash = q[k] + (w.dsubq3[k] + w.dellaq3[k]) * xmb3 * dtime;
         if (trash < R(1.e-12)) {
           trash = ((R(1.e-12) - q[k]) / dtime) / ((w.dsubq3[k] + w.dellaq3[k]) * xmb3);
-          trash = c_max(R(0.), trash);
+          trash = c_max(trash, R(0.));
           trash = c_min(R(1.), trash);
           xmb3 = trash * xmb3;
         }
@@ -1547,7 +1547,7 @@ CPPWRF_HD inline void g3_spread(const S& f, int i, int j, int nx, int ny, int nz
         qmem1 = rqv[k];
         const R qmem2 = (thresh - f.qv(i, j, k - 1)) / dt;
         qmemf = c_min(qmemf, qmem2 / qmem1);
-        qmemf = c_max(R(0.), qmemf);
+        qmemf = c_max(qmemf, R(0.));
         qmemf = c_min(R(1.), qmemf);
       }
     }
@@ -1569,7 +1569,7 @@ CPPWRF_HD inline void g3_spread(const S& f, int i, int j, int nx, int ny, int nz
     if (qmem1 > thresh) {
       const R qmem2 = thresh / qmem1;
       qmemf = c_min(qmemf, qmem2);
-      qmemf = c_max(R(0.), qmemf);
+      qmemf = c_max(qmemf, R(0.));
     }
   }
   raincv = raincv * qmemf;

@@ -59,3 +59,8 @@ set_tests_properties(colab_guard PROPERTIES LABELS unit)
 add_test(NAME drive_data COMMAND python3 -m unittest discover -v -s tests/tools -p test_drive_data.py
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 set_tests_properties(drive_data PROPERTIES LABELS unit)
+# tools/maxlit.py (zero-literal MIN / MAX: gfortran returns the constant on a -0.0 tie) on each helper's tie semantics
+# with mutants, and tests/phys/negzero (-0.0 inputs for the column tests); the source scan is ctest maxlit
+add_test(NAME maxlit_tool COMMAND python3 -m unittest discover -v -s tests/tools -p test_maxlit.py
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+set_tests_properties(maxlit_tool PROPERTIES LABELS unit ENVIRONMENT "CPPWRF_TEST_DIR=${CMAKE_BINARY_DIR}")

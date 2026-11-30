@@ -33,6 +33,16 @@ CASES = [
     ("real_p3nc_r8_fp64_cpu_1h", "cpu_dp", "configs/real_p3nc_r8.ini", ["real.dir=" + f"{WR}/run_P3NC_r8"] + _1H,
      f"{WR}/run_P3NC_r8/wrfout_d01_{_D}", 3600, _TNC),
 ]
+# P3MP in FP32 against WRF real*4 (wrfref flavor r4, tag v17fp32s; data v17fp32s_data.tar: run_P3MP_r4 from
+# run_P4_cpu_sp's real*4 inputs, P3's lookup table): 3 steps (history every step), 1 h, 1 h restarted at 30 min (its wrfrst identical to WRF's); each also a
+# cuda_sp_id case
+_R4 = f"{WR}/run_P3MP_r4"
+CASES += [
+    ("real_p3mp_fp32_cpu", "cpu_sp", "configs/real_p3mp_r8.ini", ["real.dir=" + f"{_R4}/steps"], f"{_R4}/steps/wrfout_d01_{_D}", 180, _T),
+    ("real_p3mp_fp32_cpu_1h", "cpu_sp", "configs/real_p3mp_r8.ini", ["real.dir=" + _R4] + _1H, f"{_R4}/wrfout_d01_{_D}", 3600, _T),
+    ("real_p3mp_fp32_cpu_1h_rst", "cpu_sp", "configs/real_p3mp_r8.ini", ["real.dir=" + _R4] + _1H + ["suite.restart_at=1800"],
+     f"{_R4}/wrfout_d01_{_D}", 3600, _T),
+]
 # CUDA FP64 twins (tolerance 0) of P3NC's CPU cases: the same configuration, reference and variables, kind cuda_dp
 CASES += [(c[0].replace("_fp64_cpu", "_fp64_cuda"), "cuda_dp") + tuple(c[2:]) for c in list(CASES)
           if c[1] == "cpu_dp" and c[0].startswith("real_p3nc_")]
@@ -47,3 +57,4 @@ STATUS = [
 # the data tars (tests/verify/vm_data.txt) each case reads, in that file's order (tests/verify/case_data.py
 # derives them from the tars' file lists; tools/colab/colab_suite.sh --cases fetches only these)
 DATA = {c[0]: 'port_c09_data.tar' for c in CASES}
+DATA.update({c[0]: 'v17fp32s_data.tar' for c in CASES if '_fp32_c' in c[0] and c[1] in ('cpu_sp', 'cuda_sp_id')})

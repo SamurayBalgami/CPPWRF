@@ -551,7 +551,7 @@ void rh_to_mxrat1(F3<T>& rh, const F3<T>& t, const F3<T>& p, F3<T>& q, const QvL
     for (int k = d.kts(); k <= kte_; ++k)
       for (int i = d.its(); i <= i1; ++i) {
         if (skip(i, j)) continue;
-        rh(i, k, j) = std::min(std::max(rh(i, k, j), T(0.)), T(100.));
+        rh(i, k, j) = std::min(std::max(T(0.), rh(i, k, j)), T(100.));
       }
   if (L.wrt_liquid) {
     for (int j = d.jts(); j <= j1; ++j)
@@ -585,7 +585,7 @@ void rh_to_mxrat1(F3<T>& rh, const F3<T>& t, const F3<T>& p, F3<T>& q, const QvL
               T rhs = -C1 * (TF / tk - T(1.)) - C2 * std::log10(TF / tk) + C3 * (T(1.) - tk / TF) + std::log10(EIS);
               ew = std::pow(T(10.), rhs);
             }
-            ew = std::max(ew, T(0.)) * rh(i, k, j) * T(0.01);
+            ew = std::max(T(0.), ew) * rh(i, k, j) * T(0.01);
             T q1 = MW_VAP * ew;
             q1 = q1 / (q1 + MW_AIR * (p(i, k, j) / T(100.) - ew));
             q(i, k, j) = q1 / (T(1.) - q1);
@@ -827,7 +827,7 @@ void levels(int nlev, T ptop, T* eta /*0..nlev*/, T dzmax, T dzbot, T dzstretch_
   eta[1] = (pup[1] - ptop) / (T(1.e5) - ptop);
   int isave = 1;
   for (int i = 1; i <= nlev - 1; ++i) {
-    T a = dzstretch_u + (dzstretch_s - dzstretch_u) * std::max((dzmax * T(0.5) - dz) / (dzmax * T(0.5)), T(0.));
+    T a = dzstretch_u + (dzstretch_s - dzstretch_u) * std::max(T(0.), (dzmax * T(0.5) - dz) / (dzmax * T(0.5)));
     dz = a * dz;
     T dztest = (ztop - zup[std::size_t(isave)]) / T(nlev - isave);
     if (dztest < dz) break;

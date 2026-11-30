@@ -484,6 +484,10 @@ set_tests_properties(lint_fatal_check PROPERTIES LABELS unit)
 add_test(NAME fp32_double_rounding COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/fp32_double_rounding.py -v
          ${CMAKE_SOURCE_DIR}/src)
 set_tests_properties(fp32_double_rounding PROPERTIES LABELS unit)
+# every MIN / MAX of src/ with a floating zero literal has it where the helper returns it on a tie (gfortran returns the
+# constant: c_max(x, 0.0), std::max(0.0, x); tools/maxlit.py, lines marked "maxlit: keep" excepted)
+add_test(NAME maxlit COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/maxlit.py --bad WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+set_tests_properties(maxlit PROPERTIES LABELS unit)
 # deliberate faults the model refuses: unknown configuration keys, nz above a column limit, a restart with other
 # options; the non-finite check of every step (tests/robustness/run_test.sh, analytic cases)
 if(TARGET cppwrf)

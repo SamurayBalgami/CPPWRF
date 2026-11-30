@@ -878,19 +878,19 @@ struct Wdm6Kernel {
               const Real acrfac =
                   Real(6.) * rslope2[0] + Real(4.) * diameter * rslope[0] + diameter * diameter;
               praci = pi * qci2[k] * ncr3[k] * abs(vt2r - vt2i) * acrfac / Real(4.);
-              praci = praci * sq(c_min(c_max(Real(0.0), qrs1[k] / qci2[k]), Real(1.)));
+              praci = praci * sq(c_min(c_max(qrs1[k] / qci2[k], Real(0.0)), Real(1.)));
               praci = c_min(praci, qci2[k] / dtcld);
               // piacr: accretion of rain by cloud ice [HL A19] [LFO 26]
               piacr = pi * pi * Real(c.avtr) * ncr3[k] * c.denr * xni[k] * denfac[k] * c.g7pbr * rslope3[0] *
                       rslope2[0] * rslopeb[0] / Real(24.) / dn[k];
-              piacr = piacr * sq(c_min(c_max(Real(0.0), qci2[k] / qrs1[k]), Real(1.)));
+              piacr = piacr * sq(c_min(c_max(qci2[k] / qrs1[k], Real(0.0)), Real(1.)));
               piacr = c_min(piacr, qrs1[k] / dtcld);
             }
             // niacr: accretion of rain by cloud ice [LH A25]
             if (ncr3[k] > Real(c.nrmin)) {
               niacr = pi * Real(c.avtr) * ncr3[k] * xni[k] * denfac[k] * c.g4pbr * rslope2[0] * rslopeb[0] /
                       Real(4.);
-              niacr = niacr * sq(c_min(c_max(Real(0.0), qci2[k] / qrs1[k]), Real(1.)));
+              niacr = niacr * sq(c_min(c_max(qci2[k] / qrs1[k], Real(0.0)), Real(1.)));
               niacr = c_min(niacr, ncr3[k] / dtcld);
             }
             // psaci: accretion of cloud ice by snow [HDC 10]
@@ -912,22 +912,22 @@ struct Wdm6Kernel {
           // psacw: accretion of cloud water by snow [HL A7] [LFO 24]
           if (qrs2[k] > Real(c.qcrmin) && qci1[k] > c.qmin)
             psacw = c_min(c.pacrc * n0sfac * rslope3[1] * rslopeb[1] *
-                              sq(c_min(c_max(Real(0.0), qrs2[k] / qci1[k]), Real(1.))) * qci1[k] * denfac[k],
+                              sq(c_min(c_max(qrs2[k] / qci1[k], Real(0.0)), Real(1.))) * qci1[k] * denfac[k],
                           qci1[k] / dtcld);
           // nsacw: accretion of cloud water by snow [LH A12]
           if (qrs2[k] > Real(c.qcrmin) && ncr2[k] > Real(c.ncmin))
             nsacw = c_min(c.pacrc * n0sfac * rslope3[1] * rslopeb[1] *
-                              sq(c_min(c_max(Real(0.0), qrs2[k] / qci1[k]), Real(1.))) * ncr2[k] * denfac[k],
+                              sq(c_min(c_max(qrs2[k] / qci1[k], Real(0.0)), Real(1.))) * ncr2[k] * denfac[k],
                           ncr2[k] / dtcld);
           // pgacw: accretion of cloud water by graupel [HL A6] [LFO 40]
           if (qrs3[k] > Real(c.qcrmin) && qci1[k] > c.qmin)
             pgacw = c_min(c.pacrg * rslope3[2] * rslopeb[2] * qci1[k] *
-                              sq(c_min(c_max(Real(0.0), qrs3[k] / qci1[k]), Real(1.))) * denfac[k],
+                              sq(c_min(c_max(qrs3[k] / qci1[k], Real(0.0)), Real(1.))) * denfac[k],
                           qci1[k] / dtcld);
           // ngacw: accretion of cloud water by graupel [LH A13]
           if (qrs3[k] > Real(c.qcrmin) && ncr2[k] > Real(c.ncmin))
             ngacw = c_min(c.pacrg * rslope3[2] * rslopeb[2] * ncr2[k] *
-                              sq(c_min(c_max(Real(0.0), qrs3[k] / qci1[k]), Real(1.))) * denfac[k],
+                              sq(c_min(c_max(qrs3[k] / qci1[k], Real(0.0)), Real(1.))) * denfac[k],
                           ncr2[k] / dtcld);
           // paacw, naacw: accretion of cloud water by averaged snow / graupel
           if (qsum > Real(1.e-15)) {
@@ -941,7 +941,7 @@ struct Wdm6Kernel {
                                   Real(1.5) * rslope2[1] * rslope2[1] * rslope2[0];
               pracs = pi * pi * ncr3[k] * Real(c.n0s) * n0sfac * abs(vt2r - vt2ave) * (Real(c.dens) / dn[k]) *
                       acrfac;
-              pracs = pracs * sq(c_min(c_max(Real(0.0), qrs1[k] / qrs2[k]), Real(1.)));
+              pracs = pracs * sq(c_min(c_max(qrs1[k] / qrs2[k], Real(0.0)), Real(1.)));
               pracs = c_min(pracs, qrs2[k] / dtcld);
             }
             // psacr: accretion of rain by snow [HL A10] [LFO 28]
@@ -949,7 +949,7 @@ struct Wdm6Kernel {
                                 Real(10.) * rslope2[0] * rslope2[0] * rslope2[1] +
                                 Real(2.) * rslope3[0] * rslope3[1];
             psacr = pi * pi * ncr3[k] * Real(c.n0s) * n0sfac * abs(vt2ave - vt2r) * (c.denr / dn[k]) * acrfac;
-            psacr = psacr * sq(c_min(c_max(Real(0.0), qrs2[k] / qrs1[k]), Real(1.)));
+            psacr = psacr * sq(c_min(c_max(qrs2[k] / qrs1[k], Real(0.0)), Real(1.)));
             psacr = c_min(psacr, qrs1[k] / dtcld);
           }
           // nsacr: accretion of rain by snow [LH A23]
@@ -957,7 +957,7 @@ struct Wdm6Kernel {
             const Real acrfac = Real(1.5) * rslope2[0] * rslope[1] + Real(1.0) * rslope[0] * rslope2[1] +
                                 Real(.5) * rslope3[1];
             nsacr = pi * ncr3[k] * Real(c.n0s) * n0sfac * abs(vt2ave - vt2r) * acrfac;
-            nsacr = nsacr * sq(c_min(c_max(Real(0.0), qrs2[k] / qrs1[k]), Real(1.)));
+            nsacr = nsacr * sq(c_min(c_max(qrs2[k] / qrs1[k], Real(0.0)), Real(1.)));
             nsacr = c_min(nsacr, ncr3[k] / dtcld);
           }
           // pgacr: accretion of rain by graupel [HL A12] [LFO 42]
@@ -966,7 +966,7 @@ struct Wdm6Kernel {
                                 Real(10.) * rslope2[0] * rslope2[0] * rslope2[2] +
                                 Real(2.) * rslope3[0] * rslope3[2];
             pgacr = pi * pi * ncr3[k] * c.n0g * abs(vt2ave - vt2r) * (c.denr / dn[k]) * acrfac;
-            pgacr = pgacr * sq(c_min(c_max(Real(0.0), qrs3[k] / qrs1[k]), Real(1.)));
+            pgacr = pgacr * sq(c_min(c_max(qrs3[k] / qrs1[k], Real(0.0)), Real(1.)));
             pgacr = c_min(pgacr, qrs1[k] / dtcld);
           }
           // ngacr: accretion of rain by graupel [LH A24]
@@ -974,7 +974,7 @@ struct Wdm6Kernel {
             const Real acrfac = Real(1.5) * rslope2[0] * rslope[2] + Real(1.0) * rslope[0] * rslope2[2] +
                                 Real(.5) * rslope3[2];
             ngacr = pi * ncr3[k] * c.n0g * abs(vt2ave - vt2r) * acrfac;
-            ngacr = ngacr * sq(c_min(c_max(Real(0.0), qrs3[k] / qrs1[k]), Real(1.)));
+            ngacr = ngacr * sq(c_min(c_max(qrs3[k] / qrs1[k], Real(0.0)), Real(1.)));
             ngacr = c_min(ngacr, ncr3[k] / dtcld);
           }
           // pgacs: accretion of snow by graupel, eliminated (0) since V3.0
@@ -1039,18 +1039,18 @@ struct Wdm6Kernel {
               const Real supice = satdt - prevp - pidep - psdep - pgdep;
               const Real xni0 = Real(1.e3) * libm::exp(Real(0.1) * supcol);
               const Real roqi0 = Real(4.92e-11) * libm::pow(xni0, Real(1.33));
-              pigen = c_max(Real(0.), (roqi0 / dn[k] - c_max(qci2[k], Real(0.))) / dtcld);
+              pigen = c_max((roqi0 / dn[k] - c_max(qci2[k], Real(0.))) / dtcld, Real(0.));
               pigen = c_min(c_min(pigen, satdt), supice);
             }
             // psaut: conversion (aggregation) of ice to snow [HDC 12]
             if (qci2[k] > Real(0.)) {
               const Real qimax = c.roqimax / dn[k];
-              psaut = c_max(Real(0.), (qci2[k] - qimax) / dtcld);
+              psaut = c_max((qci2[k] - qimax) / dtcld, Real(0.));
             }
             // pgaut: conversion (aggregation) of snow to graupel [HL A4] [LFO 37]
             if (qrs2[k] > Real(0.)) {
               const Real alpha2 = Real(1.e-3) * libm::exp(Real(0.09) * (-supcol));
-              pgaut = c_min(c_max(Real(0.), alpha2 * (qrs2[k] - Real(c.qs0))), qrs2[k] / dtcld);
+              pgaut = c_min(c_max(alpha2 * (qrs2[k] - Real(c.qs0)), Real(0.)), qrs2[k] / dtcld);
             }
           }
           if (supcol < Real(0.)) {
@@ -1282,9 +1282,9 @@ struct Wdm6Kernel {
         }
         // pcact, ncact: CCN activation [LH 8] [KK 14] [LH A2] [KK 12]
         if (rh1[k] > Real(1.)) {
-          Real ncact = c_max(Real(0.), ((ncr1[k] + ncr2[k]) *
+          Real ncact = c_max(((ncr1[k] + ncr2[k]) *
                                             c_min(Real(1.), libm::pow((rh1[k] / Real(c.satmax)), Real(c.actk))) -
-                                        ncr2[k])) /
+                                        ncr2[k]), Real(0.)) /
                        dtcld;
           ncact = c_min(ncact, c_max(ncr1[k], Real(0.)) / dtcld);
           // (actr*1.E-6)**3, folded by gfortran: the correctly rounded cube of actr*1.E-6 in the build's REAL

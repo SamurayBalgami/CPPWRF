@@ -667,8 +667,8 @@ CPPWRF_HOST_DEVICE inline GflDeepOut<real> cu_gfl_deep_run(
     if (zws > std::numeric_limits<real>::min()) {
       (void)pgeoh;
       zws = R(1.2) * libm::pow(zws, R(0.3333));
-      ztexec = max(flux_tun * in.hfx / (rho[1] * zws * C::cp), R(0.0));
-      zqexec = max(flux_tun * in.qfx / C::xlv / (rho[1] * zws), R(0.0));
+      ztexec = max(R(0.0), flux_tun * in.hfx / (rho[1] * zws * C::cp));
+      zqexec = max(R(0.0), flux_tun * in.qfx / C::xlv / (rho[1] * zws));
     }
     zws = max(R(0.0),
               R(0.001) - flux_tun * R(0.41) * buo_flux * zo[kpbl] * C::g / t[kpbl]);
@@ -1378,7 +1378,7 @@ cppwrf_cw_);
                     in.ichoice, imid, ktf, kte, dicycle, xf_dicycle);
 
   if (ierr == 0 && pre > R(0.0)) {
-    pre = max(pre, R(0.0));
+    pre = max(R(0.0), pre);
     xmb_out = xmb;
     outu[1] = dellu[1] * xmb;
     outv[1] = dellv[1] * xmb;
@@ -1456,7 +1456,7 @@ cppwrf_cw_);
             outt[k] = outt[k] - elocp * qevap / dtime;
             rn = max(R(0.0), rn - R(0.001) * qevap * dp / C::g);
             pre = pre - qevap * dp / C::g / dtime;
-            pre = max(pre, R(0.0));
+            pre = max(R(0.0), pre);
             delqev = delqev + R(0.001) * dp * qevap / C::g;
           }
         }

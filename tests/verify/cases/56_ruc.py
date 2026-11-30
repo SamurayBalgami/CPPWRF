@@ -33,9 +33,26 @@ for _n in ("RUC4", "RUC4J"):
         (f"real_{_c}_fp32_1h", "cuda", _cfg, ["real.dir=" + _run] + _1H, f"{_run}/wrfout_d01_{_D}", 3600, _SP[_n]),
     ]
 
+# RUC4 in FP32 against WRF real*4 (wrfref flavor r4, tag v17fp32s; data v17fp32s_data.tar: run_RUC4_r4 from
+# real.exe real*4's 9-level RUC input on met_N3's domain-1 met_em files (P4's domain)): 3 steps (history every step), 1 h, 1 h restarted at 30 min (its wrfrst identical to WRF's); each also a
+# cuda_sp_id case
+_R4 = f"{WR}/run_RUC4_r4"
+CASES += [
+    ("real_ruc4_fp32_cpu", "cpu_sp", "configs/real_ruc4_r8.ini", ["real.dir=" + f"{_R4}/steps"], f"{_R4}/steps/wrfout_d01_{_D}", 180, _T),
+    ("real_ruc4_fp32_cpu_1h", "cpu_sp", "configs/real_ruc4_r8.ini", ["real.dir=" + _R4] + _1H, f"{_R4}/wrfout_d01_{_D}", 3600, _T),
+    # wrfrst TSNAV not compared (suite.rst_waive): SFCTMP's ILNB is an uninitialised local in WRF (ruc.hpp's header),
+    # so WRF's TSNAV at points whose snow is thinner than SNTH is the previous point's stack garbage; at 30 min the 111
+    # differing points are all such points (SNOWH < 0.043 m), every other wrfrst variable and the resumed history are
+    # identical
+    ("real_ruc4_fp32_cpu_1h_rst", "cpu_sp", "configs/real_ruc4_r8.ini",
+     ["real.dir=" + _R4] + _1H + ["suite.restart_at=1800", "suite.rst_waive=TSNAV"],
+     f"{_R4}/wrfout_d01_{_D}", 3600, _T),
+]
+
 STATUS = [
     ('RUC4', 'P4 with the RUC LSM (sf_surface_physics 3, 9 levels) instead of Noah; restarted at 30 min', '1 h'),
     ('RUC4J', 'RUC4 with MYJSFC + MYJ PBL and 6 soil levels; restarted at 30 min', '1 h'),
 ]
 
 DATA = {c[0]: 'suite_data.tar,port_c23_data.tar' for c in CASES}
+DATA.update({c[0]: 'v17fp32s_data.tar' for c in CASES if '_fp32_c' in c[0] and c[1] in ('cpu_sp', 'cuda_sp_id')})

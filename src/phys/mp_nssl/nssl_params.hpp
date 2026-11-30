@@ -8,6 +8,10 @@
 #include "phys/mp_nssl/nssl_util.hpp"
 namespace cppwrf::phys::mp_nssl {
 CPPWRF_HD inline double hexd(std::uint64_t b) { double d; std::memcpy(&d, &b, 8); return d; }
+CPPWRF_HD inline float hexf(std::uint32_t b) { float f; std::memcpy(&f, &b, 4); return f; }
+// NSSL_R4(f, d): a PARAMETER expression that gfortran folds in the literal's kind: f its real*4 value (WRF real*4), d the
+// -r8 value (rounding d to float is not f).
+#define NSSL_R4(f, d) (sizeof(Real) == 4 ? Real(hexf(f)) : Real(hexd(d)))
 template <class Real>
 struct NsslParams {
   bool cleardiag = false;
@@ -20,7 +24,7 @@ struct NsslParams {
   Real warmonly = Real(hexd(0x0000000000000000ull));  // 0.00000000000000000E+000
   bool lwsm6 = false;
   Real dimax = Real(hexd(0x3F40624DD2F1A9FCull));  // 5.00000000000000010E-004
-  Real roqimax = Real(hexd(0x3F154C985F06F695ull));  // 8.12500000000000098E-005
+  Real roqimax = NSSL_R4(0x38AA64C8u, 0x3F154C985F06F695ull);  // 8.12500000000000098E-005
   int iuseferrier = 1;
   int idbzci = 1;
   int iusewetgraupel = 1;
@@ -472,7 +476,7 @@ struct NsslParams {
   bool ldovol = false;
   int nqsat = 1000001;
   Real fqsat = Real(hexd(0x3F60624DD2F1A9FCull));  // 2.00000000000000004E-003
-  Real fqsati = Real(hexd(0x407F400000000000ull));  // 5.00000000000000000E+002
+  Real fqsati = NSSL_R4(0x43F9FFFFu, 0x407F400000000000ull);  // 5.00000000000000000E+002
   Real ar = Real(hexd(0x408A4FF928E0C9DAull));  // 8.41996660000000020E+002
   Real br = Real(hexd(0x3FE999999999999Aull));  // 8.00000000000000044E-001
   Real aradcw = Real(hexd(0xBFD1A0CF1800A7C6ull));  // -2.75440000000000018E-001
@@ -492,20 +496,20 @@ struct NsslParams {
   Real piinv = Real(hexd(0x3FD45F306DC9C883ull));  // 3.18309886183790691E-001
   Real pid4 = Real(hexd(0x3FE921FB54442D18ull));  // 7.85398163397448279E-001
   Real xvrmn = Real(hexd(0x3D52DD592F1CB927ull));  // 2.68082688000000076E-013
-  Real xvrmx0 = Real(hexd(0x3E7E5BFE387060DCull));  // 1.13097384000000013E-007
+  Real xvrmx0 = NSSL_R4(0x33F2DFF3u, 0x3E7E5BFE387060DCull);  // 1.13097384000000013E-007
   Real xvsmn = Real(hexd(0x3CC2DD592F1CB927ull));  // 5.23599000000000149E-016
-  Real xvsmx = Real(hexd(0x3EA191AE60A95480ull));  // 5.23599000000000135E-007
-  Real xvfmn = Real(hexd(0x3D626C2918020CD0ull));  // 5.23599000000000140E-013
-  Real xvfmx = Real(hexd(0x3EA191AE60A95480ull));  // 5.23599000000000135E-007
-  Real xvgmn = Real(hexd(0x3D626C2918020CD0ull));  // 5.23599000000000140E-013
-  Real xvgmx = Real(hexd(0x3EA191AE60A95480ull));  // 5.23599000000000135E-007
+  Real xvsmx = NSSL_R4(0x350C8D72u, 0x3EA191AE60A95480ull);  // 5.23599000000000135E-007
+  Real xvfmn = NSSL_R4(0x2B136148u, 0x3D626C2918020CD0ull);  // 5.23599000000000140E-013
+  Real xvfmx = NSSL_R4(0x350C8D72u, 0x3EA191AE60A95480ull);  // 5.23599000000000135E-007
+  Real xvgmn = NSSL_R4(0x2B136148u, 0x3D626C2918020CD0ull);  // 5.23599000000000140E-013
+  Real xvgmx = NSSL_R4(0x350C8D72u, 0x3EA191AE60A95480ull);  // 5.23599000000000135E-007
   Real xvhmn = Real(hexd(0x0000000000000000ull));  // 0.00000000000000000E+000
-  Real xvhmn0 = Real(hexd(0x3DAF16855883759Bull));  // 1.41371729999999973E-011
+  Real xvhmn0 = NSSL_R4(0x2D78B42Eu, 0x3DAF16855883759Bull);  // 1.41371729999999973E-011
   Real xvhmx = Real(hexd(0x0000000000000000ull));  // 0.00000000000000000E+000
-  Real xvhmx0 = Real(hexd(0x3ED191AE60A95480ull));  // 4.18879200000000108E-006
-  Real xvhlmn = Real(hexd(0x3DAF16855883759Bull));  // 1.41371729999999973E-011
+  Real xvhmx0 = NSSL_R4(0x368C8D72u, 0x3ED191AE60A95480ull);  // 4.18879200000000108E-006
+  Real xvhlmn = NSSL_R4(0x2D78B42Eu, 0x3DAF16855883759Bull);  // 1.41371729999999973E-011
   Real xvhlmx = Real(hexd(0x0000000000000000ull));  // 0.00000000000000000E+000
-  Real xvhlmx0 = Real(hexd(0x3F0191AE60A95480ull));  // 3.35103360000000086E-005
+  Real xvhlmx0 = NSSL_R4(0x380C8D72u, 0x3F0191AE60A95480ull);  // 3.35103360000000086E-005
   Real dhlmn = Real(hexd(0x3F33A92A30553261ull));  // 2.99999999999999974E-004
   Real dhmn0 = Real(hexd(0x3F33A92A30553261ull));  // 2.99999999999999974E-004
   Real dhmn = Real(hexd(0x3F33A92A30553261ull));  // 2.99999999999999974E-004
@@ -515,19 +519,19 @@ struct NsslParams {
   Real xcradmn = Real(hexd(0x3EC0C6F7A0B5ED8Dull));  // 1.99999999999999991E-006
   Real cwradx = Real(hexd(0x3F0F75104D551D69ull));  // 6.00000000000000015E-005
   Real xcradmx = Real(hexd(0x3F0F75104D551D69ull));  // 6.00000000000000015E-005
-  Real cwc1 = Real(hexd(0x3F5F4A87D3A487F5ull));  // 1.90985931710274432E-003
+  Real cwc1 = NSSL_R4(0x3AFA543Eu, 0x3F5F4A87D3A487F5ull);  // 1.90985931710274432E-003
   Real xvcmn = Real(hexd(0x3C835140B3509CD2ull));  // 3.35103359999999974E-017
   Real xvcmx = Real(hexd(0x3D6FD5867F807870ull));  // 9.04779072000000074E-013
-  Real cwmasn = Real(hexd(0x3D22DD592F1CB925ull));  // 3.35103359999999969E-014
+  Real cwmasn = NSSL_R4(0x2916EACAu, 0x3D22DD592F1CB925ull);  // 3.35103359999999969E-014
   Real cwmasx = Real(hexd(0x3E0F16855883759Dull));  // 9.04779072000000035E-010
-  Real cwmasn5 = Real(hexd(0x3D626C2918020CD0ull));  // 5.23599000000000140E-013
+  Real cwmasn5 = NSSL_R4(0x2B136148u, 0x3D626C2918020CD0ull);  // 5.23599000000000140E-013
   Real xvimn = Real(hexd(0x3CC2DD592F1CB927ull));  // 5.23599000000000149E-016
-  Real xvimx = Real(hexd(0x3E31FDA021720082ull));  // 4.18879200000000019E-009
+  Real xvimx = NSSL_R4(0x318FED03u, 0x3E31FDA021720082ull);  // 4.18879200000000019E-009
   Real xvdmx = Real(hexd(0xBFF0000000000000ull));  // -1.00000000000000000E+000
   Real xvrmx = Real(hexd(0x0000000000000000ull));  // 0.00000000000000000E+000
   Real eperao = Real(hexd(0x3DA37B49463213D8ull));  // 8.85919999999999925E-012
   Real ec = Real(hexd(0x3C07A42F549647FBull));  // 1.60199999999999998E-019
-  Real eci = Real(hexd(0x43D5A82F5515338Cull));  // 6.24219725343320883E+018
+  Real eci = NSSL_R4(0x5EAD417Au, 0x43D5A82F5515338Cull);  // 6.24219725343320883E+018
   Real scwppmx = Real(hexd(0x3DB5FD7FE1796495ull));  // 1.99999999999999988E-011
   Real scippmx = Real(hexd(0x3DB5FD7FE1796495ull));  // 1.99999999999999988E-011
   Real c1f3 = Real(hexd(0x3FD5555555555555ull));  // 3.33333333333333315E-001
@@ -557,7 +561,7 @@ struct NsslParams {
   Real tka0 = Real(hexd(0x3F98E219652BD3C3ull));  // 2.42999999999999987E-002
   Real cv = Real(hexd(0x4086680000000000ull));  // 7.17000000000000000E+002
   Real cvv = Real(hexd(0x4096020000000000ull));  // 1.40850000000000000E+003
-  Real bfnu0 = Real(hexd(0x4018000000000001ull));  // 6.00000000000000089E+000
+  Real bfnu0 = NSSL_R4(0x40C00001u, 0x4018000000000001ull);  // 6.00000000000000089E+000
   Real ventr = Real(hexd(0x0000000000000000ull));  // 0.00000000000000000E+000
   Real ventrn = Real(hexd(0x0000000000000000ull));  // 0.00000000000000000E+000
   Real ventc = Real(hexd(0x0000000000000000ull));  // 0.00000000000000000E+000
@@ -605,7 +609,7 @@ struct NsslParams {
   Real ac_wthresh = Real(hexd(0x4024000000000000ull));  // 1.00000000000000000E+001
   bool nuaccoinp = false;
   bool arg_para = true;
-  Real nu_pmr = Real(hexd(0x3E401B2B29A4692Bull));  // 7.49999999999999933E-009
+  Real nu_pmr = NSSL_R4(0x3200D95Au, 0x3E401B2B29A4692Bull);  // 7.49999999999999933E-009
   Real nu_pgw = Real(hexd(0x3FE0F5C28F5C28F6ull));  // 5.30000000000000027E-001
   Real nu_kappa = Real(hexd(0x3FB1EB851EB851ECull));  // 7.00000000000000067E-002
   Real ac_pmr = Real(hexd(0x3E6466AE23AE1ED0ull));  // 3.79999999999999962E-008

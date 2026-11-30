@@ -1287,9 +1287,9 @@ CPPWRF_HD inline void WaterMainGlacier(NoahmpType& noahmp) {
   }
   water.state.SnowWaterEquivPrev = water.state.SnowWaterEquiv;
 
-  water.flux.VaporizeGrd = CPPWRF_STD_MAX(energy.flux.HeatLatentGrd / energy.state.LatHeatVapGrd, real(0.0));
+  water.flux.VaporizeGrd = CPPWRF_STD_MAX(real(0.0), energy.flux.HeatLatentGrd / energy.state.LatHeatVapGrd);
   water.flux.CondenseVapGrd =
-      std::abs(CPPWRF_STD_MIN(energy.flux.HeatLatentGrd / energy.state.LatHeatVapGrd, real(0.0)));
+      std::abs(CPPWRF_STD_MIN(real(0.0), energy.flux.HeatLatentGrd / energy.state.LatHeatVapGrd));
   water.flux.EvapGroundNet = water.flux.VaporizeGrd - water.flux.CondenseVapGrd;
 
   water.flux.SnowDepthIncr = water.flux.SnowfallGround / water.state.SnowfallDensity;

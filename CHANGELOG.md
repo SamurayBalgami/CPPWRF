@@ -29,7 +29,7 @@ resumes across versions from WRF's wrfrst files.
   restart included (suite cases LINN3, LINN3R, D6N3, D6N3R, D5N3, TAN3, TAN3R, NMPN3, NMPN3R in FP32, 3 parent steps
   and 1 h, the restarted ones also against WRF's wrfrst files at 30 min; data v17fp32n_data.tar; each also a CUDA FP32
   identity case). The FP32 build no longer refuses these on nests; it still refuses Noah-MP nests with crops or
-  irrigation, and P3, NSSL, RUC, the lake model, the UCM and the terrain options on nests (no real*4 reference).
+  irrigation, and the lake model, the UCM and the terrain options on nests (no real*4 reference).
 - The Pleim-Xiu land surface model (sf_surface_physics = 7, module_sf_pxlsm.F with its land-use tables
   module_sf_pxlsm_data.F, 2 soil layers through Noah's LSMINIT), CPU FP64, identical to WRF 4.8.0 -r8, with the
   Pleim-Xiu surface layer and ACM2: VEGELAND's land-use weighting (libmvec's vector log as in WRF's build), SOILPROP,
@@ -52,10 +52,35 @@ resumes across versions from WRF's wrfrst files.
   twins (tests/verify/refs/fer_refs.txt: real.exe on P4's met_em files, WRF's _DBL table). Refused (model and
   translator): nests, FP32 (no real*4 reference), the adaptive time step, do_radar_ref 1 / nwp_diagnostics, RRTMG with
   icloud = 0, the ideal cases; mp_physics 15 (FER_HIRES_ADVECT) and 95 (the old Eta Ferrier) stay unsupported.
+- FP32 identity with WRF 4.8.0 real*4 for the RUC LSM (sf_surface_physics 3), NSSL 2-moment (mp_physics 18 / 17) and P3
+  (50 / 51), on one domain (suite cases RUC4, N18, P3MP: 3 minutes, 1 h and restarted at 30 min) and on two-way nests
+  (RUCN3, NSN3, P3N3 and their restarted variants; data v17fp32s_data.tar; each also a CUDA FP32 identity case). The
+  FP32 build no longer refuses RUC, NSSL and P3 on nests; the translator no longer warns that they match in FP64
+  only. RUC4's restarted case waives TSNAV in the wrfrst comparison: WRF's RUC reads the uninitialised local ILNB
+  there (its other variables and the whole history are identical).
+- Column tests: tests/phys/mp_p3 and tests/phys/mp_nssl also run WRF real*4 against the float kernels when
+  WRF_R4_DIR is set.
 
 ### Fixed
+- FP32 build, P3: cons3 / cons7 took the -r8 value of gfortran's folded (25.e-6)**3 / (5.e-6)**3 rounded to float;
+  real*4 folds them in single precision.
+- FP32 build, NSSL: 19 PARAMETERs (xvrmx0, cwc1, eci, bfnu0, ...) and 10 literal powers in the kernel ((2.*50.e-6)**3
+  ...) took float(-r8 value) instead of real*4's single-precision fold; c1sw multiplied in double; the five vectorised
+  pow sites (_ZGVbN4vv_powf in real*4) called the scalar powf.
+- NSSL (FP64 and FP32): MAX / MIN with a literal returned the variable on a tie (-0.0 against 0.0, QNCCN) where
+  gfortran returns the constant (it moves the constant to the second operand); the 131 calls take the constant
+  second. No FP64 suite case reached a -0.0 there.
 - FP32 build: Noah's LSMINIT SNOALB after the nest feedback (rdmaxalb = false) computed MAXALB / 100 in double
   instead of REAL; the unused averaging branch of the integer feedback kernel summed in double.
+- MAX / MIN with a zero literal in the other ported schemes (FP64 and FP32, host and device): gfortran -O2 returns
+  the constant on a tie (-0.0 against 0.0), whichever side the source writes it on; 267 calls whose helper returned
+  the variable now take the constant on the helper's winning side (G3, Grell-Freitas, MSKF, Tiedtke, BouLac, QNSE
+  mass flux, Noah, Noah-MP, RUC, the lake model, Kessler, Morrison, Thompson, P3, NSSL (one left), WSM3 / 5 / 6, WDM5 / 6,
+  observation nudging, real.exe and the p / z level diagnostics). Noah's EC = MIN(CMC2MS, EC) took CMC2MS on a tie.
+  No suite case reached such a tie.
+- tools/maxlit.py lists every two-operand MAX / MIN with a floating zero literal in src/ and whether its helper
+  returns the constant on a tie (`--bad`, ctest maxlit; `--wrf` matches the sites to WRF's Fortran; `--fix`). The
+  column test test_phys_noah_negzero writes every zero of the generated inputs as -0.0 (tests/phys/negzero).
 
 ## 1.6.2 (2026-11-30)
 

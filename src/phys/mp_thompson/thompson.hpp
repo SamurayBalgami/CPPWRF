@@ -326,7 +326,7 @@ CPPWRF_HD inline Real ice_demott(Real tempc, Real rho, Real nifa) {
     Real xni = (Real(5.94e-5) * libm::pow(-tempc, Real(3.33))) *
                libm::pow(nifa_cc, (-(Real(0.0264) * tempc)) + Real(0.0033));
     xni = xni * rho / Real(rho_not0) * Real(1000.);
-    return c_max(Real(0.), xni);
+    return c_max(xni, Real(0.));
 }
 
 // module_mp_thompson.F iceKoop: homogeneous freezing of deliquesced aerosols (Koop et al. 2001)
@@ -344,7 +344,7 @@ CPPWRF_HD inline Real ice_koop(Real temp, Real qv, Real qvs, Real naero, Real dt
     const Real J_rate = libm::pow(Real(10.), log_J_rate);
     const Real prob_h = c_min(Real(1.) - libm::exp(-(J_rate * Real(ar_volume) * dt)), Real(1.));
     if (prob_h > Real(0.)) xni = c_min(prob_h * naero, Real(1000.E3));
-    return c_max(Real(0.0), xni);
+    return c_max(xni, Real(0.0));
 }
 
 // mp_thompson's column arrays (ThompsonKernel::operator()): on the GPU in the shared work buffer

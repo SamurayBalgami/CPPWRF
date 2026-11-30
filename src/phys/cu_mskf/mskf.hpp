@@ -884,7 +884,7 @@ struct MSKFKernel {
         {
             const T densplume = p0[0] / r / t0[0];
             T wst = hfx(i, j) / densplume / cp;
-            wst = c_max(static_cast<T>(0.), wst);
+            wst = c_max(wst, static_cast<T>(0.));
             wst = g * pblh(i, j) * wst;
             T thetav = libm::pow(static_cast<T>(1.e5) / p0[0], r / cp);
             thetav = t0[0] * thetav;

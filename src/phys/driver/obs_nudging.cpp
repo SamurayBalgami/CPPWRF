@@ -508,7 +508,7 @@ struct KNudob {
       const real dz_ramp = real(1.0) / fmaxr(real(1.0), vih2(i, j) - vih1(i, j));
       for (int k = 1; k <= c.kte; ++k) {
         real wtsig = fminr(real(1.0), real(1.0) + (vih1(i, j) - zslab(i, j, k - 1) + terrh(i, j)) * dz_ramp);
-        wtsig = fmaxr(real(0.0), wtsig);
+        wtsig = fmaxr(wtsig, real(0.0));
         if (wtsig <= real(0.0)) break;
         if (add) wt[k] = wt[k] + timewt * wtsig * wtij;
         if (scale) erfivr = qv_scale(i, j, k - 1, erfivr, qvb_at_ob_loc);
@@ -592,13 +592,13 @@ struct KNudob {
                   const real d = dprim + rindx * c.dcon * std::fabs(psurf - real(.001) * pbase(i, j, 0));
                   const real dsq = d * d;
                   wtij = (ris - dsq) / (ris + dsq);
-                  wtij = fmaxr(real(0.0), wtij);
+                  wtij = fmaxr(wtij, real(0.0));
                 } else {
                   wtij = (ris - rsq) / (ris + rsq);
                   const real scratch = (std::fabs(psurf - real(.001) * pbase(i, j, 0)) * c.dcon);
                   const real pdfac = real(1.) - fminr(real(1.0), scratch);
                   wtij = wtij * pdfac;
-                  wtij = fmaxr(real(0.0), wtij);
+                  wtij = fmaxr(wtij, real(0.0));
                 }
                 sfc_column(i, j, timewt, wtij, erfivr, qvb_at_ob_loc, true, wt, wt2err);
               }
@@ -628,7 +628,7 @@ struct KNudob {
                 const real ris = rindx * rinfac * rindx * rinfac;
                 const real rsq = rx * rx + ry * ry;
                 real wtij = (ris - rsq) / (ris + rsq);
-                wtij = fmaxr(real(0.0), wtij);
+                wtij = fmaxr(wtij, real(0.0));
                 const real rinprs = nsndlev == 1 ? real(7.5) : real(3.0);
                 if (nsndlev == 1) {
                   int komin = 1, komax = kte;
@@ -682,7 +682,7 @@ struct KNudob {
                       rinfac = fminr(rinfac, c.rinfmx);
                       const real ris2 = rindx * rinfac * rindx * rinfac;
                       wtij = (ris2 - rsq) / (ris2 + rsq);
-                      wtij = fmaxr(real(0.0), wtij);
+                      wtij = fmaxr(wtij, real(0.0));
                       real abs_pdiff_above = c.maxsnd_gap + real(1.0);
                       real abs_pdiff_below = c.maxsnd_gap + real(1.0);
                       real pobhi = real(-888888.), poblo = real(-888888.);

@@ -131,12 +131,12 @@ struct KesslerKernel {
     const int li = i - i0;
     for (int k = 0; k < nz; ++k) {
       real factorn = real(1.0) / (real(1.0) + c3 * dt * vm::pow(max(real(0.0), qr(i, j, k)), c4, li, ni));
-      real qrprod = qc(i, j, k) * (real(1.0) - factorn) + factorn * c1 * dt * max(qc(i, j, k) - c2, real(0.0));
+      real qrprod = qc(i, j, k) * (real(1.0) - factorn) + factorn * c1 * dt * max(real(0.0), qc(i, j, k) - c2);
       real rcgs = real(0.001) * rho(i, j, k);
 
-      qc(i, j, k) = max(qc(i, j, k) - qrprod, real(0.0));
+      qc(i, j, k) = max(real(0.0), qc(i, j, k) - qrprod);
       qr(i, j, k) = (qr(i, j, k) + prod[k] - qr(i, j, k));
-      qr(i, j, k) = max(qr(i, j, k) + qrprod, real(0.0));
+      qr(i, j, k) = max(real(0.0), qr(i, j, k) + qrprod);
 
       real temp = pii(i, j, k) * t(i, j, k);
       real pressure = real(1.000e+05) * vm::pow(pii(i, j, k), real(1004.0 / 287.0), li, ni);
@@ -148,12 +148,12 @@ struct KesslerKernel {
       real ern_num = (real(1.6) + real(124.9) * vm::pow(rcgs * qr(i, j, k), real(0.2046), li, ni)) * vm::pow(rcgs * qr(i, j, k), real(0.525), li, ni);
       real ern_den = real(2.55e8) / (pressure * qvs) + real(5.4e5);
       real ern_term1 = dt * (ern_num / ern_den) * (dim_qvs_qv / (rcgs * qvs));
-      real ern_term2 = max(-prod[k] - qc(i, j, k), real(0.0));
+      real ern_term2 = max(real(0.0), -prod[k] - qc(i, j, k));
       real ern = min(ern_term1, min(ern_term2, qr(i, j, k)));
 
       real product = max(prod[k], -qc(i, j, k));
       t(i, j, k) = t(i, j, k) + gam * (product - ern);
-      qv(i, j, k) = max(qv(i, j, k) - product + ern, real(0.0));
+      qv(i, j, k) = max(real(0.0), qv(i, j, k) - product + ern);
       qc(i, j, k) = qc(i, j, k) + product;
       qr(i, j, k) = qr(i, j, k) - ern;
     }

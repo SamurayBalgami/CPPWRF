@@ -103,7 +103,7 @@ CPPWRF_HD inline ThR th_r_from_thl_rt(real pp, real pthl, real prt, int lane_i, 
       const real zqvsat = XRD / XRV * zfoes / pp / (real(1.) + (XRD / XRV - real(1.)) * zfoes / pp);
       const real zrvsat = (real(1) - zcoef) * zqvsat * (real(1) + prt) + (zcoef)*prv;
       const real pfrac_ice = real(0.);
-      const real zrltemp = c_max(real(0.), prv - zrvsat);
+      const real zrltemp = c_max(prv - zrvsat, real(0.));
       prv = prv - zrltemp;
       prl = prl + pri + zrltemp;
       pri = pfrac_ice * (prl);
@@ -262,8 +262,8 @@ struct MFSHCONVKernel {
       rt_up[k] = rtm_f[k];
     }
     const real ztmax = real(2.0), zrmax = real(1.E-3);
-    thl_up[1] = thlm_f[1] + c_max(real(0.), c_min(ztmax, (psfth / std::sqrt(tkem_f[1])) * XALP_PERT));
-    rt_up[1] = rtm_f[1] + c_max(real(0.), c_min(zrmax, (psfrv / std::sqrt(tkem_f[1])) * XALP_PERT));
+    thl_up[1] = thlm_f[1] + c_max(c_min(ztmax, (psfth / std::sqrt(tkem_f[1])) * XALP_PERT), real(0.));
+    rt_up[1] = rtm_f[1] + c_max(c_min(zrmax, (psfrv / std::sqrt(tkem_f[1])) * XALP_PERT), real(0.));
     w_up2[1] = c_max(real(0.0001), (real(2.) / real(3.)) * tkem_f[1]);
     rc_up[1] = th_r_from_thl_rt(pres_f[1], thl_up[1], rt_up[1], li, ln).rl;
     // closure: L_up from the ground (ZTKEM_F(:,KK) = 0), the surface buoyancy flux, the mass flux at level 1
@@ -437,7 +437,7 @@ struct MFSHCONVKernel {
         zw2_half = w_up2[kk] + real(2) * (AE) * (zbuo);
       } else {
         pentr = real(0.);
-        pdetr = real(0.5) / (XABUO)*rlog(real(1.) + (real(2.) * (XABUO) / w_up2[kk]) * c_max(real(0.), -zbuo));
+        pdetr = real(0.5) / (XABUO)*rlog(real(1.) + (real(2.) * (XABUO) / w_up2[kk]) * c_max(-zbuo, real(0.)));
         zw2_half = w_up2[kk] + real(2) * (XABUO) * (zbuo);
       }
     }
@@ -471,16 +471,16 @@ struct MFSHCONVKernel {
     pdetr = c_max(zpart_dry * XDETR_LUP / (plup - real(0.5) * (zz[kk] + zz[kk + 1])), pdetr);
     constexpr real COEFFMF = XENTR_MF * XG / XCRAD_MF;
     if (otest && otestlcl) {  // the critical mixed fraction in the cloud
-      zkic = c_max(real(0.), zthv_up - thvm[kk]) * zkic / (zthv_up - zthvmix_1 + real(1.E-10));
-      zkic = c_max(real(0.), c_min(real(1.), zkic));
+      zkic = c_max(zthv_up - thvm[kk], real(0.)) * zkic / (zthv_up - zthvmix_1 + real(1.E-10));
+      zkic = c_max(c_min(real(1.), zkic), real(0.));
       const real zepsi = zkic * zkic, zdelta = (real(1.) - zkic) * (real(1.) - zkic);
       const real zepsi_cloud = c_min(zdelta, zepsi);
       pentr = COEFFMF * zepsi_cloud;
       pdetr = COEFFMF * zdelta;
     }
     if ((otest && !otestlcl) && (lcl || lcl2)) {
-      zkic = c_max(real(0.), zthv_up_f2 - zthv_plus) * zkic / (zthv_up_f2 - zthvmix_2 + real(1.E-10));
-      zkic = c_max(real(0.), c_min(real(1.), zkic));
+      zkic = c_max(zthv_up_f2 - zthv_plus, real(0.)) * zkic / (zthv_up_f2 - zthvmix_2 + real(1.E-10));
+      zkic = c_max(c_min(real(1.), zkic), real(0.));
       const real zepsi = zkic * zkic, zdelta = (real(1.) - zkic) * (real(1.) - zkic);
       const real zepsi_cloud = c_min(zdelta, zepsi);
       pentr = pentr + (real(1.) - zpart_dry) * COEFFMF * zepsi_cloud;

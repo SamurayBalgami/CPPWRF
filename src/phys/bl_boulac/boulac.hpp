@@ -93,7 +93,7 @@ CPPWRF_HD inline void dissip_bougeault(real g, int kte, const real* z, const rea
         real tl;
         if (bbb != real(0)) {
           const real x = beta * (th[izz] - th[iz]);
-          tl = (-(beta * (th[izz] - th[iz])) + sqrt(c_max(real(0.), x * x + real(2.) * bbb * beta * (te[iz] - zup_inf)))) /
+          tl = (-(beta * (th[izz] - th[iz])) + sqrt(c_max(x * x + real(2.) * bbb * beta * (te[iz] - zup_inf), real(0.)))) /
                bbb / beta;
         } else {
           if (th[izz] != th[iz])
@@ -119,7 +119,7 @@ CPPWRF_HD inline void dissip_bougeault(real g, int kte, const real* z, const rea
         real tl;
         if (bbb != real(0.)) {
           const real x = beta * (th[izz] - th[iz]);
-          tl = (beta * (th[izz] - th[iz]) + sqrt(c_max(real(0.), x * x + real(2.) * bbb * beta * (te[iz] - zdo_sup)))) /
+          tl = (beta * (th[izz] - th[iz]) + sqrt(c_max(x * x + real(2.) * bbb * beta * (te[iz] - zdo_sup), real(0.)))) /
                bbb / beta;
         } else {
           if (th[izz] != th[iz])
@@ -198,7 +198,7 @@ struct BoulacKernel {
     pblh(i, j) = pbl;
 
     // wstar; gamma (igamma = 1: Troen and Mahrt)
-    const real wts = c_max(real(0.), hfx(i, j) / rho1D[1] / cp);
+    const real wts = c_max(hfx(i, j) / rho1D[1] / cp, real(0.));
     const real wstar = libm::pow(g * wts * pbl / th01D[1], real(1. / 3.));
     for (int k = 0; k <= kte + 1; ++k) gamma1D[k] = real(0.);
     for (int iz = 2; iz <= kte; ++iz) {

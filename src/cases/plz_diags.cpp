@@ -67,7 +67,7 @@ void pld(const PlzInput& in, const PlzOptions& o, std::map<std::string, std::vec
             const real zu = real(0.5) * (G.m(in.zp, i, ke, j) + G.m(in.zb, i, ke, j) + G.m(in.zp, i, ke + 1, j) +
                                          G.m(in.zb, i, ke + 1, j)) / g;
             const real tu = (G.m(in.t, i, ke, j) + t0) * pow(pd / p1000mb, rcp);
-            const real qu = std::max(G.m(in.qv, i, ke, j), real(0.));
+            const real qu = std::max(real(0.), G.m(in.qv, i, ke, j));
             const real tvu = tu * (real(1.) + real(0.608) * qu);
             real gammas;
             if (zu > K::zshul) {
@@ -89,7 +89,7 @@ void pld(const PlzInput& in, const PlzOptions& o, std::map<std::string, std::vec
             v_pl[at] = real(0.5) * (G.v(i, ke, j) + G.v(i, ke, j + 1));
             real es = s4 * exp(s5 * (real(1.0) / real(273.0) - real(1.0) / tu));
             real qs = eps * es / (pd - es);
-            rh_pl[at] = std::max(G.m(in.qv, i, ke, j), real(0.)) / qs * real(100.);
+            rh_pl[at] = std::max(real(0.), G.m(in.qv, i, ke, j)) / qs * real(100.);
             es = s4 * exp(s5 * (real(1.0) / real(273.0) - real(1.0) / t_pl[at]));
             qs = eps * es / (pm - es);
             q_pl[at] = rh_pl[at] * qs / real(100.);
@@ -112,8 +112,8 @@ void pld(const PlzInput& in, const PlzOptions& o, std::map<std::string, std::vec
             const real vu = real(0.5) * (G.v(i, ke + 1, j) + G.v(i, ke + 1, j + 1));
             const real vd = real(0.5) * (G.v(i, ke, j) + G.v(i, ke, j + 1));
             v_pl[at] = (vu * (pm - pd) + vd * (pu - pm)) / (pu - pd);
-            const real qu = std::max(G.m(in.qv, i, ke + 1, j), real(0.));
-            const real qd = std::max(G.m(in.qv, i, ke, j), real(0.));
+            const real qu = std::max(real(0.), G.m(in.qv, i, ke + 1, j));
+            const real qd = std::max(real(0.), G.m(in.qv, i, ke, j));
             q_pl[at] = (qu * (pm - pd) + qd * (pu - pm)) / (pu - pd);
             real eu = qu * pu * real(0.01) / (eps + qu);
             real ed = qd * pd * real(0.01) / (eps + qd);
@@ -198,8 +198,8 @@ void zld(const PlzInput& in, const PlzOptions& o, std::map<std::string, std::vec
             const real vu = real(0.5) * (G.v(i, ke + 1, j) + G.v(i, ke + 1, j + 1));
             const real vd = real(0.5) * (G.v(i, ke, j) + G.v(i, ke, j + 1));
             v_zl[at] = (vu * (zm - zd) + vd * (zu - zm)) / (zu - zd);
-            const real qu = std::max(G.m(in.qv, i, ke + 1, j), real(0.));
-            const real qd = std::max(G.m(in.qv, i, ke, j), real(0.));
+            const real qu = std::max(real(0.), G.m(in.qv, i, ke + 1, j));
+            const real qd = std::max(real(0.), G.m(in.qv, i, ke, j));
             q_zl[at] = (qu * (zm - zd) + qd * (zu - zm)) / (zu - zd);
             real eu = qu * pu * real(0.01) / (eps + qu);
             real ed = qd * pd * real(0.01) / (eps + qd);

@@ -525,10 +525,10 @@ struct MorrisonKernel {
           NG3D = 0;
         }
         if (!(QC3D < QSMALL && QNI3D < Real(1.E-8) && QR3D < QSMALL && QG3D < Real(1.E-8))) {  // else GOTO 300
-          NS3D = c_max(Real(0.), NS3D);
-          NC3D = c_max(Real(0.), NC3D);
-          NR3D = c_max(Real(0.), NR3D);
-          NG3D = c_max(Real(0.), NG3D);
+          NS3D = c_max(NS3D, Real(0.));
+          NC3D = c_max(NC3D, Real(0.));
+          NR3D = c_max(NR3D, Real(0.));
+          NG3D = c_max(NG3D, Real(0.));
           if (QR3D >= QSMALL) rain();
           if (QC3D >= QSMALL) droplets();
           if (QNI3D >= QSMALL) snow();
@@ -710,11 +710,11 @@ struct MorrisonKernel {
       } else {
         // ---- below freezing ----
         NC3D = c.ndcnst * Real(1.E6) / RHO;  // iinum = 1
-        NI3D = c_max(Real(0.), NI3D);
-        NS3D = c_max(Real(0.), NS3D);
-        NC3D = c_max(Real(0.), NC3D);
-        NR3D = c_max(Real(0.), NR3D);
-        NG3D = c_max(Real(0.), NG3D);
+        NI3D = c_max(NI3D, Real(0.));
+        NS3D = c_max(NS3D, Real(0.));
+        NC3D = c_max(NC3D, Real(0.));
+        NR3D = c_max(NR3D, Real(0.));
+        NG3D = c_max(NG3D, Real(0.));
         if (QI3D >= QSMALL) {
           lami[k] = libm::pow(c.cons12 * NI3D / QI3D, Real(1.) / c.di);
           N0I = NI3D * lami[k];
@@ -1166,11 +1166,11 @@ struct MorrisonKernel {
         dumg[k] = qg(i, j, k) + qg3dten[k] * DT;
         dumfng[k] = ng(i, j, k) + ng3dten[k] * DT;
         dumfnc[k] = nc3d[k];  // iinum = 1
-        dumfni[k] = c_max(Real(0.), dumfni[k]);
-        dumfns[k] = c_max(Real(0.), dumfns[k]);
-        dumfnc[k] = c_max(Real(0.), dumfnc[k]);
-        dumfnr[k] = c_max(Real(0.), dumfnr[k]);
-        dumfng[k] = c_max(Real(0.), dumfng[k]);
+        dumfni[k] = c_max(dumfni[k], Real(0.));
+        dumfns[k] = c_max(dumfns[k], Real(0.));
+        dumfnc[k] = c_max(dumfnc[k], Real(0.));
+        dumfnr[k] = c_max(dumfnr[k], Real(0.));
+        dumfng[k] = c_max(dumfng[k], Real(0.));
         Real DLAMI = 0, DLAMR = 0, DLAMC = 0, DLAMS = 0, DLAMG = 0, PGAM = 0;
         if (dumi[k] >= QSMALL) {
           DLAMI = libm::pow(c.cons12 * dumfni[k] / dumi[k], Real(1.) / c.di);
@@ -1482,11 +1482,11 @@ struct MorrisonKernel {
             NG3D = NG3D + NR3D;
             NR3D = 0;
           }
-          NI3D = c_max(Real(0.), NI3D);
-          NS3D = c_max(Real(0.), NS3D);
-          nc3d[k] = c_max(Real(0.), nc3d[k]);
-          NR3D = c_max(Real(0.), NR3D);
-          NG3D = c_max(Real(0.), NG3D);
+          NI3D = c_max(NI3D, Real(0.));
+          NS3D = c_max(NS3D, Real(0.));
+          nc3d[k] = c_max(nc3d[k], Real(0.));
+          NR3D = c_max(NR3D, Real(0.));
+          NG3D = c_max(NG3D, Real(0.));
           // the numbers within the slope limits (the droplet number is reset below: iinum = 1)
           if (QI3D >= QSMALL) {
             Real LAMI = libm::pow(c.cons12 * NI3D / QI3D, Real(1.) / c.di);

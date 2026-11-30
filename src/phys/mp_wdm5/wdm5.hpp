@@ -477,13 +477,13 @@ struct Wdm5Kernel {
               const Real supice = satdt - prevp - pidep - psdep;
               const Real xni0 = Real(1.e3) * libm::exp(Real(0.1) * supcol);
               const Real roqi0 = Real(4.92e-11) * libm::exp(libm::log(xni0) * (Real(1.33)));
-              pigen = c_max(Real(0.), (roqi0 / dn[k] - c_max(qci2[k], Real(0.))) * rdtcld);
+              pigen = c_max((roqi0 / dn[k] - c_max(qci2[k], Real(0.))) * rdtcld, Real(0.));
               pigen = c_min(c_min(pigen, satdt), supice);
             }
             // psaut: conversion(aggregation) of ice to snow [HDC 12]
             if (qci2[k] > Real(0.)) {
               const Real qimax = c.roqimax / dn[k];
-              psaut = c_max(Real(0.), (qci2[k] - qimax) * rdtcld);
+              psaut = c_max((qci2[k] - qimax) * rdtcld, Real(0.));
             }
           }
           // psevp: evaporation of melting snow [HL A35] [RH83 A27]
@@ -641,9 +641,9 @@ struct Wdm5Kernel {
         }
         // pcact, ncact: CCN activation [LH 8] [KK 14] [LH A2] [KK 12]
         if (rh1[k] > Real(1.)) {
-          Real ncact = c_max(Real(0.), ((ncr1[k] + ncr2[k]) *
+          Real ncact = c_max(((ncr1[k] + ncr2[k]) *
                                             c_min(Real(1.), libm::pow((rh1[k] / Real(c.satmax)), Real(c.actk))) -
-                                        ncr2[k])) /
+                                        ncr2[k]), Real(0.)) /
                        dtcld;
           ncact = c_min(ncact, c_max(ncr1[k], Real(0.)) / dtcld);
           // (actr*1.E-6)**3, folded by gfortran: the correctly rounded cube of actr*1.E-6 in the build's REAL

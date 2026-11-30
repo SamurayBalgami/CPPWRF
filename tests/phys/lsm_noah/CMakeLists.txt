@@ -77,3 +77,15 @@ add_test(
 # CPPWRF_LIBMVEC_VENDOR: WRF's side links the vector functions of the same vendor (tests/phys/wrf_fortran.sh)
 set_tests_properties(test_phys_noah PROPERTIES LABELS diff SKIP_RETURN_CODE 77
                      ENVIRONMENT "CPPWRF_LIBMVEC_VENDOR=${CPPWRF_LIBMVEC_VENDOR}")
+
+# The same comparison with every zero of the generated inputs written as -0.0 (tests/phys/negzero): the signed-zero
+# ties of MIN / MAX (gfortran -O2 returns a zero constant on a tie, else the second operand) must follow WRF's
+add_test(
+  NAME test_phys_noah_negzero
+  COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/run_test.sh ${CMAKE_CURRENT_BINARY_DIR}
+  WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+)
+set_tests_properties(test_phys_noah_negzero PROPERTIES LABELS diff SKIP_RETURN_CODE 77
+                     ENVIRONMENT "CPPWRF_LIBMVEC_VENDOR=${CPPWRF_LIBMVEC_VENDOR};CPPWRF_NEGZERO=1;PYTHONPATH=${CPPWRF_ROOT}/tests/phys/negzero")
+# both write their inputs and outputs in this directory
+set_tests_properties(test_phys_noah test_phys_noah_negzero PROPERTIES RESOURCE_LOCK lsm_noah_dir)

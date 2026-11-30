@@ -68,9 +68,9 @@ CPPWRF_HD inline void ResistanceCanopyStomataBallBerry(NoahmpType& noahmp, int I
                         CPPWRF_STD_MIN(energy.state.PressureVaporCanAir, energy.state.VapPresSatCanopy));
 
     for (int IndIter = 1; IndIter <= NumIter; ++IndIter) {
-      real WJ = CPPWRF_STD_MAX(CI - CP, real(0.0)) * J / (CI + real(2.0) * CP) * biochem.param.PhotosynPathC3 +
+      real WJ = CPPWRF_STD_MAX(real(0.0), CI - CP) * J / (CI + real(2.0) * CP) * biochem.param.PhotosynPathC3 +
                 J * (real(1.0) - biochem.param.PhotosynPathC3);
-      real WC = CPPWRF_STD_MAX(CI - CP, real(0.0)) * CarboxylRateMax / (CI + AWC) * biochem.param.PhotosynPathC3 +
+      real WC = CPPWRF_STD_MAX(real(0.0), CI - CP) * CarboxylRateMax / (CI + AWC) * biochem.param.PhotosynPathC3 +
                 CarboxylRateMax * (real(1.0) - biochem.param.PhotosynPathC3);
       real WE = real(0.5) * CarboxylRateMax * biochem.param.PhotosynPathC3 +
                 real(4000.0) * CarboxylRateMax * CI / forcing.PressureAirRefHeight *
@@ -96,8 +96,8 @@ CPPWRF_HD inline void ResistanceCanopyStomataBallBerry(NoahmpType& noahmp, int I
       real R1 = Q / A;
       real R2 = C / Q;
       ResistanceStomataTmp = CPPWRF_STD_MAX(R1, R2);
-      CI = CPPWRF_STD_MAX(CS - PhotosynLeafTmp * forcing.PressureAirRefHeight * real(1.65) * ResistanceStomataTmp,
-                    real(0.0));
+      CI = CPPWRF_STD_MAX(real(0.0),
+                    CS - PhotosynLeafTmp * forcing.PressureAirRefHeight * real(1.65) * ResistanceStomataTmp);
     }
 
     ResistanceStomataTmp = ResistanceStomataTmp * CF;
@@ -1545,7 +1545,7 @@ CPPWRF_HD inline void SoilSnowWaterPhaseChange(NoahmpType& noahmp) {
             MassWatIceTmp(LoopInd) =
                 CPPWRF_STD_MIN(MassWatTotInit(LoopInd) - water.state.SoilSupercoolWater(LoopInd),
                          MassWatIceInit(LoopInd) - WaterPhaseChg(LoopInd));
-            MassWatIceTmp(LoopInd) = CPPWRF_STD_MAX(MassWatIceTmp(LoopInd), real(0.0));
+            MassWatIceTmp(LoopInd) = CPPWRF_STD_MAX(real(0.0), MassWatIceTmp(LoopInd));
           }
         }
         EnergyResLeft = EnergyRes(LoopInd) -

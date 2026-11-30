@@ -46,6 +46,17 @@ CASES = [
 CASES += [(c[0].replace("_fp64_cpu", "_fp64_cuda"), "cuda_dp") + tuple(c[2:]) for c in list(CASES)
           if c[1] == "cpu_dp" and c[0].startswith("real_p4n17_")]
 
+# N18 in FP32 against WRF real*4 (wrfref flavor r4, tag v17fp32s; data v17fp32s_data.tar: run_N18_r4 from
+# run_P4_cpu_sp's real*4 inputs): 3 steps (history every step), 1 h, 1 h restarted at 30 min (its wrfrst identical to WRF's); each also a
+# cuda_sp_id case
+_R4 = f"{WR}/run_N18_r4"
+CASES += [
+    ("real_p4n18_fp32_cpu", "cpu_sp", _C, ["real.dir=" + f"{_R4}/steps"], f"{_R4}/steps/wrfout_d01_{_D}", 180, _TR),
+    ("real_p4n18_fp32_cpu_1h", "cpu_sp", _C, ["real.dir=" + _R4] + _1H, f"{_R4}/wrfout_d01_{_D}", 3600, _TR),
+    ("real_p4n18_fp32_cpu_1h_rst", "cpu_sp", _C, ["real.dir=" + _R4] + _1H + ["suite.restart_at=1800"],
+     f"{_R4}/wrfout_d01_{_D}", 3600, _TR),
+]
+
 STATUS = [
     ('N18', 'P4 with NSSL 2-moment (mp_physics 18: hail, CCN, graupel / hail volume) and KF; restarted at 30 min',
      '1 h'),
@@ -54,3 +65,4 @@ STATUS = [
 ]
 
 DATA = {c[0]: 'suite_data.tar,port_c08_data.tar' for c in CASES}
+DATA.update({c[0]: 'v17fp32s_data.tar' for c in CASES if '_fp32_c' in c[0] and c[1] in ('cpu_sp', 'cuda_sp_id')})

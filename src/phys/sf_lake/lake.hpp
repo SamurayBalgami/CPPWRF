@@ -214,7 +214,7 @@ CPPWRF_HD inline r8 soil_therm_prop(const LakeColumn& col, const LakeSoil& so, r
       const r8 fl = liq[j] / (ice[j] + liq[j]);
       r8 dke, dksat;
       if (t_soisno[j] >= tfrz) {
-        dke = c_max(0., 0. + 1.0);  // log10(satw) + 1.0, log10(1) = 0 (2231)
+        dke = c_max(0. + 1.0, 0.);  // log10(satw) + 1.0, log10(1) = 0 (2231)
         dksat = so.tksatu[j];
       } else {
         dke = satw;
@@ -772,7 +772,7 @@ CPPWRF_HD inline void snow_water(LakeColumn& col, r8 dtime, r8 qflx_rain_grnd, r
     liq[snl + 1] = liq[snl + 1] + wgdif;
   }
   liq[snl + 1] = liq[snl + 1] + (qflx_rain_grnd + qflx_dew_grnd - qflx_evap_grnd) * dtime;
-  liq[snl + 1] = c_max(0., liq[snl + 1]);
+  liq[snl + 1] = c_max(liq[snl + 1], 0.);
   r8 vol_liq[6], vol_ice[6], eff_porosity[6];  // element j + 5, j = -4..0
   for (int j = -nlevsnow + 1; j <= 0; ++j) {
     if (j >= snl + 1) {
@@ -789,11 +789,11 @@ CPPWRF_HD inline void snow_water(LakeColumn& col, r8 dtime, r8 qflx_rain_grnd, r
         if (eff_porosity[j + 5] < wimp || eff_porosity[j + 6] < wimp) {
           qout = 0.;
         } else {
-          qout = c_max(0., (vol_liq[j + 5] - ssi * eff_porosity[j + 5]) * dz[j]);
+          qout = c_max((vol_liq[j + 5] - ssi * eff_porosity[j + 5]) * dz[j], 0.);
           qout = c_min(qout, (rl(1.) - vol_ice[j + 6] - vol_liq[j + 6]) * dz[j + 1]);
         }
       } else {
-        qout = c_max(0., (vol_liq[j + 5] - ssi * eff_porosity[j + 5]) * dz[j]);
+        qout = c_max((vol_liq[j + 5] - ssi * eff_porosity[j + 5]) * dz[j], 0.);
       }
       qout = qout * rl(1000.);
       liq[j] = liq[j] - qout;
@@ -832,7 +832,7 @@ CPPWRF_HD inline void snow_compaction(LakeColumn& col, r8 dtime, const int* imel
         if (new_layer_undef && j == 0 && (frac_iceold[j + 4] - fi) / frac_iceold[j + 4] > 0.)
           raise_fatal(kFatalLakeImelt);
         if (imelt[j + 4] == 1) {
-          ddz3 = -rl(1.) / dtime * c_max(0., (frac_iceold[j + 4] - fi) / frac_iceold[j + 4]);
+          ddz3 = -rl(1.) / dtime * c_max((frac_iceold[j + 4] - fi) / frac_iceold[j + 4], 0.);
         } else {
           ddz3 = 0.;
         }
