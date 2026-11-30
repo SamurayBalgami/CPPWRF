@@ -8,5 +8,6 @@
 GOD1_r8 wrf_runs/run_P4_r8 r8 physics.mp_physics=7 time_control.run_seconds=3600 time_control.history_interval_s=600 time_control.restart_interval=30 run.real=WRF-4.8.0-r8/main/real.exe:wrf_runs/real/run_P4_r8
 GODR_r8 wrf_runs/run_P4_r8 r8 physics.mp_physics=7 physics.use_mp_re=0 physics.do_radar_ref=1 physics.cu_physics=0 time_control.run_seconds=3600 time_control.history_interval_s=600 time_control.restart_interval=30 run.real=WRF-4.8.0-r8/main/real.exe:wrf_runs/real/run_P4_r8
 # GODV: V3 (Alps, 3 km, no cumulus, MYJ, Noah-MP, RRTMG radt 5) with Goddard, from run_V3_r8's inputs (30 min, history
-# every 15 min, wrfrst at 15 min); data v17godv_data.tar (suite_data.tar: run_V3_r8).
+# every 15 min, wrfrst at 15 min); data v17godv_data.tar (suite_data.tar: run_V3_r8). Dispatched with restart_refs=none
+# (dt 18 s: no restart files at whole minutes for rst_ / rsm_; the 30 min case restarted at 15 min covers it).
 GODV_r8 wrf_runs/run_V3_r8 r8 physics.mp_physics=7 time_control.run_seconds=1800 time_control.history_interval_s=900 time_control.restart_interval=15
