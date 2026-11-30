@@ -1960,6 +1960,8 @@ class TestWrfNamelistSemantics(unittest.TestCase):
             sec = t.translate()
             self.assertEqual(t.errors, [])
             self.assertEqual(sec["output"]["tslist"], os.path.join(os.path.abspath(d), "tslist"))
+            # proven against WRF -r8 only: the FP32 build refuses the time series
+            self.assertTrue(any("tslist" in w and "FP64 only" in w for w in t.warnings), t.warnings)
             for k in ("max_ts_locs", "ts_buf_size", "max_ts_level", "tslist_unstagger_winds"):
                 self.assertNotIn(k, sec["output"])
             with open(nml, "w") as f:
@@ -2296,6 +2298,7 @@ class TestWrfNamelistSemantics(unittest.TestCase):
         t, sec = run(tc23, p_ok)
         self.assertEqual(t.errors, [])
         self.assertEqual(sec["diags"], {"p_lev_diags": 1, "press_levels": "85000,50000,20000"})
+        self.assertTrue(any("p_lev_diags = 1" in w and "FP64 only" in w for w in t.warnings), t.warnings)
         self.assertEqual((sec["output"]["auxhist23"], sec["output"]["auxhist23_interval"]), (True, 10))
         t, sec = run(tc23, p_ok + ", use_tot_or_hyd_p = 1, extrap_below_grnd = 2, p_lev_missing = -888.")
         self.assertEqual(t.errors, [])
@@ -2306,6 +2309,7 @@ class TestWrfNamelistSemantics(unittest.TestCase):
                      z_ok)
         self.assertEqual(t.errors, [])
         self.assertEqual(sec["diags"], {"z_lev_diags": 1, "z_levels": "-10,1500", "z_lev_missing": -777.0})
+        self.assertTrue(any("z_lev_diags = 1" in w and "FP64 only" in w for w in t.warnings), t.warnings)
         self.assertEqual(sec["output"]["auxhist22_interval"], 30)
         for tc, diags, err in (
                 ("io_form_auxhist23 = 2", p_ok, "requires auxhist23 file information"),
@@ -2378,6 +2382,7 @@ class TestWrfNamelistSemantics(unittest.TestCase):
         self.assertEqual(t.errors, [])
         self.assertEqual((sec["phys"]["nwp_diagnostics"], sec["phys"]["nwp_history_interval"], sec["phys"]["do_radar_ref"]),
                          (1, 10, 1))
+        self.assertTrue(any("nwp_diagnostics = 1" in w and "FP64 only" in w for w in t.warnings), t.warnings)
         self.assertNotIn("phys_nwp_history_interval", sec["d02"])
         text = self.NEST.replace("&time_control ", "&time_control history_interval = 10, 20, nwp_diagnostics = 1, ") + phys
         t = WrfTranslator(parse_namelist(complete(text)), output_format="wrfout")

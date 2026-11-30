@@ -7,7 +7,17 @@ resumes across versions from WRF's wrfrst files.
 
 ## Unreleased
 
+### Changed
+- The FP32 build refuses nwp_diagnostics = 1, p_lev_diags / z_lev_diags and the tslist time series: they are proven
+  against WRF -r8 only (suite cases NWP1, PL1, PL2, ZL1, ZL2, TS1, TS2) and had run without a real*4 reference. The
+  translator warns that they match WRF in FP64 only (tests/verify/fp32_guard_test.py, ctest fp32_guard).
+
 ### Added
+- CUDA FP64 twins (tolerance 0) of the v1.6.1 / v1.6.2 suite cases that had CPU FP64 cases only: NMPN3, TAN3, P3N3,
+  P3NCN3, RUCN3, UCN3, LKN3, LKN3M, NSN3, D6N3, D5N3, D6HN3, D6CN3, TWN3, TW2N3, SRN3, TSN3 (and their restarted
+  variants), PL1, PL2, ZL1, ZL2 (72 cases). tests/verify/selftest.py fails when a case tag has CPU FP64 cases and no
+  CUDA FP64 case, unless tests/verify/cases/__init__.py's NO_GPU_TWIN gives the reason; wrf_suite.py --cuda-dp lists
+  such cases.
 - YSU's topographic wind correction (topo_wind = 1, 2) on two-way nests, CPU FP64, identical to WRF 4.8.0 -r8:
   start_em's CTOPO / CTOPO2 on the nest's blended terrain and on the parent's fed-back terrain, CTOPO / CTOPO2 fed
   back after every parent step, restart (suite cases TWN3, TWN3R, TW2N3). Refused on nests: FP32 (no real*4

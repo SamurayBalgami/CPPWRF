@@ -77,6 +77,22 @@ def expect(name, rep, should_fail, failures):
         failures.append(name)
 
 
+def gpu_twins(failures):
+    """Every case tag with a cpu_dp case has a cuda_dp one or a reason in cases.NO_GPU_TWIN (GPU blind spots), and
+    NO_GPU_TWIN has no stale entry."""
+    import cases
+    gaps, stale = cases.gpu_twin_gaps()
+    for name, bad in (("cpu_dp cases without a cuda_dp twin", gaps), ("stale NO_GPU_TWIN entries", stale)):
+        print(f"{'FAIL' if bad else 'ok  '} {name}: {', '.join(bad) if bad else 'none'}")
+        if bad:
+            failures.append(name)
+    # the check itself: a cpu_dp case of a new tag without a twin is found
+    gaps, _ = cases.gpu_twin_gaps(cases.CASES + [("real_zzselftest_r8_fp64_cpu", "cpu_dp")])
+    if gaps != ["zzselftest"]:
+        print(f"FAIL gpu_twin_gaps does not find a new cpu_dp tag: {gaps}")
+        failures.append("gpu_twin_gaps")
+
+
 def main():
     failures = []
     tmp = tempfile.mkdtemp(prefix="cppwrf_selftest_", dir=os.environ.get("CPPWRF_SCRATCH"))
@@ -156,6 +172,7 @@ def main():
     expect("compare missing variable", verify.run_compare(a, c, 1e-6), True, failures)
 
     exact_faults(tmp, failures)
+    gpu_twins(failures)
 
     print("\nSELFTEST", "FAILED: " + ", ".join(failures) if failures else "PASSED", f"(data in {tmp})")
     return 1 if failures else 0

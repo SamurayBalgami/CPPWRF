@@ -1443,6 +1443,8 @@ class WrfTranslator:
             return
         sections["phys"]["nwp_diagnostics"] = 1
         sections["phys"]["nwp_history_interval"] = hi
+        self.warn("WRF nwp_diagnostics = 1: CPPWRF matches WRF in FP64 only (the FP32 build refuses it: no real*4 "
+                  "reference).")
         sections["phys"]["do_radar_ref"] = 1
 
     def translate_output_diagnostics(self, sections, dt: float, has_physics_suite: bool):
@@ -1548,6 +1550,8 @@ class WrfTranslator:
             self.get_opt("diags", f"{opt}_dfi", 0)  # digital filter initialisation only
             sections["output"][f"auxhist{stream}"] = True
             sections["output"][f"auxhist{stream}_interval"] = iv
+            self.warn(f"WRF {opt} = 1: CPPWRF matches WRF in FP64 only (the FP32 build refuses it: no real*4 "
+                      "reference).")
 
     def check_outname(self, key, default):
         """history_outname / rst_outname: the model names its files as WRF's construct_filename2a (<domain>, <date>,
@@ -3921,6 +3925,8 @@ class WrfTranslator:
                            "by CPPWRF.")
             else:
                 sections["output"]["tslist"] = os.path.abspath(ts_file)
+                self.warn("A tslist file (time series): CPPWRF matches WRF in FP64 only (the FP32 build refuses it: "
+                          "no real*4 reference).")
                 for key, default in (("max_ts_locs", 5), ("ts_buf_size", 200), ("max_ts_level", 15)):
                     v = self.get_opt("domains", key, default)
                     if v != default:

@@ -512,6 +512,12 @@ if(TARGET cppwrf)
            $<TARGET_FILE:cppwrf> ${CMAKE_BINARY_DIR}/nest_guard WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   set_tests_properties(nest_guard PROPERTIES LABELS unit SKIP_RETURN_CODE 77
                        ENVIRONMENT "OMP_NUM_THREADS=2;OMP_WAIT_POLICY=passive")
+  # options without a WRF real*4 reference refused by the FP32 build (tslist, p_lev_diags / z_lev_diags,
+  # nwp_diagnostics; tests/verify/fp32_guard_test.py; P4, skipped without ${CPPWRF_WRF_RUNS}/run_P4_r8/steps)
+  add_test(NAME fp32_guard COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/verify/fp32_guard_test.py
+           $<TARGET_FILE:cppwrf> ${CMAKE_BINARY_DIR}/fp32_guard WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  set_tests_properties(fp32_guard PROPERTIES LABELS unit SKIP_RETURN_CODE 77
+                       ENVIRONMENT "OMP_NUM_THREADS=2;OMP_WAIT_POLICY=passive")
   # runs resumed from CPPWRF's own restart file and from a wrfrst file with changed intervals
   # (tests/verify/restart_resume_test.py; P1, skipped without ${CPPWRF_WRF_RUNS}/run_P1_r8/steps)
   add_test(NAME restart_resume COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/verify/restart_resume_test.py

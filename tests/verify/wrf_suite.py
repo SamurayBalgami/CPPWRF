@@ -1749,6 +1749,11 @@ def main():
                     help="print docs/STATUS.md's case table (FILE: replace it there) and exit")
     ap.add_argument("--data-for", metavar="NAME[,NAME]", help="print the data tars these cases (exact names) read and exit")
     a = ap.parse_args()
+    if a.cuda_dp:  # GPU blind spots: configurations with cpu_dp cases only (tests/verify/cases/__init__.py)
+        import cases as _cases
+        _gaps, _ = _cases.gpu_twin_gaps()
+        if _gaps:
+            print(f"WARNING: cpu_dp cases without a cuda_dp twin (not run here): {', '.join(_gaps)}", flush=True)
     if a.data_for is not None:
         names = [n for n in a.data_for.split(",") if n]
         unknown = [n for n in names if n not in [c[0] for c in CASES] + SPECIAL]

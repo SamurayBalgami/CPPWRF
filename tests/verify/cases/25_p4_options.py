@@ -277,3 +277,14 @@ DATA = {
     'real_rrtm_r8_fp64_cpu_1h': 'suite_data.tar,port_c25b_data.tar,v05_files_links.tar',
     'real_rrtm_r8_fp64_cuda_1h': 'suite_data.tar,port_c25b_data.tar,v05_files_links.tar',
 }
+
+# CUDA FP64 twins (tolerance 0) of the cases of v1.6.1 / v1.6.2 that had only cpu_dp ones: the same configuration,
+# reference and variables (cases.gpu_twin_gaps: wrf_suite.py --cuda-dp skipped them)
+_GPU_TWINS = ("nmpn3", "nmpn3r", "tan3", "tan3r", "p3n3", "p3n3r", "p3ncn3", "rucn3", "rucn3r", "ucn3", "lkn3", "lkn3r",
+              "lkn3m", "nsn3", "nsn3r", "d6n3", "d6n3r", "d5n3", "d6hn3", "d6cn3", "twn3", "twn3r", "tw2n3", "srn3",
+              "srn3r", "tsn3", "tsn3r", "pl1", "pl2", "zl1", "zl2")
+_names = {c[0] for c in CASES}
+_twins = [(c[0].replace("_fp64_cpu", "_fp64_cuda"), "cuda_dp") + tuple(c[2:]) for c in CASES
+          if c[1] == "cpu_dp" and c[0].split("_")[1] in _GPU_TWINS and c[0].replace("_fp64_cpu", "_fp64_cuda") not in _names]
+CASES += _twins
+DATA.update({t[0]: DATA[t[0].replace("_fp64_cuda", "_fp64_cpu")] for t in _twins})

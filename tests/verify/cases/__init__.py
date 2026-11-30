@@ -51,3 +51,38 @@ def _id_name(n):
 _ID = [(_id_name(c[0]), "cuda_sp_id") + tuple(c[2:]) for c in CASES if c[1] == "cpu_sp"]
 CASES += _ID
 DATA.update({_id_name(c[0]): DATA[c[0]] for c in CASES if c[1] == "cpu_sp" and c[0] in DATA})
+
+
+# GPU blind spots: wrf_suite.py --cuda-dp runs only the cuda_dp cases, so a configuration with only cpu_dp cases is
+# never run on the GPU. Every case tag (real_<tag>_...) with a cpu_dp case needs a cuda_dp case of the same tag,
+# unless it is listed here with the reason (a CPU-only feature, or a variant whose code the GPU suite runs through
+# another tag's case). tests/verify/selftest.py fails on a tag missing from both; wrf_suite.py --cuda-dp prints them.
+NO_GPU_TWIN = {
+    "bl1": "BouLac restart check only (real_bl1_r8_fp64_cpu_1h_rst); BouLac runs on the GPU in BL4",
+    "g9f2": "output metadata (global attributes) of A09's run; the A09 physics has its cuda_dp case",
+    "g9f6c": "output metadata of N3 steps; N3 has its cuda_dp cases",
+    "m4c5": "MSKF with cudt 5, a variant of M4 (cuda_dp case real_m4_r8_fp64_cuda_1h)",
+    "n3f1": "fed-back land use at the nest's start (host code at the nest's initialisation, the same on the GPU)",
+    "n3m": "MYNN on nests: the domains' scalars paired by name (host code); MYNN runs on the GPU in its own cases",
+    "ob1r": "observation nudging restart check (OB1R against WRF restarted); OB1 has its cuda_dp case",
+    "p4bmj": "BMJ in P4, a variant of the BMJ cases with cuda_dp twins (P9BMJ)",
+    "p9bmj5": "BMJ with cudt 5, a variant of P9BMJ (its cuda_dp case)",
+    "q1": "QNSE PBL; the GPU suite runs QNSE in Q4",
+    "q1m": "QNSE with mfshconv 1; the GPU suite runs it in Q4M",
+    "skvr": "skin SST restart check (6 h); SKV has its cuda_dp case",
+}
+
+
+def _tag(name):
+    return name.split("_")[1] if name.startswith("real_") and name.count("_") >= 2 else None
+
+
+def gpu_twin_gaps(cases=None):
+    """The case tags with a cpu_dp case and no cuda_dp case, not in NO_GPU_TWIN (sorted); and the NO_GPU_TWIN tags
+    that have a cuda_dp case now or no case at all (stale entries)."""
+    cases = CASES if cases is None else cases
+    cpu = {_tag(c[0]) for c in cases if c[1] == "cpu_dp"} - {None}
+    gpu = {_tag(c[0]) for c in cases if c[1] == "cuda_dp"} - {None}
+    gaps = sorted(cpu - gpu - set(NO_GPU_TWIN))
+    stale = sorted(t for t in NO_GPU_TWIN if t in gpu or t not in cpu)
+    return gaps, stale

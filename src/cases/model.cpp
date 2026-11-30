@@ -8,6 +8,7 @@
 #include <numbers>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 
 #include "core/constants.hpp"
@@ -549,6 +550,9 @@ Model Model::build(const io::Config& cfg) {
     // do_radar_ref = 1, so the microphysics must have REFL_10CM)
     if (const int nwp = int(cfg.get_int("phys.nwp_diagnostics", 0)); nwp != 0) {
       if (nwp != 1) throw std::runtime_error("phys.nwp_diagnostics: 0 or 1, not " + std::to_string(nwp));
+      // proven against WRF -r8 only (suite case NWP1; the column test also covers real*4); no real*4 model reference
+      if (std::is_same_v<real, float>)
+        throw std::runtime_error("phys.nwp_diagnostics = 1 is supported in FP64 only (no real*4 reference)");
       if (!m.suite)
         throw std::runtime_error("phys.nwp_diagnostics = 1 without surface-layer, land-surface, PBL or cumulus "
                                  "physics is not supported");

@@ -1065,6 +1065,10 @@ bool DomainRunner::start() {
     throw std::runtime_error("diags.p_lev_diags = 1 goes with output.auxhist23 (WRF: auxhist23_interval and io_form_auxhist23)");
   if ((cfg_.get_int("diags.z_lev_diags", 0) == 1) != std::any_of(auxh_.begin(), auxh_.end(), [](const AuxHist& a) { return a.stream == 22; }))
     throw std::runtime_error("diags.z_lev_diags = 1 goes with output.auxhist22 (WRF: auxhist22_interval and io_form_auxhist22)");
+  // proven against WRF -r8 only (suite cases PL1, PL2, ZL1, ZL2); no real*4 reference
+  if (std::is_same_v<real, float> &&
+      (cfg_.get_int("diags.p_lev_diags", 0) != 0 || cfg_.get_int("diags.z_lev_diags", 0) != 0))
+    throw std::runtime_error("diags.p_lev_diags / diags.z_lev_diags are supported in FP64 only (no real*4 reference)");
 
   if (g.dt <= 0.0) throw std::runtime_error("time.dt must be > 0 (got " + std::to_string(g.dt) + ")");
   if (g.nx <= 0) throw std::runtime_error("grid.nx must be > 0 (got " + std::to_string(g.nx) + ")");
@@ -1299,6 +1303,9 @@ void DomainRunner::init_time_series() {
   o.max_ts_level = int(cfg_.get_int("output.max_ts_level", 15));
   o.unstagger = cfg_.get_bool("output.tslist_unstagger_winds", false);
   if (o.ts_buf_size < 1) throw std::runtime_error("output.ts_buf_size must be >= 1");
+  // proven against WRF -r8 only (suite cases TS1, TS2); no real*4 reference
+  if (std::is_same_v<real, float>)
+    throw std::runtime_error("output.tslist (time series) is supported in FP64 only (no real*4 reference)");
   if (tile::tiled() || tile::count() > 1)
     throw std::runtime_error("output.tslist with run.tiles or run.ranks is not supported");
   if (m_.xlat.empty() || !m_.suite)
