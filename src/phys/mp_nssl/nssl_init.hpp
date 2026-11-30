@@ -331,7 +331,7 @@ inline int nssl_init(NsslParams<Real>& P, NsslTables<Real>& T, const NsslConfig&
   P.ventrn = gamma_sp(P.alphar + R(2.5) + P.br / R(2.)) / gamma_sp(P.alphar + R(1.));
   P.ventc = gamma_sp(P.cnu + R(4.) / R(3.)) / pow(P.cnu + R(1.), R(1.) / R(3.)) / gamma_sp(P.cnu + R(1.));
   // (snu + 1.0)**(-1./3.): snu is a PARAMETER, so gfortran folds the power (MPFR, correctly rounded)
-  P.c1sw = gamma_sp(P.snu + R(4.) / R(3.)) * hexd(nssl_c1sw_pow_bits) / gamma_sp(P.snu + R(1.0));
+  P.c1sw = gamma_sp(P.snu + R(4.) / R(3.)) * R(hexd(nssl_c1sw_pow_bits)) / gamma_sp(P.snu + R(1.0));  // real*4: 0x3FDAE07E
   for (int l = 3; l <= 30; ++l) P.qxmin(l) = 1.0e-12;
   P.qxmin(P.lc) = 1.e-9; P.qxmin(P.lr) = 1.e-7; P.qxmin(P.li) = 1.e-12; P.qxmin(P.ls) = 1.e-7;
   P.qxmin(P.lh) = 1.e-7; P.qxmin(P.lhl) = 1.e-7;

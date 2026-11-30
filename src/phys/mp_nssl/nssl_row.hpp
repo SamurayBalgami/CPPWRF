@@ -303,7 +303,7 @@ CPPWRF_HD inline void nssl_row(const NsslParams<Real>& P, Work W, const NsslRowA
       if (P.lhl > 1) A.qhl(i, jy, k) = an(ix, 1, kz, P.lhl);
       if (flag_ccn && P.lccn > 1 && !flag_qndrop) {
         if (P.lccna > 1) {
-          A.cn(i, jy, k) = c_max(NR(0.0), an(ix, 1, kz, P.lccna));
+          A.cn(i, jy, k) = c_max(an(ix, 1, kz, P.lccna), NR(0.0));
         } else {
           A.cn(i, jy, k) = an(ix, 1, kz, P.lccn);
         }

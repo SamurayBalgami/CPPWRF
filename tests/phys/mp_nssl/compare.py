@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Compares the NSSL test outputs of WRF and the C++ port bit for bit (tolerance 0) and prints the first differences."""
+"""Compares the NSSL test outputs of WRF and the C++ port bit for bit (tolerance 0), in REAL*8 or (--fp32) REAL*4,
+and prints the first differences."""
 import struct
 import sys
 
@@ -14,8 +15,9 @@ def main():
     inp, fo, co = sys.argv[1:4]
     with open(inp, "rb") as f:
         nx, ny, nz, nsteps = struct.unpack("<6id", f.read(32))[:4]
-    a = np.fromfile(fo, "<u8")
-    b = np.fromfile(co, "<u8")
+    ut, ft = ("<u4", "<f4") if "--fp32" in sys.argv[4:] else ("<u8", "<f8")
+    a = np.fromfile(fo, ut)
+    b = np.fromfile(co, ut)
     n3, n2 = nx * nz * ny, nx * ny
     per = len(N3) * n3 + len(N2) * n2
     if a.size != per * nsteps or b.size != a.size:
@@ -31,7 +33,7 @@ def main():
             d = np.nonzero(x != y)[0]
             if d.size:
                 bad += 1
-                xf, yf = x.view("<f8"), y.view("<f8")
+                xf, yf = x.view(ft), y.view(ft)
                 k = d[0]
                 if q < len(N3):
                     i, kk, j = k % nx + 1, (k // nx) % nz + 1, k // (nx * nz) + 1

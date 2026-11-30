@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The C++ NSSL 2-moment microphysics (nssl_init, nssl_row for every j row of the tile) on the input of
-// driver_nssl.f90; writes the same output.
+// driver_nssl.f90 in double or (--fp32) in float (the input is double); writes the same output.
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <string>
 #include <vector>
 #include "phys/mp_nssl/nssl_init.hpp"
 #include "phys/mp_nssl/nssl_row.hpp"
@@ -12,8 +13,9 @@ using namespace cppwrf::phys::mp_nssl;
 using cppwrf::View2;
 using cppwrf::View3;
 
-int main(int argc, char** argv) {
-  if (argc < 3) return 2;
+namespace {
+template <class Real>
+int run(char** argv) {
   FILE* f = std::fopen(argv[1], "rb");
   if (!f) return 1;
   int hdr[6];
@@ -25,24 +27,29 @@ int main(int argc, char** argv) {
   const int sk = nx, sj = nx * nz;
   const std::size_t pad3 = 1 + sj, pad2 = 1 + nx;
   constexpr int N3 = 35, N2 = 9;
-  std::vector<std::vector<double>> a3(N3, std::vector<double>(pad3 + n3, 0.0));
-  std::vector<std::vector<double>> a2(N2, std::vector<double>(pad2 + n2, 0.0));
-  for (int q = 0; q < 26; ++q)
-    if (std::fread(a3[q].data() + pad3, 8, n3, f) != n3) return 1;
+  std::vector<std::vector<Real>> a3(N3, std::vector<Real>(pad3 + n3, Real(0)));
+  std::vector<std::vector<Real>> a2(N2, std::vector<Real>(pad2 + n2, Real(0)));
+  std::vector<double> buf(n3);
+  for (int q = 0; q < 26; ++q) {
+    if (std::fread(buf.data(), 8, n3, f) != n3) return 1;
+    for (std::size_t m = 0; m < n3; ++m) a3[q][pad3 + m] = Real(buf[m]);
+  }
   // rainnc snownc hailnc grplnc
   const int acc_ids[4] = {0, 2, 4, 6};
-  for (int q : acc_ids)
-    if (std::fread(a2[q].data() + pad2, 8, n2, f) != n2) return 1;
-  auto V3 = [&](int q) { return View3<double>{a3[q].data() + pad3 - 1 - sj, sj, sk}; };
-  auto C3 = [&](int q) { return View3<const double>{a3[q].data() + pad3 - 1 - sj, sj, sk}; };
-  auto V2 = [&](int q) { return View2<double>{a2[q].data() + pad2 - 1 - nx, nx}; };
+  for (int q : acc_ids) {
+    if (std::fread(buf.data(), 8, n2, f) != n2) return 1;
+    for (std::size_t m = 0; m < n2; ++m) a2[q][pad2 + m] = Real(buf[m]);
+  }
+  auto V3 = [&](int q) { return View3<Real>{a3[q].data() + pad3 - 1 - sj, sj, sk}; };
+  auto C3 = [&](int q) { return View3<const Real>{a3[q].data() + pad3 - 1 - sj, sj, sk}; };
+  auto V2 = [&](int q) { return View2<Real>{a2[q].data() + pad2 - 1 - nx, nx}; };
 
-  static NsslParams<double> P;
-  static NsslTables<double> T;
+  static NsslParams<Real> P;
+  static NsslTables<Real> T;
   nssl_init(P, T, NsslConfig{});
 
-  NsslRowArgs<double> A{};
-  A.its = 1; A.ite = nx; A.nz = nz; A.dtp = dt; A.flag_ccn = true; A.cu_used = cu_used != 0;
+  NsslRowArgs<Real> A{};
+  A.its = 1; A.ite = nx; A.nz = nz; A.dtp = Real(dt); A.flag_ccn = true; A.cu_used = cu_used != 0;
   A.has_reqc = A.has_reqi = A.has_reqs = 1; A.nssl_ssat_output = ssat_out; A.do_dbz = true;
   A.th = V3(0); A.qv = V3(1); A.qc = V3(2); A.qr = V3(3); A.qi = V3(4); A.qs = V3(5); A.qh = V3(6); A.qhl = V3(7);
   A.ccw = V3(8); A.crw = V3(9); A.cci = V3(10); A.csw = V3(11); A.chw = V3(12); A.chl = V3(13); A.vhw = V3(14);
@@ -64,10 +71,17 @@ int main(int argc, char** argv) {
       nssl_row(P, W, A, jy);
     }
     const int outs[23] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 26, 27, 28, 29, 30, 31};
-    for (int q : outs) std::fwrite(a3[q].data() + pad3, 8, n3, o);
-    for (int q = 0; q < N2; ++q) std::fwrite(a2[q].data() + pad2, 8, n2, o);
+    for (int q : outs) std::fwrite(a3[q].data() + pad3, sizeof(Real), n3, o);
+    for (int q = 0; q < N2; ++q) std::fwrite(a2[q].data() + pad2, sizeof(Real), n2, o);
   }
   std::fclose(o);
   std::fclose(f);
   return 0;
+}
+}  // namespace
+
+int main(int argc, char** argv) {
+  if (argc < 3) return 2;
+  const bool fp32 = argc > 3 && std::string(argv[3]) == "--fp32";
+  return fp32 ? run<float>(argv) : run<double>(argv);
 }

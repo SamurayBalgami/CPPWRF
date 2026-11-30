@@ -56,6 +56,24 @@ measured against WRF real*8 instead.
 | `real_nmpn3_fp32_cpu` | NMPN3: N3 with Noah-MP (sf_surface_physics 4) on both domains | WRF real*4 run_NMPN3_r4/steps (3 parent steps, history every parent step) | 8 frames x 556 variables | identical |
 | `real_nmpn3_fp32_cpu_1h` | NMPN3 | WRF real*4 run_NMPN3_r4 (1 h) | 14 frames x 556 variables | identical |
 | `real_nmpn3r_fp32_cpu_1h` | NMPN3R: NMPN3 restarted at 30 min from its own wrfrst files | WRF real*4 run_NMPN3_r4 (1 h, wrfrst at 30 min) | 14 frames x 556 variables, and the wrfrst files at 30 min | identical |
+| `real_ruc4_fp32_cpu` | RUC4: P4 with the RUC LSM (sf_surface_physics 3, 9 levels) | WRF real*4 run_RUC4_r4/steps | 4 frames x 222 variables | identical |
+| `real_ruc4_fp32_cpu_1h` | RUC4 | WRF real*4 run_RUC4_r4 (1 h) | 7 frames x 222 variables | identical |
+| `real_ruc4_fp32_cpu_1h_rst` | RUC4 restarted at 30 min from its own wrfrst file | WRF real*4 run_RUC4_r4 (1 h, wrfrst at 30 min) | 7 frames x 222 variables, and 649 of the 650 wrfrst variables (TSNAV waived: WRF's uninitialised ILNB) | identical |
+| `real_p4n18_fp32_cpu` | N18: P4 with NSSL 2-moment (mp_physics 18) | WRF real*4 run_N18_r4/steps | 4 frames x 231 variables | identical |
+| `real_p4n18_fp32_cpu_1h` | N18 | WRF real*4 run_N18_r4 (1 h) | 7 frames x 231 variables | identical |
+| `real_p4n18_fp32_cpu_1h_rst` | N18 restarted at 30 min from its own wrfrst file | WRF real*4 run_N18_r4 (1 h, wrfrst at 30 min) | 7 frames x 231 variables, and the wrfrst file (656 variables) | identical |
+| `real_p3mp_fp32_cpu` | P3MP: P4 with P3 (mp_physics 50) | WRF real*4 run_P3MP_r4/steps | 4 frames x 225 variables | identical |
+| `real_p3mp_fp32_cpu_1h` | P3MP | WRF real*4 run_P3MP_r4 (1 h) | 7 frames x 225 variables | identical |
+| `real_p3mp_fp32_cpu_1h_rst` | P3MP restarted at 30 min from its own wrfrst file | WRF real*4 run_P3MP_r4 (1 h, wrfrst at 30 min) | 7 frames x 225 variables, and the wrfrst file (648 variables) | identical |
+| `real_rucn3_fp32_cpu` | RUCN3: N3 with the RUC LSM on both domains | WRF real*4 run_RUCN3_r4/steps (3 parent steps, history every parent step) | 8 frames x 400 variables | identical |
+| `real_rucn3_fp32_cpu_1h` | RUCN3 | WRF real*4 run_RUCN3_r4 (1 h) | 14 frames x 400 variables | identical |
+| `real_rucn3r_fp32_cpu_1h` | RUCN3R: RUCN3 restarted at 30 min from its own wrfrst files | WRF real*4 run_RUCN3_r4 (1 h, wrfrst at 30 min) | 14 frames x 400 variables, and the wrfrst files at 30 min | identical |
+| `real_nsn3_fp32_cpu` | NSN3: N3 with NSSL 2-moment (mp_physics 18) on both domains | WRF real*4 run_NSN3_r4/steps (3 parent steps, history every parent step) | 8 frames x 418 variables | identical |
+| `real_nsn3_fp32_cpu_1h` | NSN3 | WRF real*4 run_NSN3_r4 (1 h) | 14 frames x 418 variables | identical |
+| `real_nsn3r_fp32_cpu_1h` | NSN3R: NSN3 restarted at 30 min from its own wrfrst files | WRF real*4 run_NSN3_r4 (1 h, wrfrst at 30 min) | 14 frames x 418 variables, and the wrfrst files at 30 min | identical |
+| `real_p3n3_fp32_cpu` | P3N3: N3 with P3 (mp_physics 50) on both domains | WRF real*4 run_P3N3_r4/steps (3 parent steps, history every parent step) | 8 frames x 406 variables | identical |
+| `real_p3n3_fp32_cpu_1h` | P3N3 | WRF real*4 run_P3N3_r4 (1 h) | 14 frames x 406 variables | identical |
+| `real_p3n3r_fp32_cpu_1h` | P3N3R: P3N3 restarted at 30 min from its own wrfrst files | WRF real*4 run_P3N3_r4 (1 h, wrfrst at 30 min) | 14 frames x 406 variables, and the wrfrst files at 30 min | identical |
 | `real_kesskf_fp32_cpu` | KESSKF: P4 with Kessler (mp_physics 1) | WRF real*4 run_KESSKF_cpu_sp/steps | 4 frames x 194 variables | identical |
 | `real_kesskf_fp32_cpu_1h` | KESSKF | WRF real*4 run_KESSKF_cpu_sp (1 h) | 7 frames x 216 variables | identical |
 | `real_acm7_fp32_cpu` | ACM7: P4 with the ACM2 PBL over the Pleim-Xiu surface layer | WRF real*4 run_ACM7_cpu_sp/steps | 4 frames x 197 variables | identical |
@@ -91,6 +109,15 @@ The older WRF real*4 run_P4 of port_fp32r4_data.tar, the reference of the fast C
 differs from a rerun of the same `wrf.exe` with the same inputs and namelist here from the first 10 minutes on
 (U at 176903 of 469920 points), with or without glibc's FMA variants; it was made by another run of WRF real*4 and
 is not used for the CPU FP32 cases.
+The RUC4 / N18 / P3MP and RUCN3 / NSN3 / P3N3 references (v17fp32s_data.tar) are WRF real*4 runs of wrfref (flavor
+r4) from P4's real*4 inputs (RUC4: real.exe real*4 on N3's met_em files, whose d01 is P4's domain) and from N3's.
+Before them the CPU FP32 build differed: P3 in cons3 / cons7 (gfortran folds (25.e-6)**3 and (5.e-6)**3 in the
+literal's kind, and float(the -r8 fold) is 1 ulp off), NSSL in 19 module PARAMETERs and 10 literal powers of the
+same kind (the column test tests/phys/mp_nssl with WRF_R4_DIR, against a gfortran real*4 dump of every module
+constant), in its five vectorised pows (real*4 calls _ZGVbN4vv_powf there as -r8 calls the 2-lane pow) and in
+MAX / MIN with a literal: gfortran moves the constant to the second operand, so a -0.0 against 0.0 (and a NaN)
+gives the constant whichever side the source writes it on (QNCCN at a few points after 10 minutes). RUC needed no
+change; its wrfrst TSNAV differs where WRF reads the uninitialised local ILNB (thin snow, src/phys/lsm_ruc/ruc.hpp).
 
 The platform is x86-64 Linux. The references are WRF real*4 runs on Debian 13, against its glibc 2.41's libm and
 libmvec; WRF real*4 is built with gfortran 14.2 `-O2 -ftree-vectorize -funroll-loops` (SSE2, its configure default),
@@ -231,7 +258,8 @@ C3 1.61 / 1.71, C4 3.32 / 3.80. The identity build is the default from 1.3.0.
   (mp_physics 28) with aerosol input fields or wif_input_opt 2, the MYNN options other than the defaults
   (MYNNX1 / MYNNX2, SPP), WDM6 with hail_opt 1, the other microphysics, cumulus, PBL, surface and radiation schemes,
   nests other than N1 / N3 / MON3 / MV1 / VX1 and the N3 physics variants above (more than two domains, vertical
-  refinement), restarts other than those of LINN3R / D6N3R / TAN3R / NMPN3R. Each needs
+  refinement), restarts other than those of LINN3R / D6N3R / TAN3R / NMPN3R / RUCN3R / NSN3R / P3N3R / RUC4 / N18 /
+  P3MP; P3 with mp_physics 51 and NSSL with mp_physics 17 (column tests only). Each needs
   the same work: its WRF real*4 reference, the dumps, its vectorised loops, its REAL constants.
 - Other compilers or libm versions for WRF real*4 (Intel, AVX2 builds use the 8-lane functions): not covered; the
   references are WRF real*4 built against glibc 2.41, and CPPWRF computes glibc 2.41's float functions on any host.

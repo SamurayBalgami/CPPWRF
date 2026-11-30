@@ -242,6 +242,14 @@ def restart_at(sets):
     return next((float(x.split("=", 1)[1]) for x in sets if x.startswith("suite.restart_at=")), None)
 
 
+def rst_waived(sets):
+    """suite.rst_waive=VAR,...: wrfrst variables at the restart time that are not compared with WRF's (only where WRF
+    itself reads uninitialised memory: the case's comment gives the reason); the resumed run's history is still
+    compared at tolerance 0."""
+    v = next((x.split("=", 1)[1] for x in sets if x.startswith("suite.rst_waive=")), "")
+    return tuple(filter(None, v.split(",")))
+
+
 def slow(sets):
     """A slow case (suite.slow in its --set list): run only with --slow or when --only --exact names it."""
     return "suite.slow" in sets
@@ -631,14 +639,14 @@ def wrfrst_case(refs, out, cfg, sets):
     return bad, f"{n} wrfrst files" + (" identical" if not bad else "") + f" ({exact.summary(stats, [(noise, 'WRF leaves them uninitialised')])})"
 
 
-def wrfrst_pair(mine, ref, stats, noise):
+def wrfrst_pair(mine, ref, stats, noise, waive=()):
     """One wrfrst file of CPPWRF's against WRF's at tolerance 0 (every variable, attribute and global attribute;
-    the variables WRF leaves uninitialised, wrf_suite.uninitialised, not counted: added to `noise` when they
-    differ): ([differences], number of frames); `stats`: exact.compare_stream's counts."""
+    the variables WRF leaves uninitialised, wrf_suite.uninitialised, and the case's suite.rst_waive ones not counted:
+    added to `noise` when they differ): ([differences], number of frames); `stats`: exact.compare_stream's counts."""
     import exact
     with _NC:
         dif, n = exact.compare_stream([mine], [ref], stats=stats, wrf_reference=True,
-                                      waive=uninitialised, noise=noise)
+                                      waive=lambda ds: uninitialised(ds) + list(waive), noise=noise)
     return [f"{k}: {v}" for k, v in dif.items()], n
 
 
@@ -719,7 +727,7 @@ def reference_domain_errors(cfg, sets, refs):
             if not os.path.basename(w).startswith(f"wrfout_{d}_")]
 
 
-def restarted_case(b, cfg, sets, refs, t, mid, out, native=False):
+def restarted_case(b, cfg, sets, refs, t, mid, out, native=False, rst_waive=()):
     """A run to `t` s restarted at `mid` s from its own wrfrst files: the first run (to one step past mid, wrfrst files
     at mid only: written within the run, as WRF's, not at its last step, where WRF's history alarm is still ringing)
     and the resumed one (mid to t) together against WRF's uninterrupted run at tolerance 0 (every reference frame;
@@ -757,7 +765,7 @@ def restarted_case(b, cfg, sets, refs, t, mid, out, native=False):
             bad += errors + errors_c
             if errors or errors_c:
                 continue
-            b2, _ = wrfrst_pair(mine[split], ref[0], stats, noise)
+            b2, _ = wrfrst_pair(mine[split], ref[0], stats, noise, rst_waive)
             bad += [f"{d}.wrfrst.{x}" for x in b2]
             seeds[d] = mine[split]
             os.symlink(seeds[d], os.path.join(rst, name))
@@ -1824,6 +1832,7 @@ def main():
         mid = restart_at(sets)
         rst_check = wrfrst_check(sets)
         native = "suite.native_restart" in sets
+        rst_waive = rst_waived(sets)
         chain = chain_at(sets)
         lrst = layout_restart_at(sets)
         tile_env = tile_check_env(sets)
@@ -1849,7 +1858,7 @@ def main():
                     return False, f"FAIL  {name:22s} configuration differs from {nl}: {'; '.join(dif)}"
             sets = sets + ["output.format=wrfout"] + ([f"output.wrf_namelist={nl}"] if os.path.exists(nl) else [])
         if exact and mid:
-            bad, what = restarted_case(b, cfg, sets, refs, t, mid, out, native)
+            bad, what = restarted_case(b, cfg, sets, refs, t, mid, out, native, rst_waive)
             done(out, not bad)
             return not bad, (f"{'PASS' if not bad else 'FAIL'}  {name:22s} t={t:g}s exact: {what}"
                              + (f"  [{'; '.join(x[:300] for x in bad[:6])}{' ...' if len(bad) > 6 else ''}]" if bad else ""))

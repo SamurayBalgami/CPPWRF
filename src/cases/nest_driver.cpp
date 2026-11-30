@@ -567,13 +567,6 @@ std::vector<NestDomainSpec> parse_nest_specs(const io::Config& root_cfg) {
                                  "in FP64 only (WRF real*4 interpolates those integer fields' bits as REAL; no real*4 "
                                  "reference)");
     }
-  // RUC LSM with nests: proven in FP64 against WRF -r8 (suite case RUCN3); no real*4 reference
-  if (std::is_same_v<real, float>)
-    for (const std::string& k : root_cfg.keys())
-      if ((k == "phys.sf_surface_physics" || (k.size() > 18 && k.compare(k.size() - 18, 18, "sf_surface_physics") == 0)) &&
-          root_cfg.get_int(k, 0) == 3)
-        throw std::runtime_error("nested runs with the RUC LSM (sf_surface_physics = 3) are supported in FP64 only (no "
-                                 "real*4 reference)");
   // the proven RUC nest: 9 soil levels with the revised MM5 surface layer (RUCN3); MYJSFC / the MYJ PBL and 6 levels
   // are not proven on nests
   if (max_dom > 1 && root_cfg.get_int("phys.sf_surface_physics", 0) == 3 &&
@@ -1228,16 +1221,8 @@ int run_nested(const io::Config& root_cfg, const std::string& out_dir) {
   for (const NestDomainSpec& sp : specs) io::check_option_tiers(sp.cfg, sp.tag + ": ");
   for (const NestDomainSpec& sp : specs) {
     const long mp = sp.cfg.get_int("phys.mp_physics", 0);
-    // P3 in a nest: proven in FP64 against WRF -r8d8 (suite case P3N3); no real*4 reference
-    if ((mp == 50 || mp == 51) && std::is_same_v<real, float>)
-      throw std::runtime_error(sp.tag + ": phys.mp_physics = " + std::to_string(mp) + " (P3) with nests is supported in "
-                               "FP64 only (no real*4 reference)");
-    // Lin, WDM5 / WDM6, the aerosol-aware Thompson and Noah-MP on nests: FP64 against WRF -r8 / -r8d8 (LINN3, D6N3,
-    // D5N3, TAN3, NMPN3), FP32 against WRF real*4 (the same cases' FP32 ones)
-    // NSSL in a nest: proven in FP64 against WRF -r8d8 (suite cases NSN3, NSN3R); no real*4 reference
-    if (mp == 18 && std::is_same_v<real, float>)
-      throw std::runtime_error(sp.tag + ": phys.mp_physics = 18 (NSSL) with nests is supported in FP64 only (no real*4 "
-                               "reference)");
+    // Lin, WDM5 / WDM6, the aerosol-aware Thompson, Noah-MP, P3, NSSL and RUC on nests: FP64 against WRF -r8 / -r8d8
+    // (LINN3, D6N3, D5N3, TAN3, NMPN3, P3N3, NSN3, RUCN3), FP32 against WRF real*4 (the same cases' FP32 ones)
     // the lake model: proven in FP64 with the same lake options on every domain (lakeini on the parent after the
     // feedback); the lake on some domains only, other per-domain lake options and FP32 are not proven
     {

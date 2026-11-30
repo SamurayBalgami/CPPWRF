@@ -13,9 +13,25 @@ resumes across versions from WRF's wrfrst files.
   restart included (suite cases LINN3, LINN3R, D6N3, D6N3R, D5N3, TAN3, TAN3R, NMPN3, NMPN3R in FP32, 3 parent steps
   and 1 h, the restarted ones also against WRF's wrfrst files at 30 min; data v17fp32n_data.tar; each also a CUDA FP32
   identity case). The FP32 build no longer refuses these on nests; it still refuses Noah-MP nests with crops or
-  irrigation, and P3, NSSL, RUC, the lake model, the UCM and the terrain options on nests (no real*4 reference).
+  irrigation, and the lake model, the UCM and the terrain options on nests (no real*4 reference).
+- FP32 identity with WRF 4.8.0 real*4 for the RUC LSM (sf_surface_physics 3), NSSL 2-moment (mp_physics 18 / 17) and P3
+  (50 / 51), on one domain (suite cases RUC4, N18, P3MP: 3 minutes, 1 h and restarted at 30 min) and on two-way nests
+  (RUCN3, NSN3, P3N3 and their restarted variants; data v17fp32s_data.tar; each also a CUDA FP32 identity case). The
+  FP32 build no longer refuses RUC, NSSL and P3 on nests; the translator no longer warns that they match in FP64
+  only. RUC4's restarted case waives TSNAV in the wrfrst comparison: WRF's RUC reads the uninitialised local ILNB
+  there (its other variables and the whole history are identical).
+- Column tests: tests/phys/mp_p3 and tests/phys/mp_nssl also run WRF real*4 against the float kernels when
+  WRF_R4_DIR is set.
 
 ### Fixed
+- FP32 build, P3: cons3 / cons7 took the -r8 value of gfortran's folded (25.e-6)**3 / (5.e-6)**3 rounded to float;
+  real*4 folds them in single precision.
+- FP32 build, NSSL: 19 PARAMETERs (xvrmx0, cwc1, eci, bfnu0, ...) and 10 literal powers in the kernel ((2.*50.e-6)**3
+  ...) took float(-r8 value) instead of real*4's single-precision fold; c1sw multiplied in double; the five vectorised
+  pow sites (_ZGVbN4vv_powf in real*4) called the scalar powf.
+- NSSL (FP64 and FP32): MAX / MIN with a literal returned the variable on a tie (-0.0 against 0.0, QNCCN) where
+  gfortran returns the constant (it moves the constant to the second operand); the 131 calls take the constant
+  second. No FP64 suite case reached a -0.0 there.
 - FP32 build: Noah's LSMINIT SNOALB after the nest feedback (rdmaxalb = false) computed MAXALB / 100 in double
   instead of REAL; the unused averaging branch of the integer feedback kernel summed in double.
 

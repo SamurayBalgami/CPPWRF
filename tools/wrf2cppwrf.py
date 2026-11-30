@@ -867,9 +867,6 @@ class WrfTranslator:
     def nssl_options(self, mp_physics: int):
         """NSSL microphysics (mp_physics 17 / 18): check_a_mundo's settings must be mp_physics 18's defaults
         (2-moment, hail, CCN, graupel and hail volume); every nssl_2mom_init parameter its Registry default."""
-        if self._max_dom > 1:
-            self.warn(f"WRF mp_physics = {mp_physics} (NSSL) with nests: CPPWRF matches WRF in FP64 only (the FP32 "
-                      "build refuses it: no real*4 reference).")
         if "nssl_mp_params" in self.nml:
             self.error("WRF namelist group &nssl_mp_params (nssl_2mom_init's module settings) is not supported by "
                        "CPPWRF.")
@@ -2448,10 +2445,6 @@ class WrfTranslator:
                 # P3 always computes REFL_10CM; do_radar_ref = 1 adds REFD_MAX (not ported)
                 if self.get_opt("physics", "do_radar_ref", 0) == 1:
                     self.error(f"WRF do_radar_ref = 1 with mp_physics = {mp_physics} (P3) is not supported by CPPWRF.")
-                if self._max_dom > 1:
-                    # TH_OLD / QV_OLD (rusd) fed back and smoothed with the state; proven in FP64 (P3N3, P3NCN3)
-                    self.warn(f"WRF mp_physics = {mp_physics} (P3) with nests: CPPWRF matches WRF in FP64 only (the "
-                              "FP32 build refuses it: no real*4 reference).")
             if mp_physics in (17, 18):
                 self.nssl_options(mp_physics)
                 sections["phys"]["mp_physics"] = 18  # check_a_mundo: mp_physics 17 becomes 18
@@ -3603,9 +3596,8 @@ class WrfTranslator:
                           "with that fix, CPPWRF FP32 matches stock WRF real*4 (with opt_crop / opt_irr != 0 the FP32 "
                           "build refuses Noah-MP nests: no real*4 reference).")
             if 3 in self.get_opt_list("physics", "sf_surface_physics")[:max_dom]:
-                # the RUC fields fed back (Registry), RUCLSMINIT on the parent after the feedback (suite case RUCN3)
-                self.warn("WRF sf_surface_physics = 3 (RUC) with nests: CPPWRF matches WRF in FP64 only (the FP32 "
-                          "build refuses it: no real*4 reference).")
+                # the RUC fields fed back (Registry), RUCLSMINIT on the parent after the feedback (suite case RUCN3,
+                # FP64 and FP32)
                 # proven with 9 soil levels and the revised MM5 surface layer (RUCN3) only
                 if (self.get_opt("physics", "num_soil_layers", 6) != 9
                         or self.get_dom_opt("physics", "sf_sfclay_physics", 0, 0) != 1

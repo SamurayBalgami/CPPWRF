@@ -425,6 +425,9 @@ DATA.update({t[0]: DATA[t[0].replace("_fp64_cuda", "_fp64_cpu")] for t in _twins
 # v17fp32n_data.tar) from run_N3_cpu_sp's real*4 inputs (TAN3: base_TAN3SP, those with run_C01_cpu_sp's
 # CCN_ACTIVATE.BIN); 3 parent steps, 1 h, and restarted at 30 min (wrfrst at 30 min in the real*4 runs)
 _FP32N = ("nmpn3", "nmpn3r", "tan3", "tan3r", "d6n3", "d6n3r", "d5n3")
+# RUC (RUCN3, the nest's real*4 9-level input from real.exe real*4 on met_N3), NSSL and P3 on nests: tag v17fp32s,
+# data v17fp32s_data.tar
+_FP32S = ("rucn3", "rucn3r", "nsn3", "nsn3r", "p3n3", "p3n3r")
 
 
 def _r4(x):
@@ -439,6 +442,6 @@ def _r4(x):
 
 
 _fp32n = [(c[0].replace("_r8_fp64_cpu", "_fp32_cpu"), "cpu_sp", c[2], _r4(c[3]), _r4(c[4])) + tuple(c[5:])
-          for c in CASES if c[1] == "cpu_dp" and c[0].split("_")[1] in _FP32N and "_r8_fp64_cpu" in c[0]]
+          for c in CASES if c[1] == "cpu_dp" and c[0].split("_")[1] in _FP32N + _FP32S and "_r8_fp64_cpu" in c[0]]
 CASES += _fp32n
-DATA.update({c[0]: 'v17fp32n_data.tar' for c in _fp32n})
+DATA.update({c[0]: 'v17fp32s_data.tar' if c[0].split("_")[1] in _FP32S else 'v17fp32n_data.tar' for c in _fp32n})

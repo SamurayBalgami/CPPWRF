@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Compares the outputs of driver_p3.f90 and driver_p3.cpp bit for bit (tolerance 0: -0 differs from +0, NaN
-equals only a NaN), field by field and step by step."""
+equals only a NaN), field by field and step by step, in REAL*8 or (--fp32) REAL*4."""
 import struct
 import sys
 
@@ -14,8 +14,10 @@ F2 = "rainnc rainncv sr snownc snowncv".split()
 def main():
     inp, a, b = sys.argv[1:4]
     n, nz, steps = struct.unpack("<iii", open(inp, "rb").read(12))
-    x = np.fromfile(a, "<f8")
-    y = np.fromfile(b, "<f8")
+    fp32 = "--fp32" in sys.argv[4:]
+    ft, ut = ("<f4", "<u4") if fp32 else ("<f8", "<u8")
+    x = np.fromfile(a, ft)
+    y = np.fromfile(b, ft)
     per = len(F3) * n * nz + len(F2) * n
     if x.size != steps * per or y.size != steps * per:
         print(f"FAIL: sizes {x.size} {y.size}, expected {steps * per}")
@@ -24,7 +26,7 @@ def main():
     for s in range(steps):
         off = s * per
         for name, cnt in [(f, n * nz) for f in F3] + [(f, n) for f in F2]:
-            u = x[off:off + cnt].view("<u8"); v = y[off:off + cnt].view("<u8")
+            u = x[off:off + cnt].view(ut); v = y[off:off + cnt].view(ut)
             xu, yv = x[off:off + cnt], y[off:off + cnt]
             same = (u == v) | (np.isnan(xu) & np.isnan(yv))
             if not same.all():

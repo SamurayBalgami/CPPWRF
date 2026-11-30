@@ -59,11 +59,13 @@ P3Host<Real> p3_init(const std::string& dir) {
   c.e0 = polysvp1(Real(273.15), 0);
   c.cons1 = piov6 * c.rhow;
   const Real cons2 = Real(4.) * piov3 * c.rhow;
-  // (25.e-6)**3 and (1.e-6)**3: constants gfortran folds correctly rounded
-  c.cons3 = Real(1.) / (cons2 * Real(0x1.19799812dea12p-46));
+  // (25.e-6)**3 and (1.e-6)**3: constants gfortran folds correctly rounded in the literals' kind: REAL*8 with -r8
+  // (the double cube of double(25.e-6)), REAL*4 in WRF real*4 (the float cube of float(25.e-6), rounded once)
+  constexpr bool r4 = sizeof(Real) == 4;
+  c.cons3 = Real(1.) / (cons2 * (r4 ? Real(0x1.197996p-46f) : Real(0x1.19799812dea12p-46)));
   c.cons5 = piov6 * bimm;
   c.cons6 = piov6 * piov6 * c.rhow * bimm;
-  c.cons7 = Real(4.) * piov3 * c.rhow * Real(0x1.2725dd1d243abp-60);
+  c.cons7 = Real(4.) * piov3 * c.rhow * (r4 ? Real(0x1.2725dcp-60f) : Real(0x1.2725dd1d243abp-60));
   c.mw = Real(0.018);
   const Real osm = Real(1.), vi = Real(3.), epsm = Real(0.9), map = Real(0.132);
   const Real rhoa = Real(1777.);
