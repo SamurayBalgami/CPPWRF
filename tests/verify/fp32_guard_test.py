@@ -3,7 +3,8 @@
 """Options the FP32 build refuses because they have no WRF real*4 reference (proven against WRF -r8 only).
 
 On P4 (configs/real_p4_r8.ini, one step): the time series (output.tslist; suite cases TS1 / TS2), the pressure- and
-height-level diagnostics (diags.p_lev_diags / z_lev_diags; PL1, PL2, ZL1, ZL2) and nwp_diagnostics = 1 (NWP1). The
+height-level diagnostics (diags.p_lev_diags / z_lev_diags; PL1, PL2, ZL1, ZL2), nwp_diagnostics = 1 (NWP1) and the
+Pleim-Xiu LSM (sf_surface_physics = 7; PX1, PX1M: the FP32 build stops before it reads P4's Noah input). The
 FP32 build must stop with "... supported in FP64 only (no real*4 reference)"; the FP64 build must not print that
 refusal (a tslist run there writes the time series of the one station given).
 
@@ -60,6 +61,8 @@ def main():
                      "output.auxhist22_interval=1", "output.format=wrfout"], "diags.z_lev_diags")
     expect("nwp", ["phys.nwp_diagnostics=1", "phys.nwp_history_interval=1", "phys.do_radar_ref=1"],
            "phys.nwp_diagnostics")
+    expect("px", ["phys.sf_surface_physics=7", "phys.sf_sfclay_physics=7", "phys.bl_pbl_physics=7",
+                  "phys.num_soil_layers=2"], "sf_surface_physics=7")
     return 1 if fails else 0
 
 

@@ -14,6 +14,16 @@ resumes across versions from WRF's wrfrst files.
   and 1 h, the restarted ones also against WRF's wrfrst files at 30 min; data v17fp32n_data.tar; each also a CUDA FP32
   identity case). The FP32 build no longer refuses these on nests; it still refuses Noah-MP nests with crops or
   irrigation, and P3, NSSL, RUC, the lake model, the UCM and the terrain options on nests (no real*4 reference).
+- The Pleim-Xiu land surface model (sf_surface_physics = 7, module_sf_pxlsm.F with its land-use tables
+  module_sf_pxlsm_data.F, 2 soil layers through Noah's LSMINIT), CPU FP64, identical to WRF 4.8.0 -r8, with the
+  Pleim-Xiu surface layer and ACM2: VEGELAND's land-use weighting (libmvec's vector log as in WRF's build), SOILPROP,
+  PXSNOW, SURFPX with its LSM sub-steps and QFLUX; pxlsm_smois_init 0 / 1, pxlsm_modis_veg 0 / 1; MODIS, USGS,
+  USGS28, NLCD40 and NLCD50 tables; the inputs LANDUSEF, SOILCBOT, IMPERV and CANFRA from WRF's real.exe; restart.
+  Column driver tests/phys/lsm_px (every land-use set against WRF's pxlsm bit for bit), suite cases PX1, PX1M (3
+  steps, 1 h, restarted at 30 min; 1 h as 2 x 2 tiles) and the restart check restart_px1 on real.exe's PX input from P4's met_em files
+  (IMPERV / CANFRA added: tests/verify/refs/px_prep.sh), CUDA FP64 twins. Refused (model and translator): the soil
+  nudging (pxlsm_soil_nudge = 1), nests, FP32 (no real*4 reference), fractional_seaice, sst_update, sst_skin, tmn_update,
+  urban and lake physics, surface layers and PBL schemes other than Pleim-Xiu and ACM2, cppwrf_real input.
 
 ### Fixed
 - FP32 build: Noah's LSMINIT SNOALB after the nest feedback (rdmaxalb = false) computed MAXALB / 100 in double

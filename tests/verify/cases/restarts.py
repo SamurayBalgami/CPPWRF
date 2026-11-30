@@ -17,7 +17,7 @@ RESTARTS = (("p1", "configs/real_p1_r8.ini", "run_P1_r8"), ("a01", "configs/real
             ("a05", "configs/real_a05_r8.ini", "run_A05_r8"), ("a05g", "configs/real_a05g_r8.ini", "run_A05G_r8"),
             ("slab1", "configs/real_slab1_r8.ini", "run_SLAB1_r8"), ("acm7", "configs/real_acm7_r8.ini", "run_ACM7_r8"),
             ("morr", "configs/real_morr_r8.ini", "run_MORR_r8"), ("p3mp", "configs/real_p3mp_r8.ini", "run_P3MP_r8"),
-            ("lk1", "configs/real_lk1_r8.ini", "run_LK1_r8"))
+            ("lk1", "configs/real_lk1_r8.ini", "run_LK1_r8"), ("px1", "configs/real_px1_r8.ini", "run_PX1_r8"))
 
 # tag: (the suite case whose configuration (config, --set list) and WRF reference the check uses, WRF's run with
 # restart files every minute (rst_<C>_r8: the uninterrupted reference of a straight run that writes restart files at
@@ -44,6 +44,7 @@ RESTART_WRF = {
     "morr": ("real_morr_r8_fp64_cpu", None, None, 60),
     "p3mp": ("real_p3mp_r8_fp64_cpu", None, None, 60),
     "lk1": ("real_lk1_r8_fp64_cpu", "rst_LK1_r8", "rsm_LK1_r8", 60),
+    "px1": ("real_px1_r8_fp64_cpu", "rst_PX1_r8", "rsm_PX1_r8", 60),
 }
 
 # the data tars (tests/verify/vm_data.txt) each case reads, in that file's order (tests/verify/case_data.py
@@ -69,6 +70,7 @@ DATA = {
     'restart_morr_fp64': 'port_c04_data.tar',
     'restart_p3mp_fp64': 'port_c09_data.tar',
     'restart_lk1_fp64': 'port_b13_data.tar',
+    'restart_px1_fp64': 'v17px_data.tar',
     'restart_p1_fp64_cuda': 'suite_data.tar,v05_files_data.tar,v05_files_links.tar',
     'restart_a01_fp64_cuda': 'suite_data.tar,port_a01_data.tar,v05_files_links.tar',
     'restart_p7_fp64_cuda': 'suite_data.tar,v05_files_data.tar,v05_files_links.tar',
@@ -88,4 +90,5 @@ DATA = {
     'restart_morr_fp64_cuda': 'port_c04_data.tar',
     'restart_p3mp_fp64_cuda': 'port_c09_data.tar',
     'restart_lk1_fp64_cuda': 'port_b13_data.tar',
+    'restart_px1_fp64_cuda': 'v17px_data.tar',
 }

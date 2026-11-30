@@ -73,6 +73,13 @@ target_compile_definitions(driver_lin_cpu PRIVATE CPPWRF_DOUBLE)
 target_compile_options(driver_lin_cpu PRIVATE -O3 ${CPPWRF_TEST_MARCH} -ffp-contract=off)
 target_link_libraries(driver_lin_cpu PRIVATE OpenMP::OpenMP_CXX mvec m)
 
+# Pleim-Xiu LSM (header-only kernel; libmvec: WRF's vectorised log of VEGELAND's land-use sum)
+add_executable(driver_px_cpu lsm_px/driver_px.cpp ${CPPWRF_ROOT}/src/core/backend.cpp)
+target_include_directories(driver_px_cpu PRIVATE ${CPPWRF_ROOT}/src ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(driver_px_cpu PRIVATE CPPWRF_DOUBLE)
+target_compile_options(driver_px_cpu PRIVATE -O3 ${CPPWRF_TEST_MARCH} -ffp-contract=off)
+target_link_libraries(driver_px_cpu PRIVATE OpenMP::OpenMP_CXX mvec m)
+
 # WDM6 (header-only kernel; libmvec: WRF's vectorised log / exp of the diffac loop)
 add_executable(driver_wdm_cpu mp_wdm/driver_wdm.cpp ${CPPWRF_ROOT}/src/core/backend.cpp)
 target_include_directories(driver_wdm_cpu PRIVATE ${CPPWRF_ROOT}/src ${CMAKE_CURRENT_SOURCE_DIR})
@@ -103,6 +110,7 @@ foreach(t "kessler;mp_kessler;${PHYS_BIN}"
           "p3;mp_p3;${PHYS_BIN}"
           "wsm35;mp_wsm35;${PHYS_BIN}"
           "lin;mp_lin;${PHYS_BIN}"
+          "px;lsm_px;${PHYS_BIN}"
           "wdm;mp_wdm;${PHYS_BIN}"
           "nssl;mp_nssl;${PHYS_BIN}"
           "bl_myj;bl_myj;${PHYS_BIN}/bl_myj_test"

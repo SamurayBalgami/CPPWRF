@@ -446,7 +446,7 @@ SUPPORTED_OPTIONS = {
         2: "Eta similarity surface layer (MYJ)",
         4: "QNSE surface layer (with the QNSE PBL)",
         5: "MYNN surface layer",
-        7: "Pleim-Xiu surface layer (with the ACM2 PBL and Noah)",
+        7: "Pleim-Xiu surface layer (with the ACM2 PBL and Noah or the Pleim-Xiu LSM)",
     },
     "sf_surface_physics": {
         0: "None / off",
@@ -454,6 +454,7 @@ SUPPORTED_OPTIONS = {
         2: "Unified Noah land surface model (4 soil layers)",
         3: "RUC land surface model (6 or 9 soil levels)",
         4: "Noah-MP land surface model (v5.1.2, 4 soil layers)",
+        7: "Pleim-Xiu land surface model (2 soil layers; with the Pleim-Xiu surface layer and ACM2, no soil nudging)",
     },
     "bl_pbl_physics": {
         0: "None / off",
@@ -684,7 +685,7 @@ IGNORED_WRF_OPTIONS = {
     "dy": "Grid spacing (real case: the namelist value, checked against wrfinput as input_wrf does)",
     # &physics
     "ifsnow": "Snow effects flag (used by the slab LSM only)",
-    "num_soil_layers": "Set from sf_surface_physics as check_a_mundo does: 4 (Noah, Noah-MP), 5 (slab), 6 or 9 (RUC)",
+    "num_soil_layers": "Set from sf_surface_physics as check_a_mundo does: 4 (Noah, Noah-MP), 5 (slab), 6 or 9 (RUC), 2 (Pleim-Xiu)",
     # &dynamics
     "base_temp": "Base potential temperature (read from sounding or wrfinput)",
     "hybrid_opt": "Real case hybrid coordinate flag read directly from wrfinput_d01 global attribute",
@@ -2514,9 +2515,8 @@ class WrfTranslator:
                     if cu_physics != 0:
                         self.error(f"WRF cu_physics = {cu_physics} without sf_sfclay_physics and sf_surface_physics is "
                                    "not supported by CPPWRF (cppwrf would stop: \"PhysicsSuite: only "
-                                   "sf_sfclay_physics=1|2|4|5|7, sf_surface_physics=1|2|3|4, "
-                                   "bl_pbl_physics=0|1|2|4|5|7|8 (the PX land surface, sf_surface_physics=7, is not "
-                                   "ported)\"): its cumulus schemes run in the column physics suite with a surface "
+                                   "sf_sfclay_physics=1|2|4|5|7, sf_surface_physics=1|2|3|4|7, "
+                                   "bl_pbl_physics=0|1|2|4|5|7|8\"): its cumulus schemes run in the column physics suite with a surface "
                                    "layer and a land surface model.")
                     else:
                         self.error(f"WRF ra_lw_physics = {ra_lw} / ra_sw_physics = {ra_sw} without surface-layer, "
@@ -2572,7 +2572,7 @@ class WrfTranslator:
                 # same values (WRF 4.8.0 real*8, P1 with num_soil_layers = 5: wrfout identical to 4). The translator
                 # writes WRF's value and notes a namelist value it replaces
                 ruc_nl = self.get_opt("physics", "num_soil_layers", 6)
-                wrf_nl = {1: 5, 2: 4, 4: 4, 3: ruc_nl if ruc_nl in (6, 9) else 6}.get(sf_surface)
+                wrf_nl = {1: 5, 2: 4, 4: 4, 7: 2, 3: ruc_nl if ruc_nl in (6, 9) else 6}.get(sf_surface)
                 if wrf_nl is not None:
                     num_soil = self.get_opt("physics", "num_soil_layers", wrf_nl)
                     if num_soil != wrf_nl:
@@ -2856,17 +2856,37 @@ class WrfTranslator:
                                "not supported by CPPWRF.")
                 # the Pleim-Xiu surface layer is ported with ACM2 and Noah (the combination with a WRF reference); its
                 # sea-ice wrapper (PXSFCLAY_SEAICE_WRAPPER) is not ported
-                if sf_sfclay == 7 and (bl_pbl != 7 or sf_surface != 2):
+                if sf_sfclay == 7 and (bl_pbl != 7 or sf_surface not in (2, 7)):
                     self.error("WRF sf_sfclay_physics = 7 (Pleim-Xiu) is supported with bl_pbl_physics = 7 (ACM2) and "
-                               "sf_surface_physics = 2 (Noah) only.")
+                               "sf_surface_physics = 2 (Noah) or 7 (Pleim-Xiu LSM) only.")
                 if sf_sfclay == 7 and fsi == 1:
                     self.error("WRF sf_sfclay_physics = 7 with fractional_seaice = 1 (PXSFCLAY_SEAICE_WRAPPER) is not "
                                "supported by CPPWRF.")
                 if sf_sfclay == 7 and self.get_opt("physics", "isfflx", 1) == 0:
                     self.error("WRF sf_sfclay_physics = 7 with isfflx = 0 is not supported by CPPWRF.")
                 if sf_surface == 7:
-                    self.error("WRF sf_surface_physics = 7 (Pleim-Xiu land surface, 2 soil layers, pxlsm_* options and "
-                               "soil nudging) is not supported by CPPWRF.")
+                    # module_sf_pxlsm.F, ported with PXSFCLAY + ACM2 (the WRF reference runs PX1 / PX1M) without the
+                    # soil nudging (pxlsm_soil_nudge = 1 reads wrfsfdda analyses: not ported), FP64 only
+                    if sf_sfclay != 7 or bl_pbl != 7:
+                        self.error("WRF sf_surface_physics = 7 (Pleim-Xiu LSM) is supported with sf_sfclay_physics = 7 "
+                                   "(Pleim-Xiu surface layer) and bl_pbl_physics = 7 (ACM2) only.")
+                    nudge = self.get_opt_list("fdda", "pxlsm_soil_nudge")
+                    if any(v != 0 for v in nudge[:max(1, self._max_dom)]):
+                        self.error(f"WRF pxlsm_soil_nudge = {nudge}: the Pleim-Xiu soil nudging (wrfsfdda analyses) "
+                                   "is not supported by CPPWRF.")
+                    for pk, dflt, ok in (("pxlsm_smois_init", 1, (0, 1)), ("pxlsm_modis_veg", 0, (0, 1))):
+                        v = self.get_opt("physics", pk, dflt)
+                        if v not in ok:
+                            self.error(f"WRF {pk} = {v} is not supported by CPPWRF (0 or 1).")
+                        elif v != dflt:
+                            sections["phys"][pk] = v
+                    if fsi == 1:
+                        self.error("WRF sf_surface_physics = 7 with fractional_seaice = 1 is not supported by CPPWRF.")
+                    if self.get_opt("physics", "num_soil_cat", 16) != 16:
+                        self.error("WRF sf_surface_physics = 7 needs num_soil_cat = 16 (SOILPROP reads 16 soil "
+                                   "categories).")
+                    self.warn("WRF sf_surface_physics = 7 (Pleim-Xiu LSM): CPPWRF matches WRF in FP64 only (the FP32 "
+                              "build refuses it: no real*4 reference), on one domain.")
                 if bl_pbl == 1 and sf_sfclay != 1:
                     self.error("WRF bl_pbl_physics = 1 (YSU) needs sf_sfclay_physics = 1 (module_physics_init: "
                                "'Use sf_sfclay_physics= 1 or 91 for this pbl option').")

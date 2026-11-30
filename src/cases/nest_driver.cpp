@@ -581,6 +581,14 @@ std::vector<NestDomainSpec> parse_nest_specs(const io::Config& root_cfg) {
        root_cfg.get_int("phys.bl_pbl_physics", 0) == 2))
     throw std::runtime_error("nested runs with the RUC LSM (sf_surface_physics = 3) are supported with 9 soil levels "
                              "and sf_sfclay_physics = 1 only (not MYJSFC / the MYJ PBL or 6 levels: not proven on nests)");
+  // the Pleim-Xiu LSM is proven on one domain only (no nested reference: the nest interpolation of LANDUSEF,
+  // SOILCTOP / SOILCBOT, IMPERV and CANFRA and their feedback are not ported)
+  if (max_dom > 1)
+    for (const std::string& k : root_cfg.keys())
+      if ((k == "phys.sf_surface_physics" || (k.size() > 18 && k.compare(k.size() - 18, 18, "sf_surface_physics") == 0)) &&
+          root_cfg.get_int(k, 0) == 7)
+        throw std::runtime_error("nested runs with the Pleim-Xiu LSM (sf_surface_physics = 7) are not supported (proven "
+                                 "on one domain only)");
   const int def_feedback = static_cast<int>(root_cfg.get_int("domains.feedback", 1));
   const int def_smooth = static_cast<int>(root_cfg.get_int("domains.smooth_option", 2));  // WRF Registry default
   const int def_spec_bdy = static_cast<int>(root_cfg.get_int("domains.spec_bdy_width", 5));

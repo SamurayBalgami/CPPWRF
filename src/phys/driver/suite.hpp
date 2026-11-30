@@ -46,6 +46,9 @@
 namespace cppwrf::phys::ruc {
 struct RucTables;
 }
+namespace cppwrf::phys::pxlsm {
+struct PxTables;
+}
 
 namespace cppwrf::phys::driver {
 
@@ -110,7 +113,12 @@ struct SuiteOptions {
   int sf_sfclay_physics = 1;     // 1 = SFCLAYREVSCHEME, 2 = MYJSFCSCHEME, 4 = QNSESFCSCHEME, 5 = MYNNSFCSCHEME,
                                  // 7 = PXSFCSCHEME
   int sf_surface_physics = 2;    // 1 = SLABSCHEME, 2 = LSMSCHEME (Noah), 3 = RUCLSMSCHEME,
-                                 // 4 = NOAHMPSCHEME (Noah-MP v5.1.2)
+                                 // 4 = NOAHMPSCHEME (Noah-MP v5.1.2), 7 = PXLSMSCHEME (Pleim-Xiu)
+  // Pleim-Xiu LSM (sf_surface_physics = 7): pxlsm_smois_init (1: SMOIS from MAVAIL on the first step),
+  // pxlsm_modis_veg (1: LAI and VEGFRA of the input), pxlsm_soil_nudge (1: soil nudging, not ported); the input's
+  // land-use and soil category counts (num_land_cat, num_soil_cat: LANDUSEF, SOILCBOT)
+  int pxlsm_smois_init = 1, pxlsm_modis_veg = 0, pxlsm_soil_nudge = 0;
+  int num_land_cat = 21, num_soil_cat = 16;
   int bl_pbl_physics = 1;        // 1 = YSUSCHEME, 2 = MYJPBLSCHEME, 4 = QNSEPBLSCHEME, 5 = MYNNPBLSCHEME,
                                  // 7 = ACMPBLSCHEME, 8 = BOULACSCHEME
   int mfshconv = 1;              // QNSE's EDKF mass flux (WRF's default 1: module_bl_mfshconvpbl.F; or 0)
@@ -292,6 +300,11 @@ class PhysicsSuite : public dyn::ColumnPhysics {
   IntField2 isnowxy, cropcat, pgsxy;
   IntField2 noahmp_ranland;  // not in WRF's restart stream (NoahmpIO is initialised again); in CPPWRF's own file
   Field2 thc, capg;           // slab (sf_surface_physics == 1): thermal inertia (landuse_init), heat capacity
+  // Pleim-Xiu LSM (sf_surface_physics == 7, package pxlsmscheme): LANDUSEF (i, j, land-use category), SOILCBOT (i, j,
+  // soil category), IMPERV, CANFRA (inputs), VEGF_PX, LAI_PX, WWLT_PX, ... (Registry rh), T2OBS, Q2OBS (the soil
+  // nudging's, Registry r: 0 here); CAPG is the slab's field
+  Field3 landusef, soilcbot;
+  Field2 imperv, canfra, vegf_px, lai_px, wwlt_px, wfc_px, wsat_px, clay_px, csand_px, fmsand_px, t2obs, q2obs;
   // RUC LSM (sf_surface_physics == 3): package ruclsmscheme and LSMRUC's other grid arrays
   Field2 soilt1, tsnav, qvg, qsg, qcg, dew, rhosnf, snowfallac, precipfr, acrunoff;
   Field3 smfr3d, keepfr3dflag;
@@ -553,6 +566,7 @@ class PhysicsSuite : public dyn::ColumnPhysics {
   noahmp::NoahmpTables noahmp_tables_;
   noahmp::NoahmpTables* d_noahmp_tables_ = nullptr;              // device copy, uploaded once
   ruc::RucTables* d_ruc_tables_ = nullptr;                       // RUC LSM tables (RUCLSMINIT), device copy
+  pxlsm::PxTables* d_px_tables_ = nullptr;                       // Pleim-Xiu land-use tables, device copy
   sfclayrev::SFClayRevTables<real>* d_sfclay_tables_ = nullptr;  // device copy, uploaded once
   sf_myjsfc::MYJSFCTableManager myjsfc_tables_;                  // host/device copy, uploaded once
   std::unique_ptr<sf_qnsesfc::QNSESFCTableManager> qnsesfc_tables_;  // QNSESFCINIT's (sf_sfclay_physics = 4)
