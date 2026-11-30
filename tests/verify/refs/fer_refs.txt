@@ -1,0 +1,9 @@
+# WRF v4.8.0 reference runs of the Ferrier-Aligo microphysics (tests/verify/cases/59_fer.py, data v17fer_data.tar), for
+# the cppwrf-data wrfref workflow (lines NAME BASE_RUN FLAVOR section.key=value ...; tools/gcp/wrf_ref_run.py), with
+# the prep script tests/verify/refs/fer_prep.sh (base_FER: run_P4_r8's tables and namelist with WRF's
+# ETAMPNEW_DATA.expanded_rain_DBL as ETAMPNEW_DATA.expanded_rain, the table WRF's Makefile links for -r8). Data:
+# suite_data.tar (run_P4_r8), real_exe_data.tar (its met_em files). Each: run_NAME (1 h, history every 10 min, wrfrst
+# at 30 and 60 min; real.exe first), run_NAME/steps (3 steps, history every step), rst_NAME and rsm_NAME
+# (make_restart_refs.sh, make_resumed_refs.sh). wrfref run 46387893594 (tag v17fer-20261130T090924Z, src_ref b60770c2).
+FER1_r8 /w/wrf_runs/base_FER r8 physics.mp_physics=5 time_control.run_seconds=3600 time_control.history_interval_s=600 time_control.restart_interval=30 run.real=WRF-4.8.0-r8/main/real.exe:wrf_runs/real/run_P4_r8
+FERN_r8 /w/wrf_runs/base_FER r8 physics.mp_physics=5 physics.cu_physics=2 physics.bl_pbl_physics=2 physics.sf_sfclay_physics=2 time_control.run_seconds=3600 time_control.history_interval_s=600 time_control.restart_interval=30 run.real=WRF-4.8.0-r8/main/real.exe:wrf_runs/real/run_P4_r8
