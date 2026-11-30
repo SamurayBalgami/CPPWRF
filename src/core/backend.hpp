@@ -1394,6 +1394,7 @@ enum FatalCode : int {
   kFatalLakeSnl = 40,                // lake model ShalLakeFluxes: snl outside -5..0 (WRF stops)
   kFatalLakeTsoisno = 41,            // lake model ShalLakeTemperature: |t_soisno - 288| > 150 (WRF stops)
   kFatalLakeImelt = 42,              // lake model: a new snow layer compacted by WRF's undefined imelt (not a WRF stop)
+  kFatalPxIceNoLand = 43,            // Pleim-Xiu LSM: a frozen water point before any land point (WRF's undefined B)
 };
 struct FatalError : std::runtime_error {
   int code;

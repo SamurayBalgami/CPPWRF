@@ -748,6 +748,10 @@ const char* fatal_message(int code) {
       return "sf_lake_physics = 1: a snow layer made this step on a lake with liquid water in it: WRF's SnowCompaction "
              "reads the undefined imelt(0) of LakeMain there (PhaseChange_Lake sets imelt only for existing layers); "
              "not supported";
+    case kFatalPxIceNoLand:
+      return "sf_surface_physics = 7: a water point that the Pleim-Xiu LSM treats as sea ice (XICE >= 0.5 or SST <= "
+             "270 K) before any land point of the domain is not supported (WRF's SURFPX reads the soil parameter B of "
+             "the previous land point there, an undefined value)";
     default: return "unknown fatal condition in a physics kernel";
   }
 }

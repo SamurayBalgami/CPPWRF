@@ -741,8 +741,8 @@ class TestValidationAndWarnings(unittest.TestCase):
             """)))
             t.translate()
             return " ".join(t.errors)
-        suite_msg = ("PhysicsSuite: only sf_sfclay_physics=1|2|4|5|7, sf_surface_physics=1|2|3|4, "
-                     "bl_pbl_physics=0|1|2|4|5|7|8 (the PX land surface, sf_surface_physics=7, is not ported)")
+        suite_msg = ("PhysicsSuite: only sf_sfclay_physics=1|2|4|5|7, sf_surface_physics=1|2|3|4|7, "
+                     "bl_pbl_physics=0|1|2|4|5|7|8")
         rad_msg = ("phys.ra_lw/ra_sw_physics without surface-layer, land-surface, PBL or cumulus physics is not "
                    "supported")
         for phys, msg in (("cu_physics = 1", suite_msg),
@@ -828,8 +828,8 @@ class TestValidationAndWarnings(unittest.TestCase):
 
     def test_acm2_pleim_xiu(self):
         # bl_pbl_physics = 7 (module_bl_acm.F) over sf_sfclay_physics = 1 or 7 (module_physics_init: 'use sfclay or
-        # pxsfc scheme for this pbl option'), with qc and qi; the Pleim-Xiu surface layer with ACM2 and Noah; the PX
-        # land surface (sf_surface_physics = 7) is not ported
+        # pxsfc scheme for this pbl option'), with qc and qi; the Pleim-Xiu surface layer with ACM2 over Noah or the
+        # PX land surface (sf_surface_physics = 7, test_pleim_xiu_lsm)
         def phys(sfc, pbl, extra="", mp=6, lsm=2):
             t = WrfTranslator(parse_namelist(real_case(f"""
             &time_control /
@@ -853,7 +853,7 @@ class TestValidationAndWarnings(unittest.TestCase):
                           ((7, 7, "", 6, 4), "sf_sfclay_physics = 7 (Pleim-Xiu) is supported with"),
                           ((7, 7, ", fractional_seaice = 1"), "fractional_seaice = 1"),
                           ((7, 7, ", isfflx = 0"), "sf_sfclay_physics = 7 with isfflx = 0"),
-                          ((7, 7, ", num_soil_layers = 2", 6, 7), "sf_surface_physics = 7 (Pleim-Xiu land surface")):
+                          ((7, 7, "", 6, 3), "sf_sfclay_physics = 7 (Pleim-Xiu) is supported with")):
             err, _ = phys(*args)
             self.assertIn(msg, " ".join(err), args)
 
@@ -1099,6 +1099,41 @@ class TestValidationAndWarnings(unittest.TestCase):
             self.assertEqual(g["phys"]["mp_physics"], mp)
             self.assertTrue(any(f"WDM{5 if mp == 14 else 6}) with nests" in x and "FP64 only" in x for x in t.warnings),
                             t.warnings)
+
+    def test_pleim_xiu_lsm(self):
+        # sf_surface_physics = 7 (module_sf_pxlsm.F): 2 soil layers (check_a_mundo), with PXSFCLAY and ACM2,
+        # pxlsm_smois_init / pxlsm_modis_veg 0 or 1 (written when not WRF's default), a warning (FP64, one domain, no
+        # tiles); errors: soil nudging, other surface layers / PBL schemes, fractional sea ice, num_soil_cat other than
+        # 16, nests
+        def phys(extra="", sfc=7, pbl=7, nl=4, more="", dom=""):
+            t = WrfTranslator(parse_namelist(real_case(f"""
+            &time_control /
+            &domains time_step = 60 {dom}/
+            &physics mp_physics = 6, sf_sfclay_physics = {sfc}, sf_surface_physics = 7, bl_pbl_physics = {pbl},
+                     num_soil_layers = {nl}{extra} /
+            &dynamics /
+            {more}""")))
+            gen = t.translate()
+            return t.errors, t.warnings, gen.get("phys", {})
+        err, warn, p = phys()
+        self.assertEqual(err, [])
+        self.assertEqual((p["sf_surface_physics"], p["num_soil_layers"]), (7, 2))
+        self.assertNotIn("pxlsm_smois_init", p)
+        self.assertNotIn("pxlsm_modis_veg", p)
+        self.assertIn("Pleim-Xiu LSM): CPPWRF matches WRF in FP64 only", " ".join(warn))
+        err, _, p = phys(", pxlsm_smois_init = 0, pxlsm_modis_veg = 1")
+        self.assertEqual((err, p["pxlsm_smois_init"], p["pxlsm_modis_veg"]), ([], 0, 1))
+        err, _, p = phys("", more="&fdda pxlsm_soil_nudge = 0 /")
+        self.assertEqual(err, [])
+        for kw, msg in (({"more": "&fdda pxlsm_soil_nudge = 1 /"}, "soil nudging"),
+                        ({"sfc": 1, "pbl": 7}, "sf_surface_physics = 7 (Pleim-Xiu LSM) is supported with"),
+                        ({"sfc": 7, "pbl": 1}, "sf_surface_physics = 7 (Pleim-Xiu LSM) is supported with"),
+                        ({"extra": ", pxlsm_modis_veg = 2"}, "pxlsm_modis_veg = 2"),
+                        ({"extra": ", pxlsm_smois_init = 3"}, "pxlsm_smois_init = 3"),
+                        ({"extra": ", fractional_seaice = 1"}, "fractional_seaice = 1"),
+                        ({"extra": ", num_soil_cat = 19"}, "num_soil_cat = 16")):
+            err, _, _ = phys(**kw)
+            self.assertIn(msg, " ".join(err), kw)
 
     def test_ruc_lsm(self):
         # sf_surface_physics = 3 (module_sf_ruclsm.F): 6 or 9 soil levels (check_a_mundo), sfclayrev or MYJSFC, a

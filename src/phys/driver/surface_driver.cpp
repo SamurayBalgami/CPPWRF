@@ -15,6 +15,7 @@
 #include "phys/driver/wrf_constants.hpp"
 #include "phys/fogdes/fogdes.hpp"
 #include "phys/lsm_noah/noah.hpp"
+#include "phys/lsm_px/px.hpp"
 #include "phys/lsm_ruc/ruc.hpp"
 #include "phys/lsm_slab/slab.hpp"
 #include "phys/sf_lake/lake.hpp"
@@ -769,6 +770,21 @@ struct KSlab {
       t2(i, j) = tsk(i, j) - hfx(i, j) / (rho * cp * chs2(i, j));
     }
     th2(i, j) = t2(i, j) * rpow(real(1.e5) / psfc(i, j), rcp);
+  }
+};
+
+// PXLSMSCHEME's loop after PXLSM (module_surface_driver.F:3802-3808): CHKLOWQ = 1, TH2 = T2*(1.E5/PSFC)**RCP (a
+// vectorised loop: libmvec's 2-lane pow over the row's points) and SFCEVP
+struct KPxPost {
+  C2 t2, psfc, qfx;
+  V2 chklowq, th2, sfcevp;
+  real dtbl;
+  int nx;
+  CPPWRF_HD void operator()(int i, int j) const {
+    using namespace wrfc;
+    chklowq(i, j) = real(1.0);
+    th2(i, j) = t2(i, j) * vm::pow(real(1.E5) / psfc(i, j), rcp, i, nx);
+    sfcevp(i, j) = sfcevp(i, j) + qfx(i, j) * dtbl;
   }
 };
 
@@ -1580,8 +1596,9 @@ void PhysicsSuite::surface_driver(const dyn::State& s, const dyn::BaseState& b) 
   }
   if (o_.isfflx != 0) {
     const int nsoil = o_.num_soil_layers;
-    if (o_.sf_surface_physics != 1 && o_.sf_surface_physics != 3)  // the Noah / Noah-MP branches set RA
-      // (module_surface_driver.F:2740, 3543); the slab's and RUC's do not
+    if (o_.sf_surface_physics != 1 && o_.sf_surface_physics != 3 && o_.sf_surface_physics != 7)
+      // the Noah / Noah-MP branches set RA (module_surface_driver.F:2740, 3543); the slab's, RUC's and the Pleim-Xiu
+      // LSM's do not (SURFPX computes its own RA)
       column_for(cols, KNoahRa{wspd.cview(), ust.cview(), ra.view()});
     auto run_seaice = [&]() {
       // ---- seaice_noah (module_sf_noah_seaice_drv.F), DT = model time step ----
@@ -1672,6 +1689,36 @@ void PhysicsSuite::surface_driver(const dyn::State& s, const dyn::BaseState& b) 
       k.seaice_albedo_default = real(o_.seaice_albedo_default);
       column_for(cols, k);
       fatal_check();
+    } else if (o_.sf_surface_physics == 7) {
+      // ---- PXLSM (module_sf_pxlsm.F; module_surface_driver.F:3713-3808, fractional_seaice = 0): u_phy, v_phy are
+      // not read; level kts / kts+1 of dz8w, qv_curr, t_phy, th_phy, rho; DT the model step (the LSM's sub-steps),
+      // DTBL the PBL step (RAINBL's rate). Then CHKLOWQ = 1, TH2 and SFCEVP
+      pxlsm::KPx k{};
+      k.dz8w = prep.dz8w.cview(); k.qv3d = s.q_2[s.P_QV].cview(); k.t3d = prep.t_phy.cview();
+      k.th3d = prep.th_phy.cview(); k.rho = prep.rho.cview(); k.landusef = landusef.cview();
+      k.soilcbot = soilcbot.cview();
+      k.psfc = psfc.cview(); k.gsw = gsw.cview(); k.glw = glw.cview(); k.rainbl = rainbl.cview();
+      k.emiss = emiss.cview(); k.mavail = mavail.cview(); k.sst = sst.cview(); k.shdmin = shdmin.cview();
+      k.shdmax = shdmax.cview(); k.pblh = pblh.cview(); k.rmol = rmol.cview(); k.ust = ust.cview();
+      k.imperv = imperv.cview(); k.canfra = canfra.cview(); k.vegfra = vegfra.cview();
+      k.xland = xland.view(); k.xice = xice.view(); k.albedo = albedo.view(); k.snoalb = snoalb.view();
+      k.t2 = t2.view(); k.q2 = q2.view(); k.qsfc = qsfc.view(); k.psih = psih.view(); k.vegf_px = vegf_px.view();
+      k.ra = ra.view(); k.rs = rs.view(); k.lai = lai.view(); k.hfx = hfx.view(); k.qfx = qfx.view();
+      k.lh = lh.view(); k.tsk = tsk.view(); k.znt = znt.view(); k.canwat = canwat.view(); k.grdflx = grdflx.view();
+      k.snowc = snowc.view(); k.capg = capg.view(); k.snow = snow.view(); k.snowh = snowh.view();
+      k.lai_px = lai_px.view(); k.wwlt_px = wwlt_px.view(); k.wfc_px = wfc_px.view(); k.wsat_px = wsat_px.view();
+      k.clay_px = clay_px.view(); k.csand_px = csand_px.view(); k.fmsand_px = fmsand_px.view();
+      k.smois = smois.view(); k.tslb = tslb.view(); k.isltyp = isltyp.view();
+      k.tb = d_px_tables_;
+      k.c = pxlsm::PxConst{wrfc::g, wrfc::karman, wrfc::stbolt, wrfc::svp1, wrfc::svp2, wrfc::svp3, wrfc::svpt0,
+                           wrfc::ep_2, wrfc::r_d};
+      k.dt = dt; k.dtbl = dtbl; k.dzs1 = real(dzs[0]); k.dzs2 = real(dzs[1]);
+      k.itimestep = int(itimestep); k.smois_init = o_.pxlsm_smois_init; k.modis_veg = o_.pxlsm_modis_veg;
+      k.nx = g_.nx;
+      column_for(cols, k);
+      fatal_check();
+      column_for(cols, KPxPost{t2.cview(), psfc.cview(), qfx.cview(), chklowq.view(), th2.view(), sfcevp.view(), dtbl,
+                               g_.nx});
     } else if (o_.sf_surface_physics == 2) {
       // ---- lsm (module_sf_noahdrv.F) ----
       seaice_lsm_pre();

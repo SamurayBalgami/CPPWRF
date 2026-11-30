@@ -35,6 +35,7 @@
 #include "phys/driver/suite_internal.hpp"
 #include "phys/driver/wrf_constants.hpp"
 #include "phys/lsm_noah/noah.hpp"
+#include "phys/lsm_px/px.hpp"
 #include "phys/lsm_ruc/ruc.hpp"
 #include "phys/lsm_ruc/ruc_tables.hpp"
 #include "phys/lsm_slab/slab.hpp"
@@ -325,11 +326,11 @@ PhysicsSuite::PhysicsSuite(const Grid& g, const SuiteOptions& o)
   dt_clock_ = wrf_time::from_seconds(g.dt);
   if ((o.sf_sfclay_physics != 1 && o.sf_sfclay_physics != 2 && o.sf_sfclay_physics != 4 && o.sf_sfclay_physics != 5 &&
        o.sf_sfclay_physics != 7) ||
-      (o.sf_surface_physics < 1 || o.sf_surface_physics > 4) ||
+      (o.sf_surface_physics < 1 || (o.sf_surface_physics > 4 && o.sf_surface_physics != 7)) ||
       (o.bl_pbl_physics != 0 && o.bl_pbl_physics != 1 && o.bl_pbl_physics != 2 && o.bl_pbl_physics != 4 &&
        o.bl_pbl_physics != 5 && o.bl_pbl_physics != 7 && o.bl_pbl_physics != 8))
-    throw std::runtime_error("PhysicsSuite: only sf_sfclay_physics=1|2|4|5|7, sf_surface_physics=1|2|3|4, "
-                             "bl_pbl_physics=0|1|2|4|5|7|8 (the PX land surface, sf_surface_physics=7, is not ported)");
+    throw std::runtime_error("PhysicsSuite: only sf_sfclay_physics=1|2|4|5|7, sf_surface_physics=1|2|3|4|7, "
+                             "bl_pbl_physics=0|1|2|4|5|7|8");
   // module_physics_init: MYNNPBLSCHEME needs mynnsfc, sfclay or myjsfc (isfc 5, 1 or 2: all of the above).
   // The sea-ice wrappers of sfclayrev / MYJSFC are verified with YSU / MYJ only (no MYNN reference with sea ice)
   if (o.bl_pbl_physics == 5 && o.fractional_seaice == 1)
@@ -389,12 +390,13 @@ PhysicsSuite::PhysicsSuite(const Grid& g, const SuiteOptions& o)
   // BOULACSCHEME: 'use sfclay or myjsfc scheme for this pbl option' (isfc 1 or 2)
   if (o.bl_pbl_physics == 8 && o.sf_sfclay_physics != 1 && o.sf_sfclay_physics != 2)
     throw std::runtime_error("PhysicsSuite: bl_pbl_physics=8 (BouLac) needs sf_sfclay_physics=1 or 2, as WRF");
-  // the Pleim-Xiu surface layer is ported with the ACM2 PBL and the Noah LSM (the proven combination; WRF also runs it
-  // under MYNN's or no PBL scheme, and its sea-ice wrapper PXSFCLAY_SEAICE_WRAPPER is not ported)
-  if (o.sf_sfclay_physics == 7 && (o.bl_pbl_physics != 7 || o.sf_surface_physics != 2 || o.fractional_seaice != 0 ||
-                                   o.isfflx == 0))
+  // the Pleim-Xiu surface layer is ported with the ACM2 PBL over the Noah or the Pleim-Xiu LSM (the proven
+  // combinations; WRF also runs it under MYNN's or no PBL scheme, and its sea-ice wrapper PXSFCLAY_SEAICE_WRAPPER is
+  // not ported)
+  if (o.sf_sfclay_physics == 7 && (o.bl_pbl_physics != 7 || (o.sf_surface_physics != 2 && o.sf_surface_physics != 7) ||
+                                   o.fractional_seaice != 0 || o.isfflx == 0))
     throw std::runtime_error("PhysicsSuite: sf_sfclay_physics=7 (Pleim-Xiu) is supported with bl_pbl_physics=7, "
-                             "sf_surface_physics=2, fractional_seaice=0 and isfflx=1 only");
+                             "sf_surface_physics=2 or 7, fractional_seaice=0 and isfflx=1 only");
   // isfflx 0 skips the LSMs, the only writers of CHKLOWQ (uninitialised in WRF), which MYJPBL reads
   if ((o.bl_pbl_physics == 2 || o.bl_pbl_physics == 4) && o.isfflx == 0)
     throw std::runtime_error("PhysicsSuite: bl_pbl_physics=2 (MYJ) or 4 (QNSE) with isfflx=0 is not supported (WRF "
@@ -579,6 +581,41 @@ PhysicsSuite::PhysicsSuite(const Grid& g, const SuiteOptions& o)
     if (o.sf_sfclay_physics != 1 && o.sf_sfclay_physics != 2)  // MYNNSFC has lsm_ruc branches (not ported)
       throw std::runtime_error("PhysicsSuite: the RUC LSM is ported with sf_sfclay_physics=1 or 2 only");
   }
+  if (o.sf_surface_physics == 7) {  // Pleim-Xiu LSM (module_sf_pxlsm.F): the ported configuration
+    if (std::is_same_v<real, float>)
+      throw std::runtime_error("PhysicsSuite: the Pleim-Xiu LSM (sf_surface_physics=7) is supported in FP64 only (no "
+                               "real*4 reference)");
+    if (o.num_soil_layers != 2)  // check_a_mundo: num_soil_layers = 2 for PXLSMSCHEME
+      throw std::runtime_error("PhysicsSuite: the Pleim-Xiu LSM (sf_surface_physics=7) requires num_soil_layers=2");
+    if (o.pxlsm_soil_nudge != 0)
+      throw std::runtime_error("PhysicsSuite: pxlsm_soil_nudge=1 (the Pleim-Xiu soil nudging, wrfsfdda input) is not "
+                               "ported");
+    if (o.pxlsm_modis_veg != 0 && o.pxlsm_modis_veg != 1)
+      throw std::runtime_error("PhysicsSuite: pxlsm_modis_veg must be 0 or 1");
+    if (o.fractional_seaice == 1)
+      throw std::runtime_error("PhysicsSuite: fractional_seaice=1 with the Pleim-Xiu LSM (PXSFCLAY_SEAICE_WRAPPER) is "
+                               "not ported");
+    if (o.sst_update == 1 || o.sst_skin == 1 || o.tmn_update == 1)
+      throw std::runtime_error("PhysicsSuite: sst_update, sst_skin and tmn_update with the Pleim-Xiu LSM are not "
+                               "supported (no reference run)");
+    if (o.sf_sfclay_physics != 7 || o.bl_pbl_physics != 7)
+      throw std::runtime_error("PhysicsSuite: the Pleim-Xiu LSM (sf_surface_physics=7) is supported with the "
+                               "Pleim-Xiu surface layer (sf_sfclay_physics=7) and the ACM2 PBL (bl_pbl_physics=7) only");
+    if (o.sf_urban_physics != 0 || o.sf_lake_physics != 0)
+      throw std::runtime_error("PhysicsSuite: the urban canopy and lake models with the Pleim-Xiu LSM are not ported");
+    // physics_init: 'PX LSM option requires USGS, MODIS, or NLCD' (num_land_cat 20, 21, 24, 28, 40, 50, 61)
+    const int nl = o.num_land_cat;
+    if (nl != 20 && nl != 21 && nl != 24 && nl != 28 && nl != 40 && nl != 50 && nl != 61)
+      throw std::runtime_error("module_physics_init: PX LSM option requires USGS, MODIS, or NLCD (num_land_cat = " +
+                               std::to_string(nl) + ")");
+    if (o.num_soil_cat != pxlsm::kSoilCat)  // SOILPROP reads 16 soil categories
+      throw std::runtime_error("PhysicsSuite: the Pleim-Xiu LSM needs num_soil_cat = 16");
+    // the sea-ice points read the soil parameter of the last land point of WRF's loop over the tile (px.hpp): one
+    // patch (the serial WRF run) only
+    if (g.patched())
+      throw std::runtime_error("PhysicsSuite: the Pleim-Xiu LSM with a decomposed domain (tiles or MPI ranks) is not "
+                               "supported");
+  }
   if (o.sf_surface_physics == 4) {
     if (o.num_soil_layers != 4) throw std::runtime_error("PhysicsSuite: Noah-MP requires num_soil_layers=4");
     if (o.mminlu == "NLCD40") throw std::runtime_error("PhysicsSuite: Noah-MP does not support NLCD40 landuse");
@@ -673,6 +710,22 @@ PhysicsSuite::PhysicsSuite(const Grid& g, const SuiteOptions& o)
     if (!err.empty()) throw std::runtime_error("PhysicsSuite: RUC LSM tables: " + err);
     d_ruc_tables_ = static_cast<ruc::RucTables*>(dev_alloc(sizeof(*h)));
     copy_to_dev(d_ruc_tables_, h.get(), sizeof(*h));
+  } else if (o.sf_surface_physics == 7) {
+    // package pxlsmscheme and the inputs LANDUSEF / SOILCBOT (i012rdu), IMPERV / CANFRA; CAPG (Registry r)
+    const std::pair<Field2*, const char*> px2[] = {
+        {&imperv, "imperv"}, {&canfra, "canfra"}, {&vegf_px, "vegf_px"}, {&lai_px, "lai_px"},
+        {&wwlt_px, "wwlt_px"}, {&wfc_px, "wfc_px"}, {&wsat_px, "wsat_px"}, {&clay_px, "clay_px"},
+        {&csand_px, "csand_px"}, {&fmsand_px, "fmsand_px"}, {&t2obs, "t2obs"}, {&q2obs, "q2obs"}, {&capg, "capg"},
+        {&sst, "sst"}};
+    for (const auto& [f, n] : px2) *f = Field2(g, Stagger::M, n);
+    Grid glu = g; glu.nz = o.num_land_cat;
+    Grid gsc = g; gsc.nz = o.num_soil_cat;
+    mk3(landusef, glu, "landusef"); mk3(soilcbot, gsc, "soilcbot");
+    pxlsm::PxTables h;
+    if (!pxlsm::make_px_tables(o.num_land_cat, h))
+      throw std::runtime_error("Error: Unknown Land Use Category");
+    d_px_tables_ = static_cast<pxlsm::PxTables*>(dev_alloc(sizeof(h)));
+    copy_to_dev(d_px_tables_, &h, sizeof(h));
   } else if (o.sf_surface_physics == 4) {
     auto mk2 = [&](Field2& f, const char* n) { f = Field2(g, Stagger::M, n); };
     mk2(xlat_sfc, "xlat_sfc"); mk2(xlong_sfc, "xlong_sfc");
@@ -1279,6 +1332,7 @@ PhysicsSuite::~PhysicsSuite() {
   if (d_noah_tables_) dev_free(d_noah_tables_);
   if (d_noahmp_tables_) dev_free(d_noahmp_tables_);
   if (d_ruc_tables_) dev_free(d_ruc_tables_);
+  if (d_px_tables_) dev_free(d_px_tables_);
   if (d_sfclay_tables_) dev_free(d_sfclay_tables_);
   if (d_kf_tables_) dev_free(d_kf_tables_);
   if (d_bmj_tables_) dev_free(d_bmj_tables_);
@@ -1363,6 +1417,10 @@ std::vector<std::pair<std::string, Field2*>> PhysicsSuite::carried2() {
     v.emplace_back("sfc_thc", &thc);
     v.emplace_back("sfc_capg", &capg);
   }
+  if (o_.sf_surface_physics == 7)  // Pleim-Xiu: CAPG (r), package pxlsmscheme (rh / r), IMPERV, CANFRA, SST (inputs)
+    for (Field2* f : {&capg, &vegf_px, &lai_px, &wwlt_px, &wfc_px, &wsat_px, &clay_px, &csand_px, &fmsand_px, &t2obs,
+                      &q2obs, &imperv, &canfra, &sst})
+      v.emplace_back("sfc_" + f->name(), f);
   if (rad_)  // radiation diagnostics and their accumulations
     for (Field2* f : {&lwcf, &swcf, &lwupt, &lwuptc, &lwdnt, &lwdntc, &lwupb, &lwupbc, &lwdnb, &lwdnbc, &olr, &swupt, &swuptc, &swdnt, &swdntc, &swupb, &swupbc, &swdnb, &swdnbc, &swvisdir, &swvisdif, &swnirdir, &swnirdif, &swddir, &swddni, &swddif, &swddirc, &swddnic, &diffuse_frac, &aclwupt, &aclwuptc, &aclwdnt, &aclwdntc, &aclwupb, &aclwupbc, &aclwdnb, &aclwdnbc, &acswupt, &acswuptc, &acswdnt, &acswdntc, &acswupb, &acswupbc, &acswdnb, &acswdnbc})
       v.emplace_back("sfc_" + f->name(), f);
@@ -1786,6 +1844,9 @@ std::vector<const Field2*> PhysicsSuite::fields2() const {
   v.insert(v.end(), clwrf_.begin(), clwrf_.end());
   v.insert(v.end(), nwp_.begin(), nwp_.end());
   if (o_.sf_surface_physics == 1) v.push_back(&capg);  // THC: phy_init's landuse_init value (WrfHistory)
+  if (o_.sf_surface_physics == 7)  // CAPG, package pxlsmscheme (IMPERV / CANFRA: the input's)
+    v.insert(v.end(), {&capg, &vegf_px, &lai_px, &wwlt_px, &wfc_px, &wsat_px, &clay_px, &csand_px, &fmsand_px,
+                       &t2obs, &q2obs});
   if (o_.sf_surface_physics == 3) {
     v.insert(v.end(), {&soilt1, &tsnav, &qvg, &qsg, &qcg, &dew, &rhosnf, &snowfallac, &precipfr, &acrunoff});
     if (o_.sf_sfclay_physics != 5) v.push_back(&cqs);

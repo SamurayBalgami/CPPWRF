@@ -83,6 +83,7 @@ src/phys/sf_lake/**                  sf_lake_physics=1
 src/phys/lsm_slab/**                 sf_surface_physics=1
 src/phys/lsm_noah/**                 sf_surface_physics=2
 src/phys/lsm_ruc/**                  sf_surface_physics=3
+src/phys/lsm_px/**                   sf_surface_physics=7
 src/phys/lsm_noahmp/**               sf_surface_physics=4
 # --- radiation (driver/radiation.cpp)
 src/phys/ra_rrtm_lw/**               ra_lw_physics=1

@@ -370,6 +370,13 @@ void init_real_physics(const io::Config& cfg, Model& m) {
   o.cugd_avedx = int(cfg.get_int("phys.cugd_avedx", 1));      // Grell-3D subsidence spreading
   o.warm_rain = cfg.get_int("phys.mp_physics", 0) == 1;  // mp_init: true only for KESSLERSCHEME
   o.isfflx = int(cfg.get_int("phys.isfflx", 1));
+  // the Pleim-Xiu LSM's options (Registry defaults) and the input's category counts (wrfinput NUM_LAND_CAT; real.exe
+  // writes LANDUSEF / SOILCBOT with num_land_cat / num_soil_cat categories)
+  o.pxlsm_smois_init = int(cfg.get_int("phys.pxlsm_smois_init", 1));
+  o.pxlsm_modis_veg = int(cfg.get_int("phys.pxlsm_modis_veg", 0));
+  o.pxlsm_soil_nudge = int(cfg.get_int("fdda.pxlsm_soil_nudge", 0));
+  o.num_land_cat = int(cfg.get_int("real.num_land_cat", std::lround(in.att_num("NUM_LAND_CAT", 21))));
+  o.num_soil_cat = 16;  // num_soil_cat (Registry default 16): SOILCBOT must hold 16 categories
   o.ifsnow = int(cfg.get_int("phys.ifsnow", 1));        // the slab's snow cover effects (Registry default 1)
   o.opt_thcnd = int(cfg.get_int("phys.opt_thcnd", 1));
   o.rdlai2d = cfg.get_bool("phys.rdlai2d", false);      // Noah: LAI from the input instead of the table
@@ -653,7 +660,8 @@ void init_real_physics(const io::Config& cfg, Model& m) {
       put2(*f, rd2(n));
     }
   }
-  if (o.fractional_seaice == 1 || o.sst_update == 1 || o.sst_skin == 1) put2(su.sst, rd2("SST"));
+  if (o.fractional_seaice == 1 || o.sst_update == 1 || o.sst_skin == 1 || o.sf_surface_physics == 7)
+    put2(su.sst, rd2("SST"));
   if (o.fractional_seaice == 1) put2(su.tsk_save, rd2("TSK"));  // phy_init: TSK_SAVE = TSK
   if (o.sst_update == 1 || o.sf_lake_physics == 1) put2(su.xicem, xice);  // landuse_init: XICEM = XICE
   su.init_tmn_update();  // phy_init (tmn_update = 1): TYR, TLAG = the input's TMN, before the LSM's init
@@ -750,8 +758,8 @@ void init_real_physics(const io::Config& cfg, Model& m) {
     put2(su.mavail, mav); put2(su.znt, znt);
     put_soil(su.tslb, tslb); put_soil(su.smois, smois); put_soil(su.sh2o, sh2o); put_soil(su.smfr3d, smfr);
     if (in.has("SMCREL")) put_soil(su.smcrel, in.var("SMCREL", n2 * ns));
-  } else if (o.sf_surface_physics == 2) {
-    // ---- bl_init / LSMINIT (Noah)
+  } else if (o.sf_surface_physics == 2 || o.sf_surface_physics == 7) {
+    // ---- bl_init / LSMINIT (Noah; the Pleim-Xiu LSM calls Noah's LSMINIT too, module_physics_init.F:3710-3726)
     phys::noah::NoahTables nt;
     if (!phys::noah::read_noah_tables(o.table_dir, o.mminlu, o.mminsl, nt))
       throw std::runtime_error("real physics: cannot read the Noah tables from " + o.table_dir);
@@ -815,6 +823,22 @@ void init_real_physics(const io::Config& cfg, Model& m) {
     if (in.has("SH2O")) put_soil(su.sh2o, in.var("SH2O", n2 * ns));
     if (in.has("SNOWH")) put2(su.snowh, rd2("SNOWH"));
     su.init_noahmp(in.has("SNOWH"));
+  }
+  if (o.sf_surface_physics == 7) {
+    // the Pleim-Xiu inputs: LANDUSEF (num_land_cat), SOILCBOT (num_soil_cat), IMPERV and CANFRA (percent; real.exe
+    // requires them with sf_surface_physics = 7)
+    const std::pair<const char*, int> cat[] = {{"LANDUSEF", o.num_land_cat}, {"SOILCBOT", o.num_soil_cat}};
+    for (const auto& [n, nc] : cat) {
+      if (!in.has(n)) throw std::runtime_error(std::string("sf_surface_physics = 7: wrfinput lacks ") + n);
+      const std::vector<double> a = in.var(n, n2 * std::size_t(nc));
+      put_soil(std::string(n) == "LANDUSEF" ? su.landusef : su.soilcbot, a);
+    }
+    for (const char* n : {"IMPERV", "CANFRA"})
+      if (!in.has(n))
+        throw std::runtime_error(std::string("sf_surface_physics = 7: wrfinput lacks ") + n +
+                                 " (real.exe needs FLAG_IMPERV and FLAG_CANFRA in the met_em files)");
+    put2(su.imperv, rd2("IMPERV"));
+    put2(su.canfra, rd2("CANFRA"));
   }
   if (su.lake_) {
     // bl_init's lakeini after the land surface model's init. The proven inputs: LAKEFLAG = 1 (real.exe with the ISLAKE

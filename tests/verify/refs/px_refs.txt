@@ -1,0 +1,8 @@
+# WRF v4.8.0 reference runs of the Pleim-Xiu LSM (tests/verify/cases/58_px.py, data v17px_data.tar), for the
+# cppwrf-data wrfref workflow (lines NAME BASE_RUN FLAVOR section.key=value ...; tools/gcp/wrf_ref_run.py), with the
+# prep script tests/verify/refs/px_prep.sh (base_PXMET: run_P4_r8's met_em files at 00 and 06 UTC with IMPERV and
+# CANFRA added, which real.exe requires with sf_surface_physics = 7). Data: suite_data.tar (run_P4_r8: tables and
+# namelist), real_exe_data.tar (its met_em files). Each: run_NAME (1 h, history every 10 min, wrfrst at 30 and 60 min),
+# run_NAME/steps (3 steps, history every step), rst_NAME and rsm_NAME (make_restart_refs.sh, make_resumed_refs.sh).
+PX1_r8 wrf_runs/run_P4_r8 r8 physics.sf_sfclay_physics=7 physics.bl_pbl_physics=7 physics.sf_surface_physics=7 physics.num_soil_layers=2 time_control.run_seconds=3600 time_control.history_interval_s=600 time_control.restart_interval=30 run.real=WRF-4.8.0-r8/main/real.exe:/w/wrf_runs/base_PXMET
+PX1M_r8 wrf_runs/run_P4_r8 r8 physics.sf_sfclay_physics=7 physics.bl_pbl_physics=7 physics.sf_surface_physics=7 physics.num_soil_layers=2 physics.pxlsm_modis_veg=1 time_control.run_seconds=3600 time_control.history_interval_s=600 time_control.restart_interval=30 run.real=WRF-4.8.0-r8/main/real.exe:/w/wrf_runs/base_PXMET
