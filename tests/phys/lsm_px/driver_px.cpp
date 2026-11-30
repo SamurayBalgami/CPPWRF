@@ -78,7 +78,7 @@ int main(int argc, char** argv) {
   k.c = pxlsm::PxConst{wrfc::g, wrfc::karman, wrfc::stbolt, wrfc::svp1, wrfc::svp2, wrfc::svp3, wrfc::svpt0,
                        wrfc::ep_2, wrfc::r_d};
   k.dt = h8[0]; k.dtbl = h8[1]; k.dzs1 = h8[2]; k.dzs2 = h8[3];
-  k.smois_init = hdr[6]; k.modis_veg = hdr[7]; k.nx = ni;
+  k.smois_init = hdr[6]; k.modis_veg = hdr[7];
   FILE* o = std::fopen(argv[2], "wb");
   if (!o) return 1;
   const Range2D r{0, ni, 0, nj};

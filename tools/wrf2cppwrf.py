@@ -2894,7 +2894,7 @@ class WrfTranslator:
                         self.error("WRF sf_surface_physics = 7 needs num_soil_cat = 16 (SOILPROP reads 16 soil "
                                    "categories).")
                     self.warn("WRF sf_surface_physics = 7 (Pleim-Xiu LSM): CPPWRF matches WRF in FP64 only (the FP32 "
-                              "build refuses it: no real*4 reference), on one domain, without tiles or MPI ranks.")
+                              "build refuses it: no real*4 reference), on one domain.")
                 if bl_pbl == 1 and sf_sfclay != 1:
                     self.error("WRF bl_pbl_physics = 1 (YSU) needs sf_sfclay_physics = 1 (module_physics_init: "
                                "'Use sf_sfclay_physics= 1 or 91 for this pbl option').")

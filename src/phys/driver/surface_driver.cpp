@@ -1714,7 +1714,6 @@ void PhysicsSuite::surface_driver(const dyn::State& s, const dyn::BaseState& b) 
                            wrfc::ep_2, wrfc::r_d};
       k.dt = dt; k.dtbl = dtbl; k.dzs1 = real(dzs[0]); k.dzs2 = real(dzs[1]);
       k.itimestep = int(itimestep); k.smois_init = o_.pxlsm_smois_init; k.modis_veg = o_.pxlsm_modis_veg;
-      k.nx = g_.nx;
       column_for(cols, k);
       fatal_check();
       column_for(cols, KPxPost{t2.cview(), psfc.cview(), qfx.cview(), chklowq.view(), th2.view(), sfcevp.view(), dtbl,

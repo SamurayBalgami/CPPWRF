@@ -1102,8 +1102,7 @@ class TestValidationAndWarnings(unittest.TestCase):
 
     def test_pleim_xiu_lsm(self):
         # sf_surface_physics = 7 (module_sf_pxlsm.F): 2 soil layers (check_a_mundo), with PXSFCLAY and ACM2,
-        # pxlsm_smois_init / pxlsm_modis_veg 0 or 1 (written when not WRF's default), a warning (FP64, one domain, no
-        # tiles); errors: soil nudging, other surface layers / PBL schemes, fractional sea ice, num_soil_cat other than
+        # pxlsm_smois_init / pxlsm_modis_veg 0 or 1 (written when not WRF's default), a warning (FP64, one domain); errors: soil nudging, other surface layers / PBL schemes, fractional sea ice, num_soil_cat other than
         # 16, nests
         def phys(extra="", sfc=7, pbl=7, nl=4, more="", dom=""):
             t = WrfTranslator(parse_namelist(real_case(f"""

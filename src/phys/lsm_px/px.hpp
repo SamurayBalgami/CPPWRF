@@ -11,11 +11,12 @@
 // libm: gfortran vectorises VEGELAND's land-use sum (K = 1..NLCAT, in-order sums) and calls libmvec's 2-lane log for
 // ALOG(Z0(K)) there (vm::log with lane K of the NLCAT-trip loop); every other exp / log / pow / cos is scalar libm,
 // and x**0.5 is a pow call in WRF's build. Integer powers are gfortran's power tree (ipow).
-// The carry: a water point that the sea-ice test turns into ice (XICE >= 0.5, or SST <= 270 K on water) calls SURFPX
-// with the soil parameter B of the last land point before it in WRF's loop (FB is a local of pxlsm that SOILPROP
-// sets only on land; the ice point's heat capacity CG reads it). The kernel finds that point (prev_land_b): the
-// last earlier point of the row-major loop over the domain (one patch: the serial WRF run) whose VEGELAND XLAND is
-// < 1.5; a frozen water point with none before it reads an undefined value in WRF (refused: kFatalPxIceNoLand).
+// Sea-ice points: a water point that the sea-ice test turns into ice (XICE >= 0.5, or SST <= 270 K on water) calls
+// SURFPX with the soil parameters of the last land point before it in WRF's loop (locals of pxlsm that SOILPROP sets
+// on land only; undefined before any land point). Only its CG reads one (B), as (WSAT / MAX(W2, WWLT))**(0.5 * B /
+// ALN10) with the water values WSAT = 1, WWLT = 0.1 and W2 = MAX(WETFRA * WSAT, 1) = 1 (the ice block sets W2 = 1, and
+// the moisture branches skip ice): 1**y = 1 for any y, so the carried value never shows in a result and the kernel
+// passes 0 (tests/phys/lsm_px exercises such points; a mutant that changes B there leaves every output unchanged).
 #include <cmath>
 
 #include "core/backend.hpp"
@@ -580,24 +581,6 @@ CPPWRF_HD inline void surfpx(const PxConst& c, const SurfIn& s, real& grdflx, re
   }
 }
 
-// the B of the last land point before (i, j) in WRF's row-major loop over the nx x ny domain (VEGELAND's XLAND < 1.5),
-// as SOILPROP gives it there; false without one
-template <class LU3, class SC3>
-CPPWRF_HD inline bool prev_land_b(const PxTables& t, const LU3& landusef, const SC3& soilcbot, int i, int j, int nx,
-                                  real& b) {
-  for (int jj = j; jj >= 0; --jj)
-    for (int ii = (jj == j ? i - 1 : nx - 1); ii >= 0; --ii) {
-      if (real(1.0) + landusef(ii, jj, t.kwat - 1) < real(1.5)) {
-        SoilOut so{};
-        real wg = 0, w2 = 0;
-        soilprop([&](int s) { return soilcbot(ii, jj, s); }, 0, real(0), 0, so, wg, w2);
-        b = so.b;
-        return true;
-      }
-    }
-  return false;
-}
-
 // pxlsm for one point (module_surface_driver.F:3743-3761 with fractional_seaice = 0, pxlsm_soil_nudge = 0): VEGELAND
 // and the main loop's body. Level kts (k = 0) of dz8w, qv, t_phy, th_phy, rho, and level 2 (k = 1) of dz8w, qv
 struct KPx {
@@ -610,7 +593,7 @@ struct KPx {
   const PxTables* tb;
   PxConst c;
   real dt, dtbl, dzs1, dzs2;
-  int itimestep, smois_init, modis_veg, nx;
+  int itimestep, smois_init, modis_veg;
 
   CPPWRF_HD void operator()(int i, int j) const {
     const PxTables& t = *tb;
@@ -626,7 +609,6 @@ struct KPx {
     SoilOut so{};
     real wg = smois(i, j, 0), w2 = smois(i, j, 1);
     real fwwlt, fwfc, fwsat, fclay, fcsand, ffmsand, fcgsat;
-    bool water_carry = false;
     if (ifland < real(1.5)) {
       soilprop([&](int s) { return soilcbot(i, j, s); }, itimestep, mavail(i, j), smois_init, so, wg, w2);
       isltyp(i, j) = so.isti;
@@ -636,8 +618,7 @@ struct KPx {
       isltyp(i, j) = 14;  // STATSGO type for water
       fwwlt = real(0.1); fwfc = real(1.0); fwsat = real(1.0);
       fclay = real(0.0); fcsand = real(0.0); ffmsand = real(0.0);
-      fcgsat = real(0);   // not read on water (the sea-ice branch sets it)
-      water_carry = true;  // the other parameters are the last land point's
+      fcgsat = real(0);  // not read on water (the sea-ice branch sets it); the others: see the header (sea ice)
     }
     wwlt_px(i, j) = fwwlt;
     wfc_px(i, j) = fwfc;
@@ -667,7 +648,7 @@ struct KPx {
     real hc_snow, snow_fra, snow_ = snow(i, j), snowh_ = snowh(i, j), snowc_ = snowc(i, j), albedo_ = albedo(i, j);
     pxsnow(snobs, v.xsnup, v.xalb, v.xsnoalb, snow_, snowh_, snowc_, hc_snow, snow_fra, albedo_);
     (void)hc_snow;
-    real b = so.b;
+    const real b = so.b;  // 0 on water: the sea-ice points' value does not matter (header)
     // sea ice, and water colder than 270 K, become ice / snow
     if ((xice(i, j) >= real(0.5)) || (sst(i, j) <= real(270.0) && xland(i, j) >= real(1.50))) {
       xland(i, j) = real(1.0);
@@ -681,7 +662,6 @@ struct KPx {
       snow_fra = real(1.0);
       lai(i, j) = real(0.0);
       fcgsat = real(3.670);
-      if (water_carry && !prev_land_b(t, landusef, soilcbot, i, j, nx, b)) raise_fatal(kFatalPxIceNoLand);
     }
     const real z0x = znt(i, j);
     (void)z0x;

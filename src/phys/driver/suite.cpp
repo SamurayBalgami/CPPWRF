@@ -610,11 +610,6 @@ PhysicsSuite::PhysicsSuite(const Grid& g, const SuiteOptions& o)
                                std::to_string(nl) + ")");
     if (o.num_soil_cat != pxlsm::kSoilCat)  // SOILPROP reads 16 soil categories
       throw std::runtime_error("PhysicsSuite: the Pleim-Xiu LSM needs num_soil_cat = 16");
-    // the sea-ice points read the soil parameter of the last land point of WRF's loop over the tile (px.hpp): one
-    // patch (the serial WRF run) only
-    if (g.patched())
-      throw std::runtime_error("PhysicsSuite: the Pleim-Xiu LSM with a decomposed domain (tiles or MPI ranks) is not "
-                               "supported");
   }
   if (o.sf_surface_physics == 4) {
     if (o.num_soil_layers != 4) throw std::runtime_error("PhysicsSuite: Noah-MP requires num_soil_layers=4");
