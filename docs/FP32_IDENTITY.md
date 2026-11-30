@@ -42,6 +42,20 @@ measured against WRF real*8 instead.
 | `real_n3_fp32_cpu_1h` | N3 | WRF real*4 run_N3_cpu_sp (1 h) | 14 frames x 394 variables | identical |
 | `real_mon3_fp32_cpu` | MON3: N3 with monotonic moist and scalar advection (moist_adv_opt / scalar_adv_opt 2) | WRF real*4 run_MON3_cpu_sp/steps | 8 frames x 394 variables | identical |
 | `real_mon3_fp32_cpu_1h` | MON3 | WRF real*4 run_MON3_cpu_sp (1 h) | 14 frames x 394 variables | identical |
+| `real_linn3_fp32_cpu` | LINN3: N3 with Lin (mp_physics 2) on both domains | WRF real*4 run_LINN3_r4/steps (3 parent steps, history every parent step) | 8 frames x 394 variables | identical |
+| `real_linn3_fp32_cpu_1h` | LINN3 | WRF real*4 run_LINN3_r4 (1 h) | 14 frames x 394 variables | identical |
+| `real_linn3r_fp32_cpu_1h` | LINN3R: LINN3 restarted at 30 min from its own wrfrst files | WRF real*4 run_LINN3_r4 (1 h, wrfrst at 30 min) | 14 frames x 394 variables, and the wrfrst files at 30 min | identical |
+| `real_d6n3_fp32_cpu` | D6N3: N3 with WDM6 (mp_physics 16) on both domains | WRF real*4 run_D6N3_r4/steps (3 parent steps, history every parent step) | 8 frames x 400 variables | identical |
+| `real_d6n3_fp32_cpu_1h` | D6N3 | WRF real*4 run_D6N3_r4 (1 h) | 14 frames x 400 variables | identical |
+| `real_d6n3r_fp32_cpu_1h` | D6N3R: D6N3 restarted at 30 min from its own wrfrst files | WRF real*4 run_D6N3_r4 (1 h, wrfrst at 30 min) | 14 frames x 400 variables, and the wrfrst files at 30 min | identical |
+| `real_d5n3_fp32_cpu` | D5N3: N3 with WDM5 (mp_physics 14) on both domains | WRF real*4 run_D5N3_r4/steps (3 parent steps, history every parent step) | 8 frames x 398 variables | identical |
+| `real_d5n3_fp32_cpu_1h` | D5N3 | WRF real*4 run_D5N3_r4 (1 h) | 14 frames x 398 variables | identical |
+| `real_tan3_fp32_cpu` | TAN3: N3 with the aerosol-aware Thompson (mp_physics 28) on both domains | WRF real*4 run_TAN3_r4/steps (3 parent steps, history every parent step) | 8 frames x 412 variables | identical |
+| `real_tan3_fp32_cpu_1h` | TAN3 | WRF real*4 run_TAN3_r4 (1 h) | 14 frames x 412 variables | identical |
+| `real_tan3r_fp32_cpu_1h` | TAN3R: TAN3 restarted at 30 min from its own wrfrst files | WRF real*4 run_TAN3_r4 (1 h, wrfrst at 30 min) | 14 frames x 412 variables, and the wrfrst files at 30 min | identical |
+| `real_nmpn3_fp32_cpu` | NMPN3: N3 with Noah-MP (sf_surface_physics 4) on both domains | WRF real*4 run_NMPN3_r4/steps (3 parent steps, history every parent step) | 8 frames x 556 variables | identical |
+| `real_nmpn3_fp32_cpu_1h` | NMPN3 | WRF real*4 run_NMPN3_r4 (1 h) | 14 frames x 556 variables | identical |
+| `real_nmpn3r_fp32_cpu_1h` | NMPN3R: NMPN3 restarted at 30 min from its own wrfrst files | WRF real*4 run_NMPN3_r4 (1 h, wrfrst at 30 min) | 14 frames x 556 variables, and the wrfrst files at 30 min | identical |
 | `real_kesskf_fp32_cpu` | KESSKF: P4 with Kessler (mp_physics 1) | WRF real*4 run_KESSKF_cpu_sp/steps | 4 frames x 194 variables | identical |
 | `real_kesskf_fp32_cpu_1h` | KESSKF | WRF real*4 run_KESSKF_cpu_sp (1 h) | 7 frames x 216 variables | identical |
 | `real_acm7_fp32_cpu` | ACM7: P4 with the ACM2 PBL over the Pleim-Xiu surface layer | WRF real*4 run_ACM7_cpu_sp/steps | 4 frames x 197 variables | identical |
@@ -216,7 +230,8 @@ C3 1.61 / 1.71, C4 3.32 / 3.80. The identity build is the default from 1.3.0.
 - Schemes and options other than those of the cases above are not checked against WRF real*4: aerosol-aware Thompson
   (mp_physics 28) with aerosol input fields or wif_input_opt 2, the MYNN options other than the defaults
   (MYNNX1 / MYNNX2, SPP), WDM6 with hail_opt 1, the other microphysics, cumulus, PBL, surface and radiation schemes,
-  nests other than N1 / N3 / MON3 (moving nests, more than two domains, vertical refinement), restarts. Each needs
+  nests other than N1 / N3 / MON3 / MV1 / VX1 and the N3 physics variants above (more than two domains, vertical
+  refinement), restarts other than those of LINN3R / D6N3R / TAN3R / NMPN3R. Each needs
   the same work: its WRF real*4 reference, the dumps, its vectorised loops, its REAL constants.
 - Other compilers or libm versions for WRF real*4 (Intel, AVX2 builds use the 8-lane functions): not covered; the
   references are WRF real*4 built against glibc 2.41, and CPPWRF computes glibc 2.41's float functions on any host.

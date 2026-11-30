@@ -1040,8 +1040,7 @@ class TestValidationAndWarnings(unittest.TestCase):
         t = WrfTranslator(parse_namelist(real_case(f"&time_control /\n{doms}&physics mp_physics = 2, 2 /\n")))
         t.translate()
         self.assertFalse(any("Lin" in e for e in t.errors), t.errors)
-        self.assertTrue(any("mp_physics = 2 (Lin) with nests: CPPWRF matches WRF in FP64 only" in w
-                            for w in t.warnings), t.warnings)
+        self.assertFalse(any("Lin" in w for w in t.warnings), t.warnings)  # nests: FP64 and FP32 (LINN3)
         t = WrfTranslator(parse_namelist(complete("&time_control /\n&domains time_step = 6 /\n"
                                                    "&physics mp_physics = 2 /\n")), override_case="quarter_ss")
         t.translate()
@@ -1086,7 +1085,7 @@ class TestValidationAndWarnings(unittest.TestCase):
                                                    "&physics mp_physics = 16 /\n")), override_case="quarter_ss")
         t.translate()
         self.assertIn("mp_physics = 16 (WDM6) is supported for real-data runs only", " ".join(t.errors))
-        # WDM5 / WDM6 on nests: translated with the FP64-only warning
+        # WDM5 / WDM6 on nests: translated, no precision warning (FP64 and FP32: D6N3, D5N3)
         for mp in (14, 16):
             t = WrfTranslator(parse_namelist(real_case(
                 "&time_control input_from_file = .true., .true. /\n&domains time_step = 60, max_dom = 2, "
@@ -1097,8 +1096,7 @@ class TestValidationAndWarnings(unittest.TestCase):
             g = t.translate()
             self.assertEqual(t.errors, [])
             self.assertEqual(g["phys"]["mp_physics"], mp)
-            self.assertTrue(any(f"WDM{5 if mp == 14 else 6}) with nests" in x and "FP64 only" in x for x in t.warnings),
-                            t.warnings)
+            self.assertFalse(any("WDM" in x for x in t.warnings), t.warnings)
 
     def test_ruc_lsm(self):
         # sf_surface_physics = 3 (module_sf_ruclsm.F): 6 or 9 soil levels (check_a_mundo), sfclayrev or MYJSFC, a
@@ -1595,22 +1593,22 @@ class TestValidationAndWarnings(unittest.TestCase):
         self.assertTrue(any("smooth_option = 5" in x for x in e), e)
 
         # 4. Noah-MP with nests: translated (FP64 against WRF with the Registry fix of the Noah-MP integer fields'
-        # nest interpolation, stock -r8 aborts) with a warning that names the FP32 refusal
+        # nest interpolation, stock -r8 aborts) with a warning: FP32 matches stock real*4 (crops / irrigation refused)
         t = WrfTranslator(parse_namelist(complete(base.format(e_we=121, e_vert=45, i_start=40, extra="") +
                                                   "&physics sf_surface_physics = 4, 4, sf_sfclay_physics = 1, 1 /\n")))
         out = t.translate()
         self.assertEqual(t.errors, [])
         self.assertEqual(out["phys"]["sf_surface_physics"], 4)
-        self.assertTrue(any("Noah-MP" in x and "FP64 only" in x for x in t.warnings), t.warnings)
+        self.assertTrue(any("Noah-MP" in x and "FP32 matches stock WRF real*4" in x for x in t.warnings), t.warnings)
 
-        # 5. aerosol-aware Thompson (mp_physics 28) with nests: translated with the FP64-only warning
+        # 5. aerosol-aware Thompson (mp_physics 28) with nests: translated, no precision warning (FP64 and FP32: TAN3)
         t = WrfTranslator(parse_namelist(complete(base.format(e_we=121, e_vert=45, i_start=40, extra="") +
                                                   "&physics mp_physics = 28, 28, sf_sfclay_physics = 1, 1, "
                                                   "sf_surface_physics = 2, 2 /\n")))
         out = t.translate()
         self.assertEqual(t.errors, [])
         self.assertEqual(out["phys"]["mp_physics"], 28)
-        self.assertTrue(any("mp_physics = 28" in x and "FP64 only" in x for x in t.warnings), t.warnings)
+        self.assertFalse(any("mp_physics = 28" in x for x in t.warnings), t.warnings)
         t = WrfTranslator(parse_namelist(complete(base.format(e_we=121, e_vert=45, i_start=40,
                                                               extra=",\n         wif_input_opt = 1") +
                                                   "&physics mp_physics = 28, 28, sf_sfclay_physics = 1, 1, "

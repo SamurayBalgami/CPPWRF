@@ -426,7 +426,7 @@ SUPPORTED_OPTIONS = {
     "mp_physics": {
         0: "None / off",
         1: "Kessler warm-rain",
-        2: "Purdue Lin (nests: FP64 only)",
+        2: "Purdue Lin",
         3: "WSM3 3-class simple ice",
         4: "WSM5 5-class single-moment",
         6: "WSM6 6-class single-moment",
@@ -2426,10 +2426,8 @@ class WrfTranslator:
                     # not proven
                     self.error("WRF mp_physics = 28 with nests and wif_input_opt = 1 is not supported by CPPWRF "
                                "(proven with wif_input_opt = 0: the nest's aerosols from the parent).")
-                if self._max_dom > 1:
-                    # the nest's aerosols interpolated from the parent, fed back; proven in FP64 (suite case TAN3)
-                    self.warn("WRF mp_physics = 28 (aerosol-aware Thompson) with nests: CPPWRF matches WRF in FP64 only "
-                              "(the FP32 build refuses it: no real*4 reference).")
+                # with nests: the nest's aerosols interpolated from the parent, fed back; proven in FP64 and FP32
+                # (suite cases TAN3, TAN3R)
             self.get_opt("physics", "write_thompson_tables", True)
             # morr_two_moment_init: IHAIL = 1 (hail) if morr_rimed_ice = 1 (WRF's default), else 0 (graupel); the
             # option is read by Morrison (10, 40) only
@@ -2468,9 +2466,6 @@ class WrfTranslator:
                 if self.get_opt("physics", "do_radar_ref", 0) == 1:
                     self.error(f"WRF do_radar_ref = 1 with {wdm}'s refl10cm_wdm{5 if mp_physics == 14 else 6}) is "
                                f"not supported by CPPWRF.")
-                if self._max_dom > 1:
-                    self.warn(f"WRF {wdm}) with nests: CPPWRF matches WRF in FP64 only (the FP32 build refuses it: no "
-                              "real*4 reference).")
                 if mp_physics == 16 and not has_physics_suite:
                     self.error("WRF mp_physics = 16 (WDM6) needs the column physics (surface layer, land surface, "
                                "PBL or cumulus) in CPPWRF.")
@@ -2485,11 +2480,8 @@ class WrfTranslator:
                         self.get_opt("time_control", "nwp_diagnostics", 0) == 1):
                     self.error("WRF do_radar_ref = 1 (or nwp_diagnostics = 1, which sets it) with mp_physics = 2 "
                                "(Lin's refl10cm_lin) is not supported by CPPWRF.")
-                if self._max_dom > 1:
-                    # the nest functions of the Lin species (qv ... qg, RAINNC, SNOWNC, GRAUPELNC) are WSM6's; proven
-                    # in FP64 (suite cases LINN3, LINN3R)
-                    self.warn("WRF mp_physics = 2 (Lin) with nests: CPPWRF matches WRF in FP64 only (the FP32 build "
-                              "refuses it: no real*4 reference).")
+                # with nests: the nest functions of the Lin species (qv ... qg, RAINNC, SNOWNC, GRAUPELNC) are WSM6's;
+                # proven in FP64 and FP32 (suite cases LINN3, LINN3R)
             if mp_physics in (3, 4) and self.get_opt("physics", "do_radar_ref", 0) == 1:
                 self.error(f"WRF do_radar_ref = 1 with mp_physics = {mp_physics} (WSM{5 if mp_physics == 4 else 3}) "
                            f"is not supported by CPPWRF.")
@@ -3603,9 +3595,13 @@ class WrfTranslator:
             if 4 in self.get_opt_list("physics", "sf_surface_physics")[:max_dom]:
                 # stock wrf.exe 4.8.0 -r8 aborts at the nest's start (interp_mask_field on the INTEGER cropcat, pgsxy,
                 # IRNUM*); CPPWRF FP64 matches WRF with the Registry fix (interp_fcni / copy_fcni), docs/STATUS.md
+                # real*4 passes those integers through REAL arguments (4 bytes): with opt_crop = opt_irr = 0 it equals
+                # the fixed build, and CPPWRF FP32 matches it (NMPN3 FP32); crops / irrigation interpolate their bits
+                # as REAL in real*4 (the FP32 build refuses them on nests)
                 self.warn("WRF sf_surface_physics = 4 (Noah-MP) with nests: stock WRF 4.8.0 -r8 aborts at the nest's "
-                          "start (Registry bug of the Noah-MP integer fields' nest interpolation); CPPWRF matches WRF "
-                          "with that fix, in FP64 only (the FP32 build refuses Noah-MP nests: no real*4 reference).")
+                          "start (Registry bug of the Noah-MP integer fields' nest interpolation); CPPWRF FP64 matches WRF "
+                          "with that fix, CPPWRF FP32 matches stock WRF real*4 (with opt_crop / opt_irr != 0 the FP32 "
+                          "build refuses Noah-MP nests: no real*4 reference).")
             if 3 in self.get_opt_list("physics", "sf_surface_physics")[:max_dom]:
                 # the RUC fields fed back (Registry), RUCLSMINIT on the parent after the feedback (suite case RUCN3)
                 self.warn("WRF sf_surface_physics = 3 (RUC) with nests: CPPWRF matches WRF in FP64 only (the FP32 "

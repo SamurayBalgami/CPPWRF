@@ -418,3 +418,27 @@ _twins = [(c[0].replace("_fp64_cpu", "_fp64_cuda"), "cuda_dp") + tuple(c[2:]) fo
           if c[1] == "cpu_dp" and c[0].split("_")[1] in _GPU_TWINS and c[0].replace("_fp64_cpu", "_fp64_cuda") not in _names]
 CASES += _twins
 DATA.update({t[0]: DATA[t[0].replace("_fp64_cuda", "_fp64_cpu")] for t in _twins})
+
+# CPU FP32 against WRF real*4, bit for bit (each also a cuda_sp_id case, cases/__init__.py), of the nest physics
+# proven in FP32 on a single domain (Noah-MP NMP1, the aerosol-aware Thompson C01, WDM6 / WDM5 P4D6 / P4D5): the
+# FP64 case's configuration and variables on run_<CASE>_r4, WRF 4.8.0 real*4 (wrfref flavor r4, tag v17fp32n; data
+# v17fp32n_data.tar) from run_N3_cpu_sp's real*4 inputs (TAN3: base_TAN3SP, those with run_C01_cpu_sp's
+# CCN_ACTIVATE.BIN); 3 parent steps, 1 h, and restarted at 30 min (wrfrst at 30 min in the real*4 runs)
+_FP32N = ("nmpn3", "nmpn3r", "tan3", "tan3r", "d6n3", "d6n3r", "d5n3")
+
+
+def _r4(x):
+    if isinstance(x, dict):
+        return {k: _r4(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return type(x)(_r4(v) for v in x)
+    if isinstance(x, str):
+        import re
+        return re.sub(r"/run_([A-Z0-9]+)_r8(d8)?\b", r"/run_\1_r4", x)
+    return x
+
+
+_fp32n = [(c[0].replace("_r8_fp64_cpu", "_fp32_cpu"), "cpu_sp", c[2], _r4(c[3]), _r4(c[4])) + tuple(c[5:])
+          for c in CASES if c[1] == "cpu_dp" and c[0].split("_")[1] in _FP32N and "_r8_fp64_cpu" in c[0]]
+CASES += _fp32n
+DATA.update({c[0]: 'v17fp32n_data.tar' for c in _fp32n})

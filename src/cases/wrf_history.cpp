@@ -959,9 +959,9 @@ struct KFeedbackInt {
       return;
     }
     const real inv = real(1.0) / real(nri * nrj);
-    double sum = 0.0;
+    real sum = 0;  // REAL in WRF (cfld += 1./REAL(n) * nfld); unused: every integer field is fed back by copy_fcni / m
     for (int dj = 0; dj < nrj; ++dj)
-      for (int di = 0; di < nri; ++di) sum += double(inv * real(f((ci - ipos) * nri + di, (cj - jpos) * nrj + dj)));
+      for (int di = 0; di < nri; ++di) sum += inv * real(f((ci - ipos) * nri + di, (cj - jpos) * nrj + dj));
     c(i0, j0) = int(std::lround(sum));
   }
 };
