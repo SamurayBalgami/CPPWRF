@@ -469,7 +469,7 @@ CPPWRF_HD inline void surfpx(const PxConst& c, const SurfIn& s, real& grdflx, re
     const real w2cg = c_max(w2, s.wwlt);
     const real cg = s.cgsat * real(1.0E-6) * libm::pow(s.wsat / w2cg, (real(0.5) * s.b / aln10));
     // the impervious fraction, then ground and vegetation (a weighted average of CT), then snow
-    const real imf = c_max(real(0.0), s.imperv / real(100.0));
+    const real imf = c_max(s.imperv / real(100.0), real(0.0));
     const real vegf = (real(1.0) - imf) * s.vegfrc;
     const real soilf = (real(1.0) - imf) * (real(1.0) - s.vegfrc);
     ct = real(1.) / (imf / ct_imperv + vegf / cv + soilf / cg);
@@ -536,7 +536,7 @@ CPPWRF_HD inline void surfpx(const PxConst& c, const SurfIn& s, real& grdflx, re
     pg = denw * (s.precip - pc);  // precipitation reaching the soil
     constexpr real w2nudg = 0, wgnudg = 0;
     const real tendw2 = real(1.0) / (denw * s.ds2) * (pg - eg - etr) -
-                        s.c3 / s.ds2 * tauinv * c_max(real(0.0), (w2 - s.wfc)) + (w2nudg + wgnudg) / s.ds2;
+                        s.c3 / s.ds2 * tauinv * c_max((w2 - s.wfc), real(0.0)) + (w2nudg + wgnudg) / s.ds2;
     real w2new = w2 + dtpbl * tendw2;
     w2new = c_min(w2new, s.wsat);
     w2new = c_max(w2new, s.wres);

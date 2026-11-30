@@ -241,7 +241,7 @@ CPPWRF_HD inline void egcp01column(const FerTab& tb, const FerParams& c, real& A
          PIMLT = 0, PRAUT = 0, PRACW = 0, PREVP = 0, NSmICE = 0;
     int INDEXR = MDRmin, INDEXR1 = INDEXR, INDEXR2 = INDEXR;
     real N0r = 0;
-    real DUM1 = c_min(real(0.), TC);
+    real DUM1 = c_min(TC, real(0.));
     real DUM = real(XMImax) * libm::exp(real(XMIexp) * DUM1);
     int INDEXS = imin(MDImax, imax(MDImin, fint(DUM)));
     real VCI = 0, VSNOW = 0, VRAIN2 = 0, RimeF1 = 1;
@@ -295,7 +295,7 @@ CPPWRF_HD inline void egcp01column(const FerTab& tb, const FerParams& c, real& A
       } else {
         TOT_ICE = THICK * QI + real(BLEND) * ASNOW;
         PILOSS = -TOT_ICE / THICK;
-        const real QLgICE = c_max(real(0.), QI - QSmICE);
+        const real QLgICE = c_max(QI - QSmICE, real(0.));
         VCI = GAMMAS * tb.vsnowi(MDImin);
         const int LBEF = imax(0, L - 1);
         RimeF1 = (RimeF_col[L] * THICK * QLgICE + RimeF_col[LBEF] * real(BLEND) * ASNOW) / TOT_ICE;
@@ -437,8 +437,8 @@ CPPWRF_HD inline void egcp01column(const FerTab& tb, const FerParams& c, real& A
       }
       if (WV > QSWgrd && TC < real(T_ICE_init) && NSmICE < NInuclei) {
         const int INDEX_MY = imax(MY_T1, imin(fint(real(.5) - TC), MY_T2));
-        DUM = c_max(real(0.), NInuclei - NSmICE);
-        PINIT = c_max(real(0.), DUM * c.my_growth[INDEX_MY - 1] * RRHO);
+        DUM = c_max(NInuclei - NSmICE, real(0.));
+        PINIT = c_max(DUM * c.my_growth[INDEX_MY - 1] * RRHO, real(0.));
       }
       if (DWVi > real(0.)) PIDEP = c_min(DWVi * DIDEP + PINIT, PIDEP_max);
       else if (DWVi < real(0.)) PIDEP = c_max(DWVi * DIDEP, PIDEP_max);
@@ -471,11 +471,11 @@ CPPWRF_HD inline void egcp01column(const FerTab& tb, const FerParams& c, real& A
       DUM = QW + PCOND;
       if (WV < QSW && DUM <= real(EPSQ)) {
         DUM = DWV0 * DIEVP;
-        PIEVP = c_max(c_min(real(0.), DUM), PILOSS);
-        PICND = c_max(real(0.), DUM);
+        PIEVP = c_max(c_min(DUM, real(0.)), PILOSS);
+        PICND = c_max(DUM, real(0.));
       }
       PIMLT = THERM_COND * TCC * VENTIL * RRHO * DTPH / real(XLF);
-      DUM1 = c_max(real(0.), (TCC + real(XLV1) * PIEVP) / real(XLF1));
+      DUM1 = c_max((TCC + real(XLV1) * PIEVP) / real(XLF1), real(0.));
       PIMLT = c_min(PIMLT, DUM1);
       DUM = PIEVP - PIMLT;
       if (DUM < PILOSS) {
@@ -556,7 +556,7 @@ CPPWRF_HD inline void egcp01column(const FerTab& tb, const FerParams& c, real& A
     }
     INDEXR1 = INDEXR;
     // budget: limit the sinks of cloud water
-    DUM1 = PIACW + PRAUT + PRACW - c_min(real(0.), PCOND);
+    DUM1 = PIACW + PRAUT + PRACW - c_min(PCOND, real(0.));
     if (DUM1 > QW) {
       DUM = QW / DUM1;
       PIACW = DUM * PIACW;
@@ -594,7 +594,7 @@ CPPWRF_HD inline void egcp01column(const FerTab& tb, const FerParams& c, real& A
         ASNOWnew = 0;
       } else {
         real PSDEP;
-        if (PINIT <= real(EPSQ)) PSDEP = c_max(real(0.), PIDEP);
+        if (PINIT <= real(EPSQ)) PSDEP = c_max(PIDEP, real(0.));
         else PSDEP = 0;
         const real DELS = PIACWI + PIACR + PSDEP;
         if (DELS <= real(EPSQ) || Tnew >= real(T0C)) {
@@ -735,7 +735,7 @@ struct FerKernel {
         f_rimef(i, j, k) = 1;
         if (t_phy[k] < real(T_ICEK)) f_ice(i, j, k) = 1;
       } else {
-        f_ice(i, j, k) = c_max(real(0.), c_min(real(1.), QI / QT));
+        f_ice(i, j, k) = c_max(c_min(real(1.), QI / QT), real(0.));
       }
       if (QR <= real(EPSQ)) f_rain(i, j, k) = 0;
       else f_rain(i, j, k) = QR / (QR + QC);
@@ -810,7 +810,7 @@ struct FerKernel {
         if (T_col[L] < real(T_ICEK)) f_ice(i, j, k) = 1;
         f_rimef(i, j, k) = 1;
       } else {
-        f_ice(i, j, k) = c_max(real(0.), c_min(real(1.), QI_col[L] / WC_col[L]));
+        f_ice(i, j, k) = c_max(c_min(real(1.), QI_col[L] / WC_col[L]), real(0.));
         f_rimef(i, j, k) = c_max(real(1.), RimeF_col[L]);
       }
       real DUM;
