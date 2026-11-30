@@ -418,6 +418,14 @@ class OneCommandBuilds(unittest.TestCase):
         self.bin = os.path.join(WORK, "fake_bin")
         shutil.rmtree(self.bin, ignore_errors=True)
         os.makedirs(self.bin)
+        # CPPWRF_HOME: an installed-layout home (<prefix>/share/cppwrf, links to the source tree's tools / data /
+        # tests) so that the binaries found are the stand-ins only: from the source tree itself, the locator also
+        # takes the tree's build* directories (a real CUDA build in build-cuda made --mode gpu-fp64 found there)
+        self.home = os.path.join(WORK, "fake_prefix", "share", "cppwrf")
+        shutil.rmtree(os.path.join(WORK, "fake_prefix"), ignore_errors=True)
+        os.makedirs(self.home)
+        for n in ("tools", "data", "tests"):
+            os.symlink(os.path.join(REPO, n), os.path.join(self.home, n))
 
     def fake(self, name, backend, precision):
         return stand_in(self.bin, name, backend, precision)
@@ -439,7 +447,8 @@ class OneCommandBuilds(unittest.TestCase):
         return d
 
     def run_tool(self, d, *args, env=None, tool=RUN):
-        e = {"PATH": self.bin + os.pathsep + "/usr/bin:/bin", "CPPWRF_BIN_DIR": self.bin, "CPPWRF_EXE": ""}
+        e = {"PATH": self.bin + os.pathsep + "/usr/bin:/bin", "CPPWRF_BIN_DIR": self.bin, "CPPWRF_EXE": "",
+             "CPPWRF_HOME": self.home}
         for k in ("CUDA_VISIBLE_DEVICES", "HIP_VISIBLE_DEVICES", "ROCR_VISIBLE_DEVICES"):
             os.environ.pop(k, None)
         e.update(env or {})
