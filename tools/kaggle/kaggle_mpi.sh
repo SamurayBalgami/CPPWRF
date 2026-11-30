@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Several GPUs: the CUDA FP64 build with CPPWRF_MPI on a Kaggle GPU runtime with two Tesla T4 (tools/kaggle/kg_body.sh):
-# cuda_dp suite cases with every layout (one process, MPI ranks one per GPU or several per GPU, tiles over the GPUs),
+# Several GPUs: the CUDA builds with CPPWRF_MPI on a Kaggle GPU runtime with two Tesla T4 (tools/kaggle/kg_body.sh):
+# cuda_dp (FP64) and / or cuda_sp_id (FP32 identity) suite cases with every layout (one process, MPI ranks one per GPU or several per GPU, tiles over the GPUs),
 # each against the WRF references at tolerance 0, and every layout's output files byte for byte against the first's.
 #
-#   tools/kaggle/kaggle_mpi.sh --cases NAME,... [--layouts plain,1,1x2,2x1,2x2,t1x2,t2x1] [--data TAR,...] [--rev REV]
-#       [--name NAME] [--hours H] [--out DIR] [--no-wait]
+#   tools/kaggle/kaggle_mpi.sh --cases NAME,... [--layouts plain,1,1x2,2x1,2x2,t1x2,t2x1] [--builds dp,id]
+#       [--data TAR,...] [--rev REV] [--name NAME] [--hours H] [--out DIR] [--no-wait]
 #
 # Needs the kaggle CLI, authenticated (kaggle config view names the user; or KAGGLE_USERNAME); the account's phone
 # verification enables a GPU with internet. The job's source (git archive REV), kg_body.sh and job.env go up as the
@@ -14,17 +14,19 @@
 # push only; later `kaggle kernels output USER/cppwrf-NAME -p OUT/output`). Layouts: kg_body.sh (L@on / L@off: the halo
 # transport forced, docs/MPI.md section 4; env.txt says whether the node's Open MPI takes device memory). Data: the cases'
 # tars (wrf_suite.py --data-for) from the public release Xassemblianist/cppwrf-data data-v1 unless --data. --hours: the
-# job's own limit for its suite runs (the GPU quota counts the whole session, build and data included).
+# job's own limit for its suite runs (the GPU quota counts the whole session, build and data included). --builds: dp (the
+# CUDA FP64 build, default) and / or id (the CUDA FP32 identity build); each build runs the cases of its kind (cuda_dp,
+# cuda_sp_id), so --builds names every kind --cases holds.
 # Exit 0 when every layout's suite ends with exit 0 and every layout's files are those of the first layout.
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-CASES= LAYOUTS=plain,1,1x2,2x1,2x2,t1x2,t2x1 DATA= REV=HEAD NAME=kg1 HOURS=3 OUT= WAIT=1
+CASES= LAYOUTS=plain,1,1x2,2x1,2x2,t1x2,t2x1 BUILDS=dp DATA= REV=HEAD NAME=kg1 HOURS=3 OUT= WAIT=1
 while [ $# -gt 0 ]; do
   case $1 in
-    --cases) CASES=$2; shift 2 ;; --layouts) LAYOUTS=$2; shift 2 ;; --data) DATA=$2; shift 2 ;;
+    --cases) CASES=$2; shift 2 ;; --layouts) LAYOUTS=$2; shift 2 ;; --builds) BUILDS=$2; shift 2 ;; --data) DATA=$2; shift 2 ;;
     --rev) REV=$2; shift 2 ;; --name) NAME=$2; shift 2 ;; --hours) HOURS=$2; shift 2 ;; --out) OUT=$2; shift 2 ;;
     --no-wait) WAIT=0; shift ;;
-    *) sed -n '3,17p' "$0"; exit 2 ;;
+    *) sed -n '3,20p' "$0"; exit 2 ;;
   esac
 done
 [ -n "$CASES" ] || { echo "--cases"; exit 2; }
@@ -41,11 +43,11 @@ rm -rf "$DS" "$KD"; mkdir -p "$DS" "$KD"
 git -C "$REPO" archive --format=tar.gz -o "$DS/src.tgz.dat" "$REV"
 COMMIT=$(git -C "$REPO" rev-parse --short "$REV")
 cp "$REPO/tools/kaggle/kg_body.sh" "$DS/kg_body.sh"
-printf 'CASES=%q\nLAYOUTS=%q\nDATA=%q\nCOMMIT=%q\nHOURS=%q\n' "$CASES" "$LAYOUTS" "$DATA" "$COMMIT" "$HOURS" > "$DS/job.env"
+printf 'CASES=%q\nLAYOUTS=%q\nBUILDS=%q\nDATA=%q\nCOMMIT=%q\nHOURS=%q\n' "$CASES" "$LAYOUTS" "$BUILDS" "$DATA" "$COMMIT" "$HOURS" > "$DS/job.env"
 cat > "$DS/dataset-metadata.json" <<EOF
 {"title": "cppwrf-$NAME-src", "id": "$KU/cppwrf-$NAME-src", "licenses": [{"name": "other"}]}
 EOF
-echo "[kaggle_mpi] commit $COMMIT, cases $CASES, layouts $LAYOUTS, data $DATA -> $OUT"
+echo "[kaggle_mpi] commit $COMMIT, builds $BUILDS, cases $CASES, layouts $LAYOUTS, data $DATA -> $OUT"
 if kaggle datasets status "$KU/cppwrf-$NAME-src" > /dev/null 2>&1; then
   kaggle datasets version -p "$DS" -m "$COMMIT $STAMP" -r skip > "$OUT/dataset.log" 2>&1
 else

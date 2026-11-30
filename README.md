@@ -85,7 +85,8 @@ WRF real*4's (docs/MIGRATING_FROM_WRF.md).
 
 WRF's `namelist.input` works as is: `tools/wrf2cppwrf.py` translates it, including `physics_suite`. An option
 without a port is reported as an error and never silently ignored. MPI runs give WRF's bits in every tested layout
-on one machine: up to 48 CPU ranks, and CUDA FP64 on two GPUs; runs across several nodes use the same code and have
+on one machine: up to 48 CPU ranks, and CUDA FP64 and FP32 identity on two GPUs (Kaggle, 2 x Tesla T4: 1.9 - 2.0x
+one T4's speed on 1.9 M and 4.3 M cell domains, history off); runs across several nodes use the same code and have
 not been tested yet ([docs/MPI.md](docs/MPI.md)). The BEP urban models and other missing schemes are listed in
 [docs/STATUS.md](docs/STATUS.md#not-yet-implemented) and in [docs/USER_GUIDE.md](docs/USER_GUIDE.md#rejected-options-and-why).
 

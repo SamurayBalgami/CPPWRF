@@ -105,6 +105,20 @@ class PlanTest(unittest.TestCase):
         self.assertLess(est["total_s"], 4 * 3600)
         self.assertGreater(est["total_s"], 2 * 3600)
 
+    def test_big_block(self):
+        runs, comps = perf.plan_runs(["big"], ["dp", "id"], 3)
+        self.assertEqual({r["group"] for r in runs},
+                         {f"big/{c}/{b}" for c in ("M", "L", "P4") for b in ("dp", "id")})
+        timed = [r for r in runs if r["group"] == "big/M/dp" and r["kind"] == "timed"]
+        self.assertEqual(len(timed), 9)
+        self.assertEqual({r["layout"] for r in timed}, {"plain", "1x2", "2x1"})
+        self.assertEqual(len([r for r in runs if r["group"] == "big/L/id" and r["kind"] == "timed"]), 6)
+        m = next(r for r in runs if r["case"] == "M")
+        self.assertIn("real.dir=@RUNS@/run_M_r8", m["sets"])
+        self.assertIn("output.out_interval=1000000", m["sets"])
+        self.assertIn(("M9", "big/M/dp", "plain", "2x1"),
+                      {(c["measure"], c["group"], c["base"], c["new"]) for c in comps})
+
     def test_inputs_only(self):
         tars = perf.tar_specs(FakeRelease(), {"P4", "N3"})
         m = tars["suite_data.tar"]["members"]

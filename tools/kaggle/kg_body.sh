@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The job of tools/kaggle/kaggle_mpi.sh on a Kaggle GPU runtime (2 x Tesla T4, Ubuntu with the CUDA toolkit and
-# Open MPI): builds CUDA FP64 with CPPWRF_MPI from IN/src.tgz.dat (git archive) and runs cuda_dp suite cases with
-# every layout of LAYOUTS against the WRF references at tolerance 0 (tests/verify/wrf_suite.py --exact); the
-# output files of every layout are compared byte for byte with those of the first layout.
+# Open MPI): builds CUDA FP64 and / or CUDA FP32 identity (BUILDS dp,id) with CPPWRF_MPI from IN/src.tgz.dat (git
+# archive) and runs cuda_dp / cuda_sp_id suite cases with every layout of LAYOUTS against the WRF references at
+# tolerance 0 (tests/verify/wrf_suite.py --exact); the output files of every layout are compared byte for byte with
+# those of the first layout.
 #
 #   kg_body.sh IN OUT
 #
-# IN (the job's private dataset) holds src.tgz.dat, job.env (CASES, LAYOUTS, DATA: comma lists; COMMIT; HOURS).
+# IN (the job's private dataset) holds src.tgz.dat, job.env (CASES, LAYOUTS, BUILDS, DATA: comma lists; COMMIT; HOURS).
 # LAYOUTS entries:
 #   plain   the program as one process (no mpirun)
 #   1       mpirun -np 1
@@ -87,20 +88,27 @@ fetch_data() {
 }
 fetch_data > "$OUT/data.txt" 2>&1 &
 DPID=$!
-# --- the build: CUDA FP64 with MPI, the T4's architecture only
+# --- the builds, with MPI, the T4's architecture only: BUILDS dp (CUDA FP64, the cuda_dp cases) and / or id (CUDA FP32
+# identity, CPPWRF_DOUBLE=OFF with CPPWRF_CUDA_FP32_IDENTITY at its default ON: the cuda_sp_id cases), one after the other
 rm -rf $W/src && mkdir -p $W/src && tar xzf "$IN/src.tgz.dat" -C $W/src
-t0=$SECONDS
-cmake -S $W/src -B $W/b_dp -DCMAKE_BUILD_TYPE=Release -DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=ON -DCPPWRF_MPI=ON \
-  -DCMAKE_CUDA_ARCHITECTURES=75 -DMPI_CXX_COMPILER="$(command -v mpicxx)" > $W/build.log 2>&1 &&
-  cmake --build $W/b_dp -j"$(nproc)" --target cppwrf >> $W/build.log 2>&1
-echo "build: exit $?, $((SECONDS - t0)) s" >> "$OUT/env.txt"
-grep -E "CUDA|MPI|NetCDF|netcdf" $W/build.log | head -30 > "$OUT/build.log"
-tail -60 $W/build.log >> "$OUT/build.log"
+BUILDS=${BUILDS:-dp}
+for K in ${BUILDS//,/ }; do
+  case $K in dp) DBL=ON ;; id) DBL=OFF ;; *) echo "SETUP_FAILED unknown build $K" >> "$OUT/summary.txt"; touch "$OUT/done.txt"; exit 1 ;; esac
+  t0=$SECONDS
+  cmake -S $W/src -B $W/b_$K -DCMAKE_BUILD_TYPE=Release -DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=$DBL -DCPPWRF_MPI=ON \
+    -DCMAKE_CUDA_ARCHITECTURES=75 -DMPI_CXX_COMPILER="$(command -v mpicxx)" > $W/build_$K.log 2>&1 &&
+    cmake --build $W/b_$K -j"$(nproc)" --target cppwrf >> $W/build_$K.log 2>&1
+  echo "build $K: exit $?, $((SECONDS - t0)) s" >> "$OUT/env.txt"
+  { echo "== build $K"; grep -E "CUDA|MPI|NetCDF|netcdf|IDENTITY" $W/build_$K.log | head -30; tail -60 $W/build_$K.log; } >> "$OUT/build.log"
+done
 wait $DPID
-B=$W/b_dp/cppwrf
-if [ ! -x $B ] || grep -q DATA_FAILED "$OUT/data.txt"; then
+BAD=
+for K in ${BUILDS//,/ }; do [ -x $W/b_$K/cppwrf ] || BAD=1; done
+if [ -n "$BAD" ] || grep -q DATA_FAILED "$OUT/data.txt"; then
   echo "SETUP_FAILED (build.log, data.txt)" >> "$OUT/summary.txt"; touch "$OUT/done.txt"; exit 1
 fi
+K1=${BUILDS%%,*}
+B=$W/b_$K1/cppwrf
 ldd $B | grep -E "mpi|netcdf|cuda" >> "$OUT/env.txt"
 # --- Open MPI: root, 4 vCPUs (more ranks than cores: --oversubscribe); the default transport, else TCP
 MPIRUN="mpirun --allow-run-as-root --oversubscribe --bind-to none"
@@ -145,16 +153,21 @@ for L in ${LAYOUTS//,/ }; do
     on | off | auto) GENV="CPPWRF_GPU_AWARE_MPI=$G" ;;
     *) echo "layout $L: @on, @off or @auto" >> "$OUT/summary.txt"; continue ;;
   esac
-  # the suite's binary for the layout; its output also goes to run_<layout>.log (the device lines)
-  case $LL in
-    plain) P="$B" ;;
-    1) P="env $GENV $MPIRUN $MCA -np 1 $B" ;;
-    t*) [ "$G" = on ] && GENV="CPPWRF_TILE_DEVICE_BUFFERS=1"
-        P="env $GENV CPPWRF_TILES=${LL#t} CPPWRF_TILE_DEVICES=$DEVS $B" ;;
-    *) N=$(( ${LL%x*} * ${LL#*x} )); P="env $GENV CPPWRF_RANKS=$LL $MPIRUN $MCA -np $N $B" ;;
-  esac
-  printf '#!/bin/bash\nset -o pipefail\n%s "$@" 2>&1 | tee -a %s\n' "$P" "$W/run_$L.log" > $R
-  chmod +x $R
+  # the suite's binary for the layout, one wrapper per build; its output also goes to run_<layout>.log (the device lines)
+  SARGS=
+  for K in ${BUILDS//,/ }; do
+    BK=$W/b_$K/cppwrf
+    case $LL in
+      plain) P="$BK" ;;
+      1) P="env $GENV $MPIRUN $MCA -np 1 $BK" ;;
+      t*) TENV=$GENV; [ "$G" = on ] && TENV="CPPWRF_TILE_DEVICE_BUFFERS=1"
+          P="env $TENV CPPWRF_TILES=${LL#t} CPPWRF_TILE_DEVICES=$DEVS $BK" ;;
+      *) N=$(( ${LL%x*} * ${LL#*x} )); P="env $GENV CPPWRF_RANKS=$LL $MPIRUN $MCA -np $N $BK" ;;
+    esac
+    printf '#!/bin/bash\nset -o pipefail\n%s "$@" 2>&1 | tee -a %s\n' "$P" "$W/run_$L.log" > ${R}_$K
+    chmod +x ${R}_$K
+    case $K in dp) SARGS="$SARGS --cuda-dp ${R}_$K" ;; id) SARGS="$SARGS --cuda-sp-id ${R}_$K" ;; esac
+  done
   # nvidia-smi every 500 ms: the processes on each GPU and each GPU's memory and utilisation
   nvidia-smi --query-compute-apps=timestamp,pid,gpu_uuid,used_memory --format=csv,noheader -lms 500 > $W/apps_$L.csv 2>&1 &
   S1=$!
@@ -162,7 +175,7 @@ for L in ${LAYOUTS//,/ }; do
   S2=$!
   t0=$SECONDS
   OMP_NUM_THREADS=$(( $(nproc) / N > 0 ? $(nproc) / N : 1 )) timeout $((END - SECONDS)) \
-    python3 tests/verify/wrf_suite.py --cuda-dp $R --only "$CASES" --exact --keep --out $W/s_$L > "$OUT/suite_$L.log" 2>&1
+    python3 tests/verify/wrf_suite.py $SARGS --only "$CASES" --exact --keep --out $W/s_$L > "$OUT/suite_$L.log" 2>&1
   echo "exit $? ($((SECONDS - t0)) s, layout $L, $N processes)" >> "$OUT/suite_$L.log"
   # the whole logs of the layout's failed runs (wrf_suite.py's <dir>.failed.log)
   find $W/s_$L -name '*.failed.log' 2> /dev/null | while read -r f; do mkdir -p "$OUT/failed_$L"; cp "$f" "$OUT/failed_$L/"; done

@@ -393,7 +393,7 @@ files had was identical. Since then a decomposed run writes the halo points too 
 the native restart file no longer depends on the decomposition; the suite cases `real_p4_r8_fp64_cpu_rst_t2x2` and
 `ideal_quarter_ss_k2_fp64_cpu_rst_t2x2` (periodic; `wrf_suite.layout_restart`) compare every restart file of a 2 x 2
 CPU run with the one-patch run's, every variable and attribute, and `real_p4_r8_fp64_cpu_chain_t2x2` resumes a 2 x 2 run from both restart files. The Kaggle
-comparison has not been rerun after that change.
+comparison was rerun after that change (section 6.1).
 
 To repeat (a Kaggle account with the CLI authenticated and phone verification, which enables GPUs with internet):
 
@@ -409,10 +409,65 @@ layout, the suite's lines, the sha256 of the output files, the files that differ
 differing NetCDF variables, and the processes and memory seen on each GPU (`OUT/output/kg/summary.txt`, `same.txt`,
 `devices_<layout>.txt`, `diff_<layout>.txt`).
 
-Scope: two GPUs of one node, ranks talking over shared memory; this is a correctness proof, not a speed
-measurement. The suite's wall times there (the seven checks: 173 to 192 s for the one-process, one-rank-per-GPU and
-tile layouts, 248 s for four ranks on two GPUs) include the start-up and the comparisons, and the suite's domains
-are too small for two GPUs to gain.
+Scope of this first run: two GPUs of one node, ranks talking over shared memory; a correctness proof, not a speed
+measurement.
+
+### 6.1 v1.7: FP64 and FP32 identity, nests and restarts
+
+The same node type (driver 580.178.04, CUDA 13.0.88, Open MPI 4.1.6 without CUDA support, Ubuntu 24.04, gcc 13.3)
+ran source 93d74e75 (v1.7 development line) with both CUDA builds, each with `CPPWRF_MPI` (`kaggle_mpi.sh --builds
+dp,id`): the FP64 build on cuda_dp cases against WRF 4.8.0 real*8, the FP32 identity build on cuda_sp_id cases
+against WRF 4.8.0 real*4, every case in the seven layouts of the table above.
+
+| Cases | Build | Every layout |
+|---|---|---|
+| `real_p4_r8_fp64_cuda_1h`, `real_n3_r8_fp64_cuda_1h` (two-way nest), `real_p3n3_r8_fp64_cuda_1h` (P3 on the nest N3), `real_p3n3r_r8_fp64_cuda_1h` (the same restarted from WRF's wrfrst at 30 min), `real_p4_r8_fp64_cuda_chain` and `real_n3_r8_fp64_cuda_chain` (a run resumed from its own wrfrst / native restart files against the straight run and against WRF) | FP64 | PASS at tolerance 0 |
+| `real_p4_fp32_cuda_id_1h`, `real_n3_fp32_cuda_id_1h`, `real_p3n3_fp32_cuda_id_1h`, `real_p3n3r_fp32_cuda_id_1h` (restarted at 30 min) | FP32 identity | PASS at tolerance 0 |
+
+The 93 output files of these ten cases (wrfout, wrfrst, native snapshots and restart files) had the same sha256 in
+all seven layouts (`plain`, `1`, `1x2`, `2x1`, `2x2`, `t1x2`, `t2x1`), the decomposed restarts included: the native
+restart file no longer depends on the decomposition (section 6, above). An eleventh case, NSSL
+(`real_p4n18_fp32_cuda_id_1h_rst`), passed in `plain`, `1`, `1x2` and `t1x2` and was refused, as designed, by the
+layouts that split x (`2x1`, `2x2`, `t2x1`: "mp_physics = 18 (NSSL) with a domain decomposition in x is not ported",
+docs/USER_GUIDE.md).
+
+A domain four times P4's columns, M (239 x 179 x 44 cells, 15 km, P4's physics; WPS 4.6.0 on the GFS analysis of
+2026-10-12 and WRF r8 real.exe; `mgpu3_bench_data.tar`), has the suite cases `real_m_r8_fp64_cpu_10m` and
+`real_m_r8_fp64_cuda_10m` against WRF r8 (10 min, a frame every 5 min); CPPWRF CPU FP64 is bit-identical to it over
+10 steps with history every step as well (220 of 220 variables, 11 frames).
+
+On the two T4 (source 598fbb02, FP64 build) `real_m_r8_fp64_cuda_10m` passed against WRF r8 at tolerance 0 in
+`plain`, `1x2`, `2x1` and `t1x2` (3 frames, 219 of 219 variables), its wrfout file byte-identical in all four.
+
+### 6.2 Speed: one T4 against two
+
+Domains a T4 is saturated with: M (1.88 M cells) and L (359 x 269 x 44, 4.25 M cells, 9.1 x P4; the same recipe,
+inputs only), with P4 (0.47 M cells) for contrast. 1 h (60 steps of 60 s), history off, P4's physics (WSM6, KF,
+YSU, Noah, RRTMG with radt 1 min), source 598fbb02, `tools/kaggle/kaggle_perf.sh --blocks big`. `plain` is one
+process on one T4 (CUDA graphs on); `1x2` / `2x1` are two MPI ranks, one per T4 (the halo through pinned host
+buffers: the node's Open MPI is not GPU-aware; CUDA graphs are off with several workers; the halo overlap on, the
+default). Each configuration ran 3 times (M) or 2 times (L, P4) in alternating order; the table gives the median
+seconds per step of the steady steps (`tools/bench/bench_parse.py`, all 60 steps) and the median wall time of the
+whole run (start-up, input and the frame at t = 0 included). Peak device memory: `CPPWRF_MEMINFO` (largest rank).
+
+| Case | Build | 1 T4: s / step | 1x2: s / step (speed-up) | 2x1: s / step (speed-up) | wall 1 T4 -> 1x2 | peak MiB 1 T4 / 1x2 |
+|---|---|---|---|---|---|---|
+| L (4.25 M cells) | FP64 | 2.127 | 1.061 (2.00x) | 1.112 (1.91x) | 143.6 -> 83.6 s | 13331 / 9229 |
+| | FP32 identity | 0.799 | 0.401 (1.99x) | 0.425 (1.88x) | 59.1 -> 36.0 s | 8535 / 5565 |
+| M (1.88 M cells) | FP64 | 0.926 | 0.480 (1.91x) | 0.505 (1.83x) | 63.1 -> 37.6 s | 7991 / 5389 |
+| | FP32 identity | 0.342 | 0.182 (1.87x) | 0.190 (1.80x) | 26.2 -> 17.5 s | 4759 / 3699 |
+| P4 (0.47 M cells) | FP64 | 0.245 | 0.138 (1.78x) | 0.139 (1.76x) | 18.1 -> 12.5 s | - |
+| | FP32 identity | 0.093 | 0.058 (1.61x) | 0.058 (1.60x) | 8.3 -> 6.9 s | - |
+
+Conditions: Kaggle "GPU T4 x2" (2 x Tesla T4 15 GB, 70 W power limit, PCIe, peer access between them, pinned
+host-device copies 12.4 / 13.2 GB/s; 4 vCPUs), driver 580.178.04, CUDA 13.0.88, sm_75, Open MPI 4.1.6 over shared
+memory. The T4 clocks itself down under its 70 W limit: the median SM clock of the timed runs was 945 - 1234 MHz
+with one GPU and 1095 - 1346 MHz per GPU with two (less work per GPU, less power), which adds to the speed-up; L
+reaches 2.0x. The halo statistics of `1x2` (`CPPWRF_HALO_STATS`, L FP64: 3192 exchanges in 60 steps, 29.3 / 29.9 s
+per rank, of which 1.5 / 4.6 s transfers and the rest waiting for the other rank and for the stream) show the
+exchanges sit mostly behind the kernels. One T4 holds L in both precisions (13.3 GB in FP64). `1x2` (a north and a
+south half) is 4 - 6 % faster than `2x1` on these domains. Not measured here: a GPU-aware MPI, more than two GPUs,
+GPUs on several nodes, the halo overlap on against off with one rank per GPU (docs/PERF.md, OVL1).
 
 ## 7. What has not been proved
 
