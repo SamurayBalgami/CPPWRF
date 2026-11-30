@@ -185,8 +185,8 @@ PhysicsCoupling::PhysicsCoupling(const Grid& g, const PhysicsParams& p)
       p_phy(g, Stagger::M, "p_phy") {
   if (p_.mp_physics != 0 && p_.mp_physics != 1 && p_.mp_physics != 2 && p_.mp_physics != 3 && p_.mp_physics != 4 &&
       p_.mp_physics != 6 && p_.mp_physics != 8 && p_.mp_physics != 10 && p_.mp_physics != 28 && !p3() && !wdm() &&
-      !nssl())
-    throw std::runtime_error("phys.mp_physics must be 0, 1, 2, 3, 4, 6, 8, 10, 14, 16, 18, 28, 50 or 51");
+      !nssl() && !fer())
+    throw std::runtime_error("phys.mp_physics must be 0, 1, 2, 3, 4, 5, 6, 8, 10, 14, 16, 18, 28, 50 or 51");
   if (p_.mp_physics == 1) check_limit("Kessler", "nz", g.nz, phys::kessler::kMaxLevels);
   if (p_.do_radar_ref != 0 && p_.do_radar_ref != 1) throw std::runtime_error("phys.do_radar_ref must be 0 or 1");
   if (p_.microp_re || p3()) {  // phy_init: background values RE_QC_BG, RE_QI_BG, RE_QS_BG (has_reqc etc.)
@@ -322,6 +322,27 @@ PhysicsCoupling::PhysicsCoupling(const Grid& g, const PhysicsParams& p)
     nssl_ = std::make_shared<const phys::mp_nssl::NsslScheme<real>>(phys::mp_nssl::NsslConfig{}, g.nx - 2 * sx, g.nz,
                                                                     rows);
   }
+  if (fer()) {  // Ferrier-Aligo: phy_init's fer_hires_init (also at a restart, which keeps the F_* of the restart file)
+    if constexpr (std::is_same_v<real, float>)
+      throw std::runtime_error("phys.mp_physics = 5 (Ferrier-Aligo) is supported in FP64 only (no real*4 reference)");
+    check_limit("Ferrier-Aligo", "nz", g.nz, phys::fer::kMaxLevels);
+    if (p_.do_radar_ref != 0)
+      throw std::runtime_error("phys.do_radar_ref = 1 with mp_physics = 5 is not ported (WRF's microphysics_driver "
+                               "computes no REFL_10CM for FER_MP_HIRES)");
+    if (p_.grid_id != 1)
+      throw std::runtime_error("phys.mp_physics = 5 (Ferrier-Aligo) on a nest is not supported (not proven against "
+                               "WRF)");
+    f_ice_phy = Field3(g, Stagger::M, "f_ice_phy");
+    f_rain_phy = Field3(g, Stagger::M, "f_rain_phy");
+    f_rimef_phy = Field3(g, Stagger::M, "f_rimef_phy");
+    f_rimef_phy.fill_host([](int, int, int) { return real(1.); });  // F_ICE_PHY, F_RAIN_PHY: 0
+    // ETAMPNEW_DATA.expanded_rain of the run directory (REAL*4 or the _DBL file's REAL*8 records: the same values);
+    // DTPH = grid%dt (start_em's MPDT = 0)
+    const std::string dir = p_.table_dir.empty() ? std::string(".") : p_.table_dir;
+    fer_ = phys::fer::fer_init(dir + "/ETAMPNEW_DATA.expanded_rain", g.dt);
+    fer_tab_ = Buffer(fer_.tab.size());
+    copy_to_dev(fer_tab_.get(), fer_.tab.data(), fer_.tab.size() * sizeof(real));
+  }
   if (p_.do_radar_ref == 1 && (p_.mp_physics == 6 || thompson())) refl_10cm = Field3(g, Stagger::M, "refl_10cm");
   if (thompson()) {
     check_limit("Thompson", "nz", g.nz, phys::mp_thompson::kMaxLevels);
@@ -375,6 +396,8 @@ void PhysicsCoupling::step(State& s, const BaseState& b, real dt) {
     throw std::runtime_error("mp_physics = 14 (WDM5) needs qv, qc, qr, qi, qs, qnn, qnc, qnr");
   if (p_.mp_physics == 16 && (s.P_QI < 0 || s.P_QS < 0 || s.P_QG < 0 || s.P_QNN < 0 || s.P_QNC < 0 || s.P_QNR < 0))
     throw std::runtime_error("mp_physics = 16 (WDM6) needs qv, qc, qr, qi, qs, qg, qnn, qnc, qnr");
+  if (fer() && (s.P_QI < 0 || s.P_QT < 0))
+    throw std::runtime_error("mp_physics = 5 (Ferrier-Aligo) needs qv, qc, qr, qi and the scalar qt");
   if (p_.mp_physics == 16 && xland_ == nullptr)
     throw std::runtime_error("mp_physics = 16 (WDM6) needs the land mask XLAND of the column physics");
   const Grid& g = g_;
@@ -672,6 +695,30 @@ void PhysicsCoupling::step(State& s, const BaseState& b, real dt) {
                                   &s.q_2[s.P_QNI], &s.q_2[s.P_QNS], &s.q_2[s.P_QNG], &s.q_2[s.P_QNH],
                                   &s.q_2[s.P_QNN], &s.q_2[s.P_QVOLG], &s.q_2[s.P_QVOLH], &refl_10cm},
                  {&rainnc, &rainncv, &snownc, &snowncv, &hailnc, &hailncv, &graupelnc, &graupelncv, &sr});
+  } else if (fer()) {
+    // FER_HIRES (module_microphysics_driver.F:2875-2906): SR into the grid's sr (the suite's), QT recomputed from
+    // QC + QR + QI and written back; RAINNC / RAINNCV
+    Field2* gsr = grid_sr();
+    if (!gsr || gsr->layout().total == 0)
+      throw std::runtime_error("mp_physics = 5 (Ferrier-Aligo) needs the column physics suite's SR");
+    vmdump::dump("vm_mp_in", 1, {&th_phy, &qv, &s.q_2[s.P_QC], &s.q_2[s.P_QR], &s.q_2[s.P_QI], &f_ice_phy,
+                                 &f_rain_phy, &f_rimef_phy, &rho, &pii, &p_phy, &dz8w},
+                 {&rainnc, &rainncv});
+    namespace fr = phys::fer;
+    const fr::FerParams fc = fr::fer_step_params(fer_, double(dt));
+    auto ferk = [&](auto nl) {
+      column_for(mp_cols, fr::FerKernel<decltype(nl)::value>{
+                              fc, fr::FerTab{fer_tab_.get()}, dt, g.nz, p_.grid_id, th_phy.view(), qv.view(),
+                              s.q_2[s.P_QC].view(), s.q_2[s.P_QR].view(), s.q_2[s.P_QI].view(), s.q_2[s.P_QT].view(),
+                              f_ice_phy.view(), f_rain_phy.view(), f_rimef_phy.view(), rho.cview(), pii.cview(),
+                              p_phy.cview(), dz8w.cview(), rainnc.view(), rainncv.view(), gsr->view()});
+    };
+    if (g.nz <= 48) ferk(std::integral_constant<int, 48>{});
+    else if (g.nz <= 64) ferk(std::integral_constant<int, 64>{});
+    else ferk(std::integral_constant<int, fr::kMaxLevels>{});
+    vmdump::dump("vm_mp_out", 1, {&th_phy, &qv, &s.q_2[s.P_QC], &s.q_2[s.P_QR], &s.q_2[s.P_QI], &s.q_2[s.P_QT],
+                                  &f_ice_phy, &f_rain_phy, &f_rimef_phy},
+                 {&rainnc, &rainncv, gsr});
   } else {
     column_for(mp_cols,
                phys::kessler::KesslerKernel{th_phy.view(), qv.view(), s.q_2[s.P_QC].view(), s.q_2[s.P_QR].view(),
@@ -686,7 +733,7 @@ void PhysicsCoupling::step(State& s, const BaseState& b, real dt) {
   std::vector<Field3*> fs{&s.t_2, &s.h_diabatic};
   for (int n = 0; n < s.n_moist; ++n) fs.push_back(&s.q_2[n]);
   for (int n : {s.P_QNI, s.P_QNS, s.P_QNR, s.P_QNG, s.P_QNC, s.P_QNWFA, s.P_QNIFA, s.P_QNBCA, s.P_QIR, s.P_QIB,
-                s.P_QNDROP, s.P_QNH, s.P_QNN, s.P_QVOLG, s.P_QVOLH})
+                s.P_QNDROP, s.P_QNH, s.P_QNN, s.P_QVOLG, s.P_QVOLH, s.P_QT})
     if (n >= 0) fs.push_back(&s.q_2[n]);
   fill_halos(fs, g);
 }

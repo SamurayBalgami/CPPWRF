@@ -11,6 +11,7 @@
 
 #include "core/field.hpp"
 #include "dyn/state.hpp"
+#include "phys/mp_fer/fer_hires.hpp"
 #include "phys/mp_lin/lin.hpp"
 #include "phys/mp_morrison/morrison.hpp"
 #include "phys/mp_nssl/nssl_args.hpp"
@@ -28,7 +29,8 @@ struct PhysicsParams {
   int mp_physics = 0;        // 0 = none, 1 = Kessler, 2 = Purdue Lin, 3 = WSM3, 4 = WSM5, 6 = WSM6, 8 = Thompson, 10 = Morrison,
                              // 16 = WDM6, 28 = aerosol-aware Thompson,
                              // 50 / 51 = P3 one ice category (specified / predicted droplet number),
-                             // 18 = NSSL 2-moment with hail, CCN and graupel / hail volume (17 becomes 18)
+                             // 18 = NSSL 2-moment with hail, CCN and graupel / hail volume (17 becomes 18),
+                             // 5 = Ferrier-Aligo (FER_MP_HIRES)
   int hail_opt = 0;          // WSM6 / WDM6 graupel (0) or hail (1) parameters, WRF namelist hail_opt
   double ccn_conc = 1.0e8;   // WDM: the CCN number NN at the first step and at inflow boundaries (namelist ccn_conc)
   int morr_rimed_ice = 1;    // Morrison: dense precipitating ice is hail (1, WRF's default) or graupel (0)
@@ -39,6 +41,7 @@ struct PhysicsParams {
                              // use_mp_re = 1 with RRTMG LW and SW); P3: has_reqc = has_reqi = 1, has_reqs = 0
   int do_radar_ref = 0;      // WRF namelist do_radar_ref: REFL_10CM from WSM6 / Thompson at history steps
   bool cu_used = false;      // WRF cu_used (cu_physics /= 0): NSSL adds the cumulus scheme's RQ*CUTEN as numbers
+  int grid_id = 1;           // WRF grid%id (Ferrier's GID: RHgrd_out above 850 hPa on domain 1 only)
 };
 
 class PhysicsCoupling {
@@ -54,6 +57,7 @@ class PhysicsCoupling {
   bool wdm() const { return p_.mp_physics == 14 || p_.mp_physics == 16; }  // WDM5, WDM6
   bool p3() const { return p_.mp_physics == 50 || p_.mp_physics == 51; }
   bool nssl() const { return p_.mp_physics == 18; }
+  bool fer() const { return p_.mp_physics == 5; }  // Ferrier-Aligo
   // the schemes with snow and graupel accumulations (SNOWNC, GRAUPELNC) and SR: Lin, WSM3, WSM5, WSM6, Thompson,
   // Morrison, P3 (WSM3, WSM5, P3: no graupel, GRAUPELNC stays 0 as in WRF)
   bool ice_precip() const {
@@ -87,6 +91,9 @@ class PhysicsCoupling {
   // P3: TH_OLD / QV_OLD (the theta and qv after the previous call; restart fields), the diagnostics V_ICE, D_ICE,
   // RHO_ICE (history); REFL_10CM is P3's diag_ze, RE_CLOUD / RE_ICE its effective radii (every step)
   Field3 th_old, qv_old, vmi3d, di3d, rhopo3d;
+  // Ferrier-Aligo: F_ICE_PHY, F_RAIN_PHY, F_RIMEF_PHY (Registry rhdu: history and restart; fer_hires_init's 0, 0, 1
+  // on a cold start); F_RIMEF_PHY, the rime factor, carries from step to step
+  Field3 f_ice_phy, f_rain_phy, f_rimef_phy;
   // solve_em's diag_flag: the history alarm rings at the end of this step (set before each step)
   bool diagflag = false;
   // nwp_diagnostics = 1: moist_physics_prep_em's p8w (solve_em's p8w after it, over the microphysics box; the rest
@@ -126,6 +133,8 @@ class PhysicsCoupling {
   const Field3* cu_qc_ = nullptr;                                          // NSSL also RQCCUTEN
   std::shared_ptr<const phys::mp_nssl::NsslScheme<real>> nssl_;  // nssl_2mom_init's values and tables
   Field3 nssl_zero_;  // NSSL without cumulus: the zero RQ*CUTEN WRF passes
+  phys::fer::FerHost fer_;  // fer_hires_init's constants (the tables' host copy unused after the upload)
+  Buffer fer_tab_;          // its lookup tables in device memory
 };
 
 }  // namespace cppwrf::dyn

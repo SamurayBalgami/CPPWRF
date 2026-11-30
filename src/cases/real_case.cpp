@@ -235,6 +235,11 @@ void init_real_case(const io::Config& cfg, Model& m) {
       }
       if (cfg.get_int("real.num_land_cat") != n) mismatch("num_land_cat", cfg.get_int("real.num_land_cat"), n);
     }
+    // the Ferrier-Aligo microphysics is proven against WRF -r8 only (FER1, FERN): refused before the input checks
+    // (PhysicsCoupling refuses it too)
+    if (cfg.get_int("phys.mp_physics", 0) == 5 && std::is_same_v<real, float>)
+      throw std::runtime_error("the Ferrier-Aligo microphysics (mp_physics=5) is supported in FP64 only (no real*4 "
+                               "reference)");
     const long lsm = cfg.get_int("phys.sf_surface_physics", 0), lsm_file = att("SF_SURFACE_PHYSICS", lsm);
     if (lsm != 0 && lsm_file != lsm && !(lsm == 2 && lsm_file == 4) && !(lsm == 4 && lsm_file == 2))
       mismatch("sf_surface_physics", lsm, lsm_file);  // Noah and Noah-MP inputs are interchangeable
@@ -390,6 +395,7 @@ void init_real_case(const io::Config& cfg, Model& m) {
     else if (nm == "qnh") extra_q = io_netcdf::read_window_var(wi_path, "QNHAIL", win);
     else if (nm == "qvolg") extra_q = io_netcdf::read_window_var(wi_path, "QVGRAUPEL", win);
     else if (nm == "qvolh") extra_q = io_netcdf::read_window_var(wi_path, "QVHAIL", win);
+    else if (nm == "qt") extra_q = io_netcdf::read_window_var(wi_path, "CWM", win);
     else if (nm == "qnc") extra_q = io_netcdf::read_window_var(wi_path, "QNCLOUD", win);
     else if (nm == "qnn") extra_q = io_netcdf::read_window_var(wi_path, "QNCCN", win);
     else if (nm == "qnwfa") extra_q = io_netcdf::read_window_var(wi_path, "QNWFA", win);

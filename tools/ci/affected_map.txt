@@ -46,6 +46,7 @@ src/phys/mp_kessler/**               mp_physics=1
 src/phys/mp_lin/**                   mp_physics=2
 src/phys/mp_wsm3/**                  mp_physics=3
 src/phys/mp_wsm5/**                  mp_physics=4
+src/phys/mp_fer/**                   mp_physics=5
 src/phys/mp_wsm6/**                  mp_physics=6
 src/phys/mp_thompson/**              mp_physics=8,28
 src/phys/mp_morrison/**              mp_physics=10

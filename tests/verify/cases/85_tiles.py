@@ -51,6 +51,8 @@ _TILED = [
     # Grell-Freitas with cu_rad_feedback: convtrans_prep's averaging counter (one per tile thread) at the end of the
     # first 30-minute period, QC_CU / QI_CU into RRTMG
     ("real_a05g_r8_fp64_cpu_1h", "2x2"),
+    # the Ferrier-Aligo microphysics (column by column; RHgrd of domain 1)
+    ("real_fer1_r8_fp64_cpu_1h", "2x2"),
     ("ideal_quarter_ss_k2_fp64_cpu", "2x2"),
     ("ideal_squall2d_x_fp64_cpu", "3x1"),
     ("ideal_squall2d_y_fp64_cpu", "1x3"),

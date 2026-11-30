@@ -550,6 +550,7 @@ void init_real_physics(const io::Config& cfg, Model& m) {
     r.ra_sw_physics = int(cfg.get_int("phys.ra_sw_physics", 0));
     r.radt = cfg.get_double("phys.radt", 0.0);
     r.icloud = int(cfg.get_int("phys.icloud", 1));
+    r.fer_mp = cfg.get_int("phys.mp_physics", 0) == 5;
     r.cldovrlp = int(cfg.get_int("phys.cldovrlp", 2));
     r.idcor = int(cfg.get_int("phys.idcor", 0));
     r.o3input = int(cfg.get_int("phys.o3input", 2));

@@ -7,6 +7,20 @@ resumes across versions from WRF's wrfrst files.
 
 ## Unreleased
 
+### Added
+- The Ferrier-Aligo microphysics (mp_physics = 5, FER_MP_HIRES, module_mp_fer_hires.F), CPU FP64, identical to WRF
+  4.8.0 -r8: FER_HIRES, EGCP01DRV and EGCP01COLUMN with the Asai condensation and deposition (CONDENSE, DEPOSIT, at
+  most 10 iterations as WRF), fer_hires_init's lookup tables from ETAMPNEW_DATA.expanded_rain (REAL*4 or WRF's _DBL
+  file: the same values) and GPVS's saturation tables, MY_GROWTH_RATES and the time-step constants at every call, the
+  domain-1 RHgrd above 850 hPa; the advected total condensate QT (CWM), F_ICE_PHY / F_RAIN_PHY / F_RIMEF_PHY in the
+  history, wrfrst and native restart files, SR to the land surface, cal_cldfra1's FER_MP_HIRES branch for the
+  radiation. Column driver tests/phys/mp_fer (fer_hires_init and FER_HIRES against WRF's object bit for bit), suite
+  cases FER1 (P4 with Ferrier-Aligo) and FERN (NAM-like: with BMJ, MYJ, the Eta surface layer, Noah, RRTMG), 3 steps,
+  1 h and restarted at 30 min (FER1 also as 2 x 2 tiles), the restart checks restart_fer1 / restart_fern, CUDA FP64
+  twins (tests/verify/refs/fer_refs.txt: real.exe on P4's met_em files, WRF's _DBL table). Refused (model and
+  translator): nests, FP32 (no real*4 reference), the adaptive time step, do_radar_ref 1 / nwp_diagnostics, RRTMG with
+  icloud = 0, the ideal cases; mp_physics 15 (FER_HIRES_ADVECT) and 95 (the old Eta Ferrier) stay unsupported.
+
 ## 1.6.2 (2026-11-30)
 
 ### Changed

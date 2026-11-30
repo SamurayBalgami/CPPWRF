@@ -87,6 +87,13 @@ target_compile_definitions(driver_nssl_cpu PRIVATE CPPWRF_DOUBLE)
 target_compile_options(driver_nssl_cpu PRIVATE -O3 ${CPPWRF_TEST_MARCH} -ffp-contract=off)
 target_link_libraries(driver_nssl_cpu PRIVATE OpenMP::OpenMP_CXX mvec m)
 
+# Ferrier-Aligo (header-only column kernel; no libmvec in WRF's object)
+add_executable(driver_fer_cpu mp_fer/driver_fer.cpp ${CPPWRF_ROOT}/src/core/backend.cpp)
+target_include_directories(driver_fer_cpu PRIVATE ${CPPWRF_ROOT}/src ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(driver_fer_cpu PRIVATE CPPWRF_DOUBLE)
+target_compile_options(driver_fer_cpu PRIVATE -O3 ${CPPWRF_TEST_MARCH} -ffp-contract=off)
+target_link_libraries(driver_fer_cpu PRIVATE OpenMP::OpenMP_CXX m)
+
 # Kain-Fritsch, Noah LSM, Thompson (own CMake files: tables and column drivers)
 foreach(scheme cu_kf lsm_noah mp_thompson)
   add_subdirectory(${scheme})
@@ -105,6 +112,7 @@ foreach(t "kessler;mp_kessler;${PHYS_BIN}"
           "lin;mp_lin;${PHYS_BIN}"
           "wdm;mp_wdm;${PHYS_BIN}"
           "nssl;mp_nssl;${PHYS_BIN}"
+          "fer;mp_fer;${PHYS_BIN}"
           "bl_myj;bl_myj;${PHYS_BIN}/bl_myj_test"
           "cu_bmj;cu_bmj;${PHYS_BIN}/cu_bmj_test"
           "cu_mskf;cu_mskf;${PHYS_BIN}/cu_mskf_test"

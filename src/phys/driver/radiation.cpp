@@ -88,7 +88,7 @@ struct KRadColumn {
   const rb *ozmixm, *pin;
   int nm, np;
   rb f1, f2;
-  bool clouds;
+  bool clouds, fer;  // fer: mp_physics = 5 (cal_cldfra1's Ferrier branch)
   const rb *p, *t, *qv, *qc, *qi, *qs;
   rb *o3, *cf, *cz;
   bool has_cldfra;
@@ -131,7 +131,8 @@ struct KRadColumn {
       }
     }
     if (clouds) {
-      cal_cldfra1(nz, v(qv), v(qc), qi ? v(qi) : SD{nullptr, 0}, qs ? v(qs) : SD{nullptr, 0}, v(t), v(p), v(cf));
+      cal_cldfra1(nz, v(qv), v(qc), qi ? v(qi) : SD{nullptr, 0}, qs ? v(qs) : SD{nullptr, 0}, v(t), v(p), v(cf),
+                  fer);
     } else {
       for (int k = 0; k < nz; ++k) cf[std::size_t(k) * ncol + col] = rb(0.0);
     }
@@ -313,6 +314,9 @@ RadiationDriver::RadiationDriver(const Grid& g, const RadiationOptions& o, const
   // cldovrlp 0 (clear sky only) and the McICA overlaps 1-5 (mcica_subcol_lw/_sw stop for any other icld)
   if (o.cldovrlp < 0 || o.cldovrlp > 5) throw std::runtime_error("radiation: cldovrlp must be 0 to 5");
   if (o.icloud_cu < 0 || o.icloud_cu > 2) throw std::runtime_error("radiation: icloud_cu must be 0, 1 or 2");
+  if (o.fer_mp && o.icloud == 0 && (o.ra_lw_physics == 4 || o.ra_sw_physics == 4))
+    throw std::runtime_error("radiation: mp_physics = 5 with icloud = 0 and RRTMG is not ported (RRTMG's FER_MP_HIRES "
+                             "branch passes qc and qi outside its icloud test)");
   if (o.bmj_feedback && o.icloud_cu != 0) throw std::runtime_error("radiation: bmj_rad_feedback with icloud_cu");
   // wrf.exe writes NaN cloud fractions with the Dudhia shortwave and the Grell clouds (V1 inputs): not ported
   if (o.ra_sw_physics == 1 && o.icloud_cu == 1)
@@ -523,6 +527,7 @@ bool RadiationDriver::run(long itimestep, rb xtime, rb julian, int yr, const Rad
     kc.xlat = q.xlat_d; kc.xlong = q.xlong_d;
     kc.o3input = o_.o3input; kc.ozmixm = q.oz_d; kc.pin = q.pin_d; kc.nm = nm; kc.np = np; kc.f1 = f1; kc.f2 = f2;
     kc.clouds = clouds;
+    kc.fer = o_.fer_mp;
     kc.p = q.p3d; kc.t = q.t3d; kc.qv = q.qv; kc.qc = in.qc ? q.qc : nullptr; kc.qi = in.qi ? q.qi : nullptr;
     kc.qs = in.qs ? q.qs : nullptr;
     kc.o3 = q.o3; kc.cf = q.cf; kc.cz = q.cz;
@@ -743,7 +748,7 @@ bool RadiationDriver::run(long itimestep, rb xtime, rb julian, int yr, const Rad
       }
       if (clouds)
         cal_cldfra1(nz, sd(cqv.data()), sd(cqc.data()), SD{qi.empty() ? nullptr : cqi.data(), 1},
-                    SD{qs.empty() ? nullptr : cqs.data(), 1}, sd(ct.data()), sd(cp.data()), sd(ccf.data()));
+                    SD{qs.empty() ? nullptr : cqs.data(), 1}, sd(ct.data()), sd(cp.data()), sd(ccf.data()), o_.fer_mp);
       if (clouds && o_.icloud_cu == 2) {  // KF (:1333-1347): cldfra_cu = cldfra_dp + cldfra_sh over CLDFRA
         for (int k = 0; k < nz; ++k) {
           const std::size_t q = Lm.index(i, j, k);

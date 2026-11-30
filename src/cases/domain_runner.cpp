@@ -114,7 +114,7 @@ std::vector<std::string> wrf_names(const std::string& n) {
       {"qnc", "QNCLOUD"}, {"qnwfa", "QNWFA"}, {"qnifa", "QNIFA"}, {"qnbca", "QNBCA"}, {"qns", "QNSNOW"},
       {"qng", "QNGRAUPEL"}, {"qir", "QIR"}, {"qib", "QIB"},
       {"qh", "QHAIL"}, {"qndrop", "QNDROP"}, {"qnh", "QNHAIL"}, {"qnn", "QNCCN"}, {"qvolg", "QVGRAUPEL"},
-      {"qvolh", "QVHAIL"}};
+      {"qvolh", "QVHAIL"}, {"qt", "CWM"}};
   if (n.rfind("q1_", 0) == 0 || n.rfind("q2_", 0) == 0) {  // moist/scalar arrays have one time level (q_1 = q_2
     const std::string q = n.substr(3);                      // at the step start); tke_1 / tke_2
     auto it = moist.find(q);
@@ -480,6 +480,11 @@ void DomainRunner::save_restart_file(const std::string& path, long step, double 
     // REFL_10CM (Registry hdu: not in WRF's restart stream) of the last history step, which the native snapshots
     // show until the next one
     if (rk->physics()->refl_10cm.layout().total > 0) add_field3("refl_10cm", rk->physics()->refl_10cm);
+    if (rk->physics()->fer()) {  // Registry rhdu: F_ICE_PHY, F_RAIN_PHY, F_RIMEF_PHY
+      add_field3("f_ice_phy", rk->physics()->f_ice_phy);
+      add_field3("f_rain_phy", rk->physics()->f_rain_phy);
+      add_field3("f_rimef_phy", rk->physics()->f_rimef_phy);
+    }
     if (rk->physics()->p3()) {  // Registry rusd: TH_OLD, QV_OLD; RE_CLOUD / RE_ICE (r) without RRTMG's coupling
       add_field3("th_old", rk->physics()->th_old);
       add_field3("qv_old", rk->physics()->qv_old);
@@ -633,6 +638,11 @@ void DomainRunner::load_restart_file(const std::string& path) {
     if (rk->physics()->nssl()) {
       reg_field2("hailnc", rk->physics()->hailnc);
       reg_field2("hailncv", rk->physics()->hailncv);
+    }
+    if (rk->physics()->fer()) {
+      reg_field3("f_ice_phy", rk->physics()->f_ice_phy);
+      reg_field3("f_rain_phy", rk->physics()->f_rain_phy);
+      reg_field3("f_rimef_phy", rk->physics()->f_rimef_phy);
     }
     if (rk->physics()->p3()) {
       reg_field3("th_old", rk->physics()->th_old);
@@ -927,6 +937,8 @@ void DomainRunner::prepare_output() {
     if (m_.rk->physics()->params().mp_physics == 28)
       for (const Field2* f : {&m_.rk->physics()->qnwfa2d, &m_.rk->physics()->qnifa2d}) extra_2d_.push_back(f);
     if (m_.rk->physics()->refl_10cm.layout().total > 0) extra_3d_.push_back(&m_.rk->physics()->refl_10cm);
+    if (const dyn::PhysicsCoupling* pc = m_.rk->physics(); pc->fer())  // Ferrier-Aligo's fractions
+      extra_3d_.insert(extra_3d_.end(), {&pc->f_ice_phy, &pc->f_rain_phy, &pc->f_rimef_phy});
     if (const dyn::PhysicsCoupling* pc = m_.rk->physics(); pc->p3())  // P3's restart and history fields
       extra_3d_.insert(extra_3d_.end(),
                        {&pc->th_old, &pc->qv_old, &pc->vmi3d, &pc->di3d, &pc->rhopo3d, &pc->re_cloud, &pc->re_ice});

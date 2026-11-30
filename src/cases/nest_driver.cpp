@@ -582,6 +582,11 @@ std::vector<NestDomainSpec> parse_nest_specs(const io::Config& root_cfg) {
        root_cfg.get_int("phys.bl_pbl_physics", 0) == 2))
     throw std::runtime_error("nested runs with the RUC LSM (sf_surface_physics = 3) are supported with 9 soil levels "
                              "and sf_sfclay_physics = 1 only (not MYJSFC / the MYJ PBL or 6 levels: not proven on nests)");
+  // the Ferrier-Aligo microphysics is proven on one domain only: its RHgrd depends on grid%id (GID) and
+  // fer_hires_init's module constants (CBFR from DTPH) are the last initialised domain's in WRF
+  if (max_dom > 1 && root_cfg.get_int("phys.mp_physics", 0) == 5)
+    throw std::runtime_error("nested runs with the Ferrier-Aligo microphysics (mp_physics = 5) are not supported "
+                             "(proven on one domain only)");
   const int def_feedback = static_cast<int>(root_cfg.get_int("domains.feedback", 1));
   const int def_smooth = static_cast<int>(root_cfg.get_int("domains.smooth_option", 2));  // WRF Registry default
   const int def_spec_bdy = static_cast<int>(root_cfg.get_int("domains.spec_bdy_width", 5));
