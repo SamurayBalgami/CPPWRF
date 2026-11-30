@@ -131,7 +131,7 @@ CPPWRF_HD inline Real sgmap(const GodParams& P, int isg, Real qcs, Real qcg, Rea
     const Real qsg1 = qsg * r00 * Real(1.e6);
     if (isg == 1 || isg == 3) {
       const Real stt = Real(P.stt), stexp = Real(P.stexp);
-      const Real taird = fmin_(Real(0.), fmax_(stt, tairc) + Real(0.0));
+      const Real taird = fmin_(Real(0.), fmax_(tairc, stt) + Real(0.0));
       Real ftnsT = exp(-Real(P.tslopes) * taird);
       Real sno1 = Real(P.sno11), dsno1 = Real(P.dsno11), sexp1 = Real(P.sexp11);
       if (taird > stt) {
@@ -160,7 +160,7 @@ CPPWRF_HD inline Real sgmap(const GodParams& P, int isg, Real qcs, Real qcg, Rea
       }
     } else if (isg == 2) {
       const Real gtt = Real(P.gtt), gtexp = Real(P.gtexp);
-      const Real taird = fmin_(Real(0.), fmax_(gtt, tairc) + Real(0.0));
+      const Real taird = fmin_(Real(0.), fmax_(tairc, gtt) + Real(0.0));
       Real ftngT = exp(-Real(P.tslopeg) * taird);
       Real grp1 = Real(P.grp11), dgrp1 = Real(P.dgrp11), gexp1 = Real(P.gexp11);
       if (taird > gtt) {
@@ -813,7 +813,7 @@ struct GodKernel {
       y4 = Real(.08) * y3 * y3;
       y5 = Real(.05) * y3 * y4;
       dd = y1 * (y3 / ipow<5>(zs) + y4 / ipow<3>(zs) + y5 / zs);
-      whacs = r2ih * r2is * fmin_(h9r * dd * ftnh * ftns * fros, qs_ / d2t);
+      whacs = r2ih * r2is * fmin_(qs_ / d2t, h9r * dd * ftnh * ftns * fros);
       if (qs_ <= cmin) whacs = Real(0.);
       if (qh_ <= cmin) whacs = Real(0.);
 
@@ -825,7 +825,7 @@ struct GodKernel {
       y4 = Real(.08) * y3 * y3;
       y5 = Real(.05) * y3 * y4;
       dd = y1 * (y3 / ipow<5>(zg) + y4 / ipow<3>(zg) + y5 / zg);
-      whacg = r2ih * r2ig * fmin_(h10r * dd * ftnh * ftng, qg_ / d2t);
+      whacg = r2ih * r2ig * fmin_(qg_ / d2t, h10r * dd * ftnh * ftng);
       if (r00 * qg_ > qrog2) whacg = whacg / roqg * roqg2 * Real(0.5);
       if (qg_ <= cmin) whacg = Real(0.);
       if (qh_ <= cmin) whacg = Real(0.);
@@ -877,7 +877,7 @@ struct GodKernel {
       y5 = Real(1.0);
       if (vh > Real(0.)) y5 = abs((vh - vi) / vh);
       y2 = Real(1.) / pow(zh, bh3);
-      whaci = r2ih * fmin_(y5 * h15ar * qi_ * y2 * ftnh, qi_ / d2t);
+      whaci = r2ih * fmin_(qi_ / d2t, y5 * h15ar * qi_ * y2 * ftnh);
       if (qh_ <= cmin) whaci = Real(0.);
 
       y1 = abs(vg - vr);
@@ -970,7 +970,7 @@ struct GodKernel {
       pihmh = fmin_(y1, pihmh);
       qsacw = fmin_(y1, qsacw);
       qgacw = fmin_(y1, qgacw);
-      qhacw = fmin_(y1, qhacw);
+      qhacw = fmin_(qhacw, y1);
 
       y1 = d2t * (psacw + praut + pracw + psfw + dgacw + qsacw + qgacw + pihms + pihmg + dhacw + qhacw + pihmh);
       qc_ = qc_ - y1;
@@ -1110,7 +1110,7 @@ struct GodKernel {
       phfr = fmin_(y1, phfr);
       Real del = Real(0.);
       if (whacr < Real(0.)) del = Real(1.);
-      if (del == Real(1)) whacr = fmax_(whacr, -dhacw);
+      if (del == Real(1)) whacr = fmax_(-dhacw, whacr);
       dhacr = fmin_((Real(1.) - del) * whacr, dhacr);
       if (del == Real(1)) dhacw = dhacw + del * whacr;
       y1 = (piacr + dgacr + dhacr + psacr + pgfr + phfr) * d2t;
@@ -1372,7 +1372,7 @@ struct GodKernel {
         Real fssi = rssi;
         const Real wssi = ww1 / Real(100.) - Real(2.0);
         if (wssi > Real(0.)) fssi = rssi + fmin_(xssi, wssi * Real(0.01));
-        y3 = Real(1.) + fmin_((qsw - qsi) / qsi, fssi);
+        y3 = Real(1.) + fmin_(fssi, (qsw - qsi) / qsi);
         y4 = qsi * y3;
         if (tair <= Real(268.16) && (qv_ + qb0 > y4)) {
           dd1 = cp580 * y2 * y2;

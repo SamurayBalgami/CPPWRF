@@ -542,7 +542,7 @@ CPPWRF_HD inline void surfpx(const PxConst& c, const SurfIn& s, real& grdflx, re
     w2new = c_max(w2new, s.wres);
     w2hlf = real(0.5) * (w2 + w2new);
     w2 = w2new;
-    wr = c_min(wrmax, wrnew);
+    wr = c_min(wrnew, wrmax);
   }
   // new surface soil moisture (a snow-covered surface is saturated)
   if (s.ifland < real(1.5) && s.xice1 < real(0.5)) {

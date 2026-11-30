@@ -276,7 +276,7 @@ CPPWRF_HD inline void egcp01column(const FerTab& tb, const FerParams& c, real& A
         NInuclei = c_min(real(5.) * libm::exp(real(-0.304) * TC), NInuclei);
         if (QI > real(EPSQ)) {
           DUM = RRHO * tb.massi(MDImin);
-          NSmICE = c_min(NInuclei, QI / DUM);
+          NSmICE = c_min(QI / DUM, NInuclei);
           QSmICE = NSmICE * DUM;
         }
       }
@@ -424,7 +424,7 @@ CPPWRF_HD inline void egcp01column(const FerTab& tb, const FerParams& c, real& A
     } else if (TC < real(0.)) {
       const real DENOMI = real(1.) + real(XLS3) * QSI * TK2;
       const real DWVi = WV - QSIgrd;
-      const real PIDEP_max = c_max(PILOSS, DWVi / DENOMI);
+      const real PIDEP_max = c_max(DWVi / DENOMI, PILOSS);
       real DIDEP = 0;
       if (QTICE > real(0.)) {
         const real ABI = real(1.) / (RHO * real(XLS2) * QSI * TK2 / THERM_COND + real(1.) / DIFFUS);
@@ -617,7 +617,7 @@ CPPWRF_HD inline void egcp01column(const FerTab& tb, const FerParams& c, real& A
           const real DUM2 = TOT_ICE + THICK * DELS;
           const real DUM3 = RimeF1 * TOT_ICE + RFnew * THICK * DELS;
           if (DUM2 <= real(CLIMIT)) RimeF = RimeF1;
-          else RimeF = c_min(RFmx, c_max(real(1.), DUM3 / DUM2));
+          else RimeF = c_min(c_max(real(1.), DUM3 / DUM2), RFmx);
         }
         DUM1 = BLDTRH * (FLIMASS * VSNOW + (real(1.) - FLIMASS) * VCI);
         QInew = TOT_ICEnew / (THICK + DUM1);

@@ -576,6 +576,8 @@ SOURCES.update({
     'phys/driver': maxlit.SOURCES['phys/driver'] + ['module_physics_addtendc', 'module_diagnostics_driver', 'module_diag_'],
     'dyn': ['module_', 'solve_em', 'start_em'], 'dyn/diffusion': ['module_diffusion_em'],
     'nest': ['interp_fcn', 'module_'], 'core': ['module_'],
+    'phys/lsm_px': ['module_sf_pxlsm'], 'phys/mp_fer': ['module_mp_fer_hires'],
+    'phys/mp_gsfcgce': ['module_mp_gsfcgce_4ice_nuwrf'],
 })
 TIE2 = maxlit.SECOND | maxlit.LIBM  # helpers that return the second operand on a tie (glibc fmax(x, y): y)
 
