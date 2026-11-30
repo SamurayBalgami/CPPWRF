@@ -40,6 +40,9 @@ struct RadiationOptions {
   bool oznini = true;
   rb swrad_scat = 1;   // Dudhia: swinit's CSSCA = swrad_scat * 1.e-5
   bool warm_rain = false;  // mp_init: Kessler (Dudhia keeps its cloud and rain liquid without qi)
+  // mp_physics = 5 (FER_MP_HIRES): cal_cldfra1's Ferrier branch; RRTMG's QI1D = QI, QS1D = 0, QC1D = QC override
+  // (the default handling of qc / qi without qs) runs outside RRTMG's icloud test: icloud = 0 with RRTMG is refused
+  bool fer_mp = false;
   int julyr = 0, julday = 1;  // start (wrfinput JULYR/JULDAY), gmt start hour
   rb gmt = 0;
   rb p_top = 0;
@@ -126,9 +129,10 @@ CPPWRF_HD inline rb calc_coszen(rb julian, rb xtime, rb gmt, rb declin, rb xlon,
 }
 
 // module_radiation_driver.F cal_cldfra1 for one column (bottom to top): qi / qs with p == nullptr
-// when the scheme has no F_QI / F_QS; t (K) and p (Pa) are t_phy and p_hyd. mp_physics !=
-// FER_MP_HIRES; F_QC and not F_QI but F_QS needs F_ICE_PHY (not ported).
-CPPWRF_HD inline void cal_cldfra1(int nz, SD qv, SD qc, SD qi, SD qs, SD t, SD p, SD cldfra) {
+// when the scheme has no F_QI / F_QS; t (K) and p (Pa) are t_phy and p_hyd. fer: mp_physics = FER_MP_HIRES (its
+// branch after the F_QI-without-F_QS one: QCLD = qc + qi, the ice weight 1 below -40 C); F_QC and not F_QI but F_QS
+// (mp_physics 95's F_ICE_PHY weight) is not ported.
+CPPWRF_HD inline void cal_cldfra1(int nz, SD qv, SD qc, SD qi, SD qs, SD t, SD p, SD cldfra, bool fer = false) {
   constexpr rb ALPHA0 = rb(100.), GAMMA = rb(0.49), QCLDMIN = rb(1.E-12), PEXP = rb(0.25), RHGRID = rb(1.0);
   constexpr rb SVP1 = rb(0.61078), SVP2 = rb(17.2693882), SVPI2 = rb(21.8745584), SVP3 = rb(35.86), SVPI3 = rb(7.66),
                    SVPT0 = rb(273.15), r_d = rb(287.), r_v = rb(461.6), ep_2 = r_d / r_v;
@@ -146,6 +150,15 @@ CPPWRF_HD inline void cal_cldfra1(int nz, SD qv, SD qc, SD qi, SD qs, SD t, SD p
     } else if (qi.p) {
       QCLD = qi[k] + qc[k];
       weight = QCLD < QCLDMIN ? rb(0.) : qi[k] / QCLD;
+      if (fer) {  // QIMID = QI (total ice), QWMID = QC
+        QCLD = qc[k] + qi[k];
+        if (QCLD < QCLDMIN) {
+          weight = rb(0.);
+        } else {
+          weight = qi[k] / QCLD;
+          if (tc < rb(-40.)) weight = rb(1.);
+        }
+      }
     } else {  // F_QC only
       QCLD = qc[k];
       if (QCLD < QCLDMIN) weight = rb(0.);

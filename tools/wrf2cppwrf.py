@@ -429,6 +429,7 @@ SUPPORTED_OPTIONS = {
         2: "Purdue Lin",
         3: "WSM3 3-class simple ice",
         4: "WSM5 5-class single-moment",
+        5: "Ferrier-Aligo (FER_MP_HIRES; one domain, FP64 only)",
         6: "WSM6 6-class single-moment",
         8: "Thompson",
         10: "Morrison two-moment (morr_rimed_ice 0 / 1, constant droplet number: progn = 0)",
@@ -2344,6 +2345,8 @@ class WrfTranslator:
                 sections["moist"]["species"] = "qv,qc,qr,qi,qs,qg"
             elif mp_physics == 4:  # Registry package wsm5scheme: moist qv, qc, qr, qi, qs
                 sections["moist"]["species"] = "qv,qc,qr,qi,qs"
+            elif mp_physics == 5:  # Registry package fer_mp_hires: moist qv, qc, qr, qi; scalar qt (CWM)
+                sections["moist"]["species"] = "qv,qc,qr,qi,qt"
             elif mp_physics == 3:  # wsm3scheme: qv, qc (cloud water or ice), qr (rain or snow)
                 sections["moist"]["species"] = "qv,qc,qr"
             elif mp_physics == 1:
@@ -2364,6 +2367,8 @@ class WrfTranslator:
                            f"real-data runs only.")
             if mp_physics == 2:
                 self.error("WRF mp_physics = 2 (Lin) is supported for real-data runs only.")
+            if mp_physics == 5:
+                self.error("WRF mp_physics = 5 (Ferrier-Aligo) is supported for real-data runs only.")
             if mp_physics in (14, 16):
                 self.error(f"WRF mp_physics = {mp_physics} (WDM{5 if mp_physics == 14 else 6}) is supported for "
                            f"real-data runs only.")
@@ -2396,6 +2401,12 @@ class WrfTranslator:
                 if mp_physics == 40:
                     self.error("WRF mp_physics = 40 (Morrison with aerosols, module_mp_morr_two_moment_aero.F: predicted "
                                "droplet number, KZH and MSKF coupling) is not supported by CPPWRF.")
+                elif mp_physics == 15:
+                    self.error("WRF mp_physics = 15 (Ferrier-Aligo with advected rime factor QRIMEF, "
+                               "FER_HIRES_ADVECT) is not supported by CPPWRF (mp_physics = 5 is).")
+                elif mp_physics == 95:
+                    self.error("WRF mp_physics = 95 (old Eta Ferrier, module_mp_etanew.F: qs instead of qi, "
+                               "adv_moist_cond = .false.) is not supported by CPPWRF (mp_physics = 5 is).")
                 elif mp_physics == 24:
                     self.error("WRF mp_physics = 24 (WSM7, module_mp_wsm7.F: WSM6 with hail) is not supported by "
                                "CPPWRF.")
@@ -2453,6 +2464,26 @@ class WrfTranslator:
                     # TH_OLD / QV_OLD (rusd) fed back and smoothed with the state; proven in FP64 (P3N3, P3NCN3)
                     self.warn(f"WRF mp_physics = {mp_physics} (P3) with nests: CPPWRF matches WRF in FP64 only (the "
                               "FP32 build refuses it: no real*4 reference).")
+            if mp_physics == 5:
+                # module_mp_fer_hires.F, proven on one domain against WRF -r8 (FER1, FERN). Not ported: nests (GID-
+                # dependent RHgrd, module constants of the last initialised domain), the adaptive time step (DTPH of
+                # phy_init), REFL_10CM (WRF computes none for FER_MP_HIRES: do_radar_ref, nwp_diagnostics), RRTMG with
+                # icloud = 0 (its FER_MP_HIRES branch passes qc / qi outside the icloud test)
+                if self._max_dom > 1:
+                    self.error("WRF mp_physics = 5 (Ferrier-Aligo) with nests is not supported by CPPWRF (proven on "
+                               "one domain only).")
+                if self.get_opt("domains", "use_adaptive_time_step", False):
+                    self.error("WRF mp_physics = 5 (Ferrier-Aligo) with use_adaptive_time_step is not supported by "
+                               "CPPWRF.")
+                if self.get_opt("physics", "do_radar_ref", 0) == 1 or self.get_opt("time_control", "nwp_diagnostics", 0) == 1:
+                    self.error("WRF mp_physics = 5 (Ferrier-Aligo) with do_radar_ref = 1 / nwp_diagnostics = 1 is "
+                               "not supported by CPPWRF (WRF computes no REFL_10CM for it).")
+                rad4 = self.get_opt("physics", "ra_lw_physics", 0) == 4 or self.get_opt("physics", "ra_sw_physics", 0) == 4
+                if rad4 and self.get_opt("physics", "icloud", 1) == 0:
+                    self.error("WRF mp_physics = 5 (Ferrier-Aligo) with RRTMG and icloud = 0 is not supported by "
+                               "CPPWRF (RRTMG's FER_MP_HIRES branch passes qc and qi outside its icloud test).")
+                self.warn("WRF mp_physics = 5 (Ferrier-Aligo): CPPWRF matches WRF in FP64 only (the FP32 build "
+                          "refuses it: no real*4 reference), on one domain.")
             if mp_physics in (17, 18):
                 self.nssl_options(mp_physics)
                 sections["phys"]["mp_physics"] = 18  # check_a_mundo: mp_physics 17 becomes 18

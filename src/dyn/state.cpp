@@ -26,8 +26,8 @@ Tendencies::Tendencies(const Grid& g)
 int State::add_scalar(const Grid& g, const std::string& name, bool moist) {
   if (name == "qni" || name == "qnr" || name == "qnc" || name == "qnwfa" || name == "qnifa" || name == "qnbca" ||
       name == "qns" || name == "qng" || name == "qir" || name == "qib" || name == "tke" || name == "qke_adv" ||
-      name == "qndrop" || name == "qnh" || name == "qnn" || name == "qvolg" || name == "qvolh")
-    moist = false;  // number concentrations [#/kg], TKE and 2*TKE are not 'moist'
+      name == "qndrop" || name == "qnh" || name == "qnn" || name == "qvolg" || name == "qvolh" || name == "qt")
+    moist = false;  // number concentrations [#/kg], TKE and 2*TKE, Ferrier's total condensate are not 'moist'
   for (auto& n : q_names)
     if (n == name) throw std::runtime_error("duplicate scalar '" + name + "'");
   if (moist && n_moist != n_scalars()) throw std::runtime_error("moist species must precede passive tracers");
@@ -59,6 +59,7 @@ int State::add_scalar(const Grid& g, const std::string& name, bool moist) {
   if (name == "qnh") P_QNH = idx;
   if (name == "qvolg") P_QVOLG = idx;
   if (name == "qvolh") P_QVOLH = idx;
+  if (name == "qt") P_QT = idx;
   if (name == "qnc") P_QNC = idx;
   if (name == "qnn") P_QNN = idx;
   if (name == "qnwfa") P_QNWFA = idx;

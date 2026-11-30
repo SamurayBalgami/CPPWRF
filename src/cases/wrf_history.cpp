@@ -738,7 +738,7 @@ bool WrfHistory::value(const std::string& name, const std::string& varname, cons
                                                           {"qns", "QNSNOW"}, {"qng", "QNGRAUPEL"},
                                                           {"qir", "QIR"}, {"qib", "QIB"},
       {"qh", "QHAIL"}, {"qndrop", "QNDROP"}, {"qnh", "QNHAIL"}, {"qnn", "QNCCN"}, {"qvolg", "QVGRAUPEL"},
-      {"qvolh", "QVHAIL"}};
+      {"qvolh", "QVHAIL"}, {"qt", "CWM"}};
     auto it = wn.find(qn);
     if (it != wn.end() && it->second == name) return copy_field(s.q_2[std::size_t(q)], dims, out);
   }

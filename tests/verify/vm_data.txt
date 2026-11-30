@@ -204,7 +204,13 @@ v17ts_data.tar
 # the Purdue Lin microphysics (L4 / L4R: WRF r8's run from P4's inputs, wrfrst at 30 min; L4 FP32: WRF real*4 from
 # run_P4_cpu_sp's; LINN3: N3 with Lin, r8; feat/V17LIN)
 v17lin_data.tar
+# FP32 nests (LINN3, D6N3, D5N3, TAN3, NMPN3 in FP32: WRF real*4 runs run_<CASE>_r4 from run_N3_cpu_sp's inputs,
+# wrfrst at 30 min but D5N3; feat/V17FP32N)
+v17fp32n_data.tar
 # the Pleim-Xiu LSM (PX1 / PX1M: WRF r8's runs on real.exe's PX input from P4's met_em files with IMPERV / CANFRA
 # added, wrfrst at 30 min; rst_PX1_r8 / rsm_PX1_r8: the restart check; feat/V17PX)
 v17px_data.tar
+# the Ferrier-Aligo microphysics (FER1 / FERN: WRF r8's runs on real.exe's input from P4's met_em files with WRF's
+# ETAMPNEW_DATA.expanded_rain_DBL, wrfrst at 30 min; rst_ / rsm_: the restart checks; feat/V17FER)
+v17fer_data.tar
 # not here: the slow cases' data (gcp_run.sh --slow --data ...,long_data.tar,long72_data.tar,long72n3_data.tar)

@@ -479,6 +479,22 @@ Model Model::build(const io::Config& cfg) {
       if (pp.mp_physics == 16 && !wants_column_physics(cfg))
         throw std::runtime_error("phys.mp_physics = 16 (WDM6) needs the column physics suite (its land mask XLAND)");
     }
+    if (pp.mp_physics == 5) {  // Ferrier-Aligo (module_mp_fer_hires.F; column driver tests/phys/mp_fer, cases FER1, FERN)
+      if (cname != "real") throw std::runtime_error("phys.mp_physics = 5 (Ferrier-Aligo): real-data runs only");
+      if (cfg.get_bool("time.adaptive", false))
+        throw std::runtime_error("phys.mp_physics = 5 (Ferrier-Aligo) with the adaptive time step is not supported "
+                                 "(fer_hires_init's DTPH is the time step of phy_init; not proven)");
+      if (cfg.get_int("phys.nwp_diagnostics", 0) == 1)
+        throw std::runtime_error("phys.mp_physics = 5 (Ferrier-Aligo) with nwp_diagnostics = 1 is not ported (its "
+                                 "do_radar_ref: WRF computes no REFL_10CM for FER_MP_HIRES)");
+      if (!wants_column_physics(cfg))
+        throw std::runtime_error("phys.mp_physics = 5 (Ferrier-Aligo) needs the column physics suite (its SR)");
+    }
+    if (pp.mp_physics == 15 || pp.mp_physics == 95)
+      throw std::runtime_error("phys.mp_physics = " + std::to_string(pp.mp_physics) +
+                               (pp.mp_physics == 15 ? " (Ferrier-Aligo with advected rime factor, FER_HIRES_ADVECT)"
+                                                    : " (old Eta Ferrier, module_mp_etanew.F)") +
+                               " is not ported (mp_physics = 5 is)");
     if (pp.mp_physics == 26)
       throw std::runtime_error("phys.mp_physics = 26 (WDM7, module_mp_wdm7.F) is not ported");
     if (pp.mp_physics == 24 || pp.mp_physics == 106)

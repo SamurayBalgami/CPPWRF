@@ -480,13 +480,13 @@ class TestValidationAndWarnings(unittest.TestCase):
         text = """
         &time_control /
         &domains time_step = 60 /
-        &physics mp_physics = 5 /
+        &physics mp_physics = 15 /
         &dynamics /
         """
         nml = parse_namelist(real_case(text))
         t = WrfTranslator(nml)
         t.translate()
-        self.assertTrue(any("mp_physics = 5" in e for e in t.errors), t.errors)
+        self.assertTrue(any("mp_physics = 15" in e for e in t.errors), t.errors)
 
     def test_unsupported_diff_opt(self):
         text = """
@@ -929,6 +929,45 @@ class TestValidationAndWarnings(unittest.TestCase):
                                                    "&physics mp_physics = 50 /\n")), override_case="quarter_ss")
         t.translate()
         self.assertIn("mp_physics = 50 (P3) is supported for real-data runs only", " ".join(t.errors))
+
+    def test_ferrier_aligo(self):
+        # mp_physics = 5 (module_mp_fer_hires.F): moist qv, qc, qr, qi and the scalar qt (CWM), one domain, FP64 only
+        # (warning); 15 / 95, nests, the adaptive time step, do_radar_ref / nwp_diagnostics, RRTMG with icloud = 0 and
+        # the ideal cases are errors
+        def tr(extra="", mp=5, case=real_case, tc="", dom="time_step = 60"):
+            t = WrfTranslator(parse_namelist(case(f"""
+            &time_control {tc} /
+            &domains {dom} /
+            &physics mp_physics = {mp}, sf_sfclay_physics = 2, sf_surface_physics = 2, bl_pbl_physics = 2,
+                     cu_physics = 2, ra_lw_physics = 4, ra_sw_physics = 4, radt = 10{extra} /
+            &dynamics /
+            """)))
+            gen = t.translate()
+            return t, gen
+        t, g = tr()
+        self.assertEqual(t.errors, [])
+        self.assertEqual(g["moist"]["species"], "qv,qc,qr,qi,qt")
+        self.assertEqual(g["phys"]["mp_physics"], 5)
+        self.assertTrue(any("mp_physics = 5" in x and "FP64 only" in x for x in t.warnings), t.warnings)
+        t, g = tr(", icloud = 0, ra_lw_physics = 1, ra_sw_physics = 1")  # icloud = 0 without RRTMG: no FER branch
+        self.assertEqual(t.errors, [])
+        for kw, msg in (({"mp": 15}, "mp_physics = 15"), ({"mp": 95}, "mp_physics = 95"),
+                        ({"extra": ", do_radar_ref = 1"}, "do_radar_ref"), ({"extra": ", icloud = 0"}, "icloud = 0"),
+                        ({"tc": "nwp_diagnostics = 1"}, "nwp_diagnostics"),
+                        ({"dom": "time_step = 60, use_adaptive_time_step = .true."}, "use_adaptive_time_step")):
+            t, _ = tr(**kw)
+            self.assertIn(msg, " ".join(t.errors), kw)
+        doms = ("&domains time_step = 60, max_dom = 2, e_we = 100, 61, e_sn = 100, 61, e_vert = 45, 45,"
+                " parent_id = 0, 1, i_parent_start = 1, 30, j_parent_start = 1, 30,"
+                " parent_grid_ratio = 1, 3, parent_time_step_ratio = 1, 3 /\n")
+        t = WrfTranslator(parse_namelist(real_case(f"&time_control input_from_file = .true., .true. /\n{doms}"
+                                                   "&physics mp_physics = 5, 5 /\n")))
+        t.translate()
+        self.assertIn("mp_physics = 5 (Ferrier-Aligo) with nests", " ".join(t.errors))
+        t = WrfTranslator(parse_namelist(complete("&time_control /\n&domains time_step = 6 /\n"
+                                                   "&physics mp_physics = 5 /\n")), override_case="quarter_ss")
+        t.translate()
+        self.assertIn("mp_physics = 5 (Ferrier-Aligo) is supported for real-data runs only", " ".join(t.errors))
 
     def test_nssl(self):
         # mp_physics = 18 with its defaults (2-moment, hail, CCN, graupel / hail volume) and 17 (check_a_mundo makes
