@@ -216,4 +216,6 @@ v17fer_data.tar
 # the Goddard 4-ice microphysics (GOD1 / GODR: WRF r8's runs on real.exe's input from P4's met_em files, wrfrst at
 # 30 min; rst_ / rsm_: the restart checks; feat/V17GOD)
 v17god_data.tar
+# GODV: V3 with the Goddard 4-ice microphysics (WRF r8 from run_V3_r8's inputs, wrfrst at 15 min; feat/V17GOD)
+v17godv_data.tar
 # not here: the slow cases' data (gcp_run.sh --slow --data ...,long_data.tar,long72_data.tar,long72n3_data.tar)
