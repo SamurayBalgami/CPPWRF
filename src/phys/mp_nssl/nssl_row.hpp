@@ -165,7 +165,7 @@ CPPWRF_HD inline void nssl_row(const NsslParams<Real>& P, Work W, const NsslRowA
         t8s = P.rdorv * P.esbolton * P.tabqvs(ltemq) / (pn(ix, 1, kz) - P.esbolton * P.tabqvs(ltemq));
       }
       const Real t9s = t00(ix, 1, kz) * P.tabqis(ltemq);
-      const Real ssival = c_min(t8s, c_max(an(ix, 1, kz, P.lv), NR(0.0))) / t9s;
+      const Real ssival = c_min(c_max(an(ix, 1, kz, P.lv), NR(0.0)), t8s) / t9s;
       if (ssival > NR(1.0)) {
         // icenucopt 1, imeyers5 false
         if (t0(ix, 1, kz) <= NR(268.15)) {

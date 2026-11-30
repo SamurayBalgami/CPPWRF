@@ -478,7 +478,7 @@ struct Wdm5Kernel {
               const Real xni0 = Real(1.e3) * libm::exp(Real(0.1) * supcol);
               const Real roqi0 = Real(4.92e-11) * libm::exp(libm::log(xni0) * (Real(1.33)));
               pigen = c_max((roqi0 / dn[k] - c_max(qci2[k], Real(0.))) * rdtcld, Real(0.));
-              pigen = c_min(c_min(pigen, satdt), supice);
+              pigen = c_min(supice, c_min(pigen, satdt));
             }
             // psaut: conversion(aggregation) of ice to snow [HDC 12]
             if (qci2[k] > Real(0.)) {

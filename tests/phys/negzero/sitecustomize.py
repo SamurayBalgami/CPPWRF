@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Signed-zero inputs for the column tests: with PYTHONPATH=tests/phys/negzero and CPPWRF_NEGZERO=1, a script named
-generate_inputs*.py writes every floating +0.0 of its arrays (ndarray.tofile / .tobytes) and of struct.pack as -0.0.
+generate_inputs*.py writes every floating +0.0 of its arrays (ndarray.tofile / .tobytes) and of struct.pack as -0.0
+(CPPWRF_NEGZERO=mix: each zero gets a sign of its own, -0.0 or +0.0 from a fixed pseudo-random sequence, so that two
+zeros of opposite sign meet in the scheme's MIN / MAX and sums).
 WRF's Fortran and the C++ port then read the same -0.0 inputs, so a MIN / MAX whose operands tie at zero (gfortran:
 the constant wins, otherwise the second operand) shows a sign difference in the outputs. Other scripts (the
 comparisons) are not touched."""
@@ -8,17 +10,26 @@ import os
 import sys
 
 _script = os.path.basename(sys.argv[0]) if sys.argv and sys.argv[0] else ""
-if os.environ.get("CPPWRF_NEGZERO") == "1" and _script.startswith("generate_inputs") and _script.endswith(".py"):
+_mode = os.environ.get("CPPWRF_NEGZERO")
+if _mode in ("1", "mix") and _script.startswith("generate_inputs") and _script.endswith(".py"):
     import re
     import struct
     import numpy as np
+
+    _rng = np.random.default_rng(20261130)
+
+    def _neg(n):
+        """Which of n zeros become -0.0."""
+        return np.ones(n, bool) if _mode == "1" else _rng.random(n) < 0.5
 
     class _NZA(np.ndarray):
         def _flip(self):
             a = np.asarray(self)
             if a.dtype.kind == "f":
                 a = a.copy()
-                a[(a == 0) & ~np.signbit(a)] = -0.0
+                z = np.flatnonzero((a.ravel() == 0) & ~np.signbit(a.ravel()))
+                flat = a.reshape(-1)
+                flat[z[_neg(z.size)]] = -0.0
             return a
 
         def tofile(self, *args, **kw):
@@ -30,7 +41,7 @@ if os.environ.get("CPPWRF_NEGZERO") == "1" and _script.startswith("generate_inpu
     _pack = struct.pack
 
     def _negpack(fmt, *vals):
-        return _pack(fmt, *[(-0.0 if (isinstance(v, float) and v == 0.0) else v) for v in vals])
+        return _pack(fmt, *[(-0.0 if (isinstance(v, float) and v == 0.0 and _neg(1)[0]) else v) for v in vals])
 
     struct.pack = _negpack
     _path = os.path.abspath(sys.argv[0])

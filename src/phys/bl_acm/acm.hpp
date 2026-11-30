@@ -477,7 +477,7 @@ struct AcmKernel {
       }
       if (edyz > ez) {
         ez = edyz;
-        ezm = c_min(edyzm, edyz * real(0.8));
+        ezm = c_min(edyz * real(0.8), edyzm);
       }
       ez = c_min(real(1000.0), ez);
       ez = c_max(kzo, ez);

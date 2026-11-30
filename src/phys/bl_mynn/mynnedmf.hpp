@@ -541,7 +541,7 @@ CPPWRF_HD inline void mynnedmf_stage_a(Column<K>& c, Work<K>& w, Scalars& sc, co
       zw1[k + 1] = zw1[k] + c.dz[k];
     }
     for (int k = kts; k <= kte; ++k)
-      c.qke[k] = five * ust * c_max((ust * real(700.) - zw1[k]) / (c_max(ust, p01) * real(700.)), p01);
+      c.qke[k] = five * ust * c_max((ust * real(700.) - zw1[k]) / (c_max(p01, ust) * real(700.)), p01);
     get_pblh(kte, c.pblh, thv1, zw1, c.dz, xland, ust, c.kpbl);
     scale_aware(dx, c.pblh, psig_bl, psig_shcu);
     rmol = zero;

@@ -231,10 +231,10 @@ CPPWRF_HD inline void get_pblh(int kte, real& pblh, A_thv1 thv1, A_zw1 zw1, A_dz
 
 // SCALE_AWARE
 CPPWRF_HD inline void scale_aware(real dx, real pblh, real& Psig_bl, real& Psig_shcu) {
-  real dxdh = c_max(real(2.5) * dx, ten) / c_min(pblh, real(3000.));
+  real dxdh = c_max(ten, real(2.5) * dx) / c_min(pblh, real(3000.));
   Psig_bl = ((dxdh * dxdh) + real(0.106) * rpow(dxdh, real(0.667))) /
             ((dxdh * dxdh) + real(0.066) * rpow(dxdh, real(0.667)) + real(0.071));
-  dxdh = c_max(real(2.5) * dx, ten) / c_min(pblh + real(500.), real(3500.));
+  dxdh = c_max(ten, real(2.5) * dx) / c_min(pblh + real(500.), real(3500.));
   Psig_shcu = ((dxdh * dxdh) + real(0.145) * rpow(dxdh, real(0.667))) /
               ((dxdh * dxdh) + real(0.172) * rpow(dxdh, real(0.667)) + real(0.170));
   if (Psig_bl > one) Psig_bl = one;

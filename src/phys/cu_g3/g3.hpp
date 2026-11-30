@@ -1546,7 +1546,7 @@ CPPWRF_HD inline void g3_spread(const S& f, int i, int j, int nx, int ny, int nz
       if (qmem1 < thresh) {
         qmem1 = rqv[k];
         const R qmem2 = (thresh - f.qv(i, j, k - 1)) / dt;
-        qmemf = c_min(qmemf, qmem2 / qmem1);
+        qmemf = c_min(qmem2 / qmem1, qmemf);
         qmemf = c_max(qmemf, R(0.));
         qmemf = c_min(R(1.), qmemf);
       }

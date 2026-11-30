@@ -64,3 +64,9 @@ set_tests_properties(drive_data PROPERTIES LABELS unit)
 add_test(NAME maxlit_tool COMMAND python3 -m unittest discover -v -s tests/tools -p test_maxlit.py
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 set_tests_properties(maxlit_tool PROPERTIES LABELS unit ENVIRONMENT "CPPWRF_TEST_DIR=${CMAKE_BINARY_DIR}")
+# tools/varmax.py (MIN / MAX of two variables: the tie side of WRF's final RTL, operand 2 of maxsd) against a
+# gfortran probe's run (real*4 and real*8, NaN payloads), the C++ comparison and --fix with mutants, and the scan of
+# src/ against the committed oracles (a swapped site is caught)
+add_test(NAME varmax_tool COMMAND python3 -m unittest discover -v -s tests/tools -p test_varmax.py
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+set_tests_properties(varmax_tool PROPERTIES LABELS unit ENVIRONMENT "CPPWRF_TEST_DIR=${CMAKE_BINARY_DIR}")

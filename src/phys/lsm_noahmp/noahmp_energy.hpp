@@ -406,7 +406,7 @@ CPPWRF_HD inline void ResistanceAboveCanopyChen97(NoahmpType& noahmp, int Iterat
   real USTARK = energy.state.FrictionVelVeg * VKRM;
 
   if (SIMM < real(1.0e-6)) SIMM = real(1.0e-6);
-  energy.state.ExchCoeffMomAbvCan = CPPWRF_STD_MAX(USTARK / SIMM, CXCH);
+  energy.state.ExchCoeffMomAbvCan = CPPWRF_STD_MAX(CXCH, USTARK / SIMM);
   if (SIMH < real(1.0e-6)) SIMH = real(1.0e-6);
   energy.state.ExchCoeffShAbvCan = CPPWRF_STD_MAX(USTARK / SIMH, CXCH);
 
@@ -672,7 +672,7 @@ CPPWRF_HD inline void ResistanceBareGroundChen97(NoahmpType& noahmp, int IndIter
   real USTARK = energy.state.FrictionVelBare * VKRM;
 
   if (SIMM < real(1.0e-6)) SIMM = real(1.0e-6);
-  energy.state.ExchCoeffMomBare = CPPWRF_STD_MAX(USTARK / SIMM, CXCH);
+  energy.state.ExchCoeffMomBare = CPPWRF_STD_MAX(CXCH, USTARK / SIMM);
   if (SIMH < real(1.0e-6)) SIMH = real(1.0e-6);
   energy.state.ExchCoeffShBare = CPPWRF_STD_MAX(USTARK / SIMH, CXCH);
 
@@ -1395,7 +1395,7 @@ CPPWRF_HD inline void SoilWaterSupercoolKoren99(NoahmpType& noahmp,
                           real(-1.0) / SoilExpB) *
                      water.param.SoilMoistureSat(IndSoil);
       if (FlerFac < real(0.02)) FlerFac = real(0.02);
-      SoilWatSupercool = CPPWRF_STD_MIN(FlerFac, SoilMoisture);
+      SoilWatSupercool = CPPWRF_STD_MIN(SoilMoisture, FlerFac);
     }
   }
 }

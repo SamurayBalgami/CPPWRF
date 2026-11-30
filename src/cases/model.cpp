@@ -248,7 +248,7 @@ static void init_adaptive(const io::Config& cfg, Model& m, const std::string& cn
 
 void Model::set_dt(double dt) {
   g.dt = dt;
-  n_sound = dyn::RK3::adaptive_sound_steps(real(dt), real(g.dx), real(g.dy), std::max(adapt->max_msftx(), adapt->max_msfty()));
+  n_sound = dyn::RK3::adaptive_sound_steps(real(dt), real(g.dx), real(g.dy), std::max(adapt->max_msftx(), adapt->max_msfty()));  // varmax: keep (map factors: no signed zero)
   if (rk) rk->set_dt(dt, n_sound);
   if (bc) bc->set_dt(dt);
   if (diff) diff->set_dt(dt);
@@ -404,7 +404,7 @@ Model Model::build(const io::Config& cfg) {
     m.n_sound = m.rk->n_sound();
     if (m.adapt) {
       m.n_sound = dyn::RK3::adaptive_sound_steps(real(g.dt), real(g.dx), real(g.dy),
-                                                 std::max(m.adapt->max_msftx(), m.adapt->max_msfty()));
+                                                 std::max(m.adapt->max_msftx(), m.adapt->max_msfty()));  // varmax: keep (map factors: no signed zero)
       m.rk->set_dt(g.dt, m.n_sound);
       AdaptTimeStep* a = m.adapt.get();
       m.rk->on_cfl = [a](real vert, real horiz) { a->add_cfl(vert, horiz); };

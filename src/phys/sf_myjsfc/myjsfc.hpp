@@ -465,7 +465,7 @@ struct MYJSFCKernel {
 
         zetalu = c_min(c_max(zetalu, ZTMIN2), ZTMAX2);
         zetalt = c_min(c_max(zetalt, ZTMIN2), ZTMAX2);
-        zetau = c_min(c_max(zetau, ZTMIN2 / rzsu), ZTMAX2 / rzsu);
+        zetau = c_min(c_max(ZTMIN2 / rzsu, zetau), ZTMAX2 / rzsu);
         zetat = c_min(c_max(zetat, ZTMIN2 / rzst), ZTMAX2 / rzst);
 
         // Land functions: table 2
@@ -624,7 +624,7 @@ struct MYJSFCKernel {
 
     if (seamask < real(0.5)) {
       real zuuz = c_min(zu * real(0.50), real(0.18));
-      real zu_e = c_max(zu * real(0.35), zuuz);
+      real zu_e = c_max(zuuz, zu * real(0.35));
       real zu10_e = zu_e + real(10.);
       real rzsu_e = zu10_e / zu_e;
       real rlnu10_e = rlog(rzsu_e);

@@ -326,8 +326,8 @@ CPPWRF_HD inline void dmp_mf_a(int kte, real dt, A zw1, A dz1, A pres1, A rho1,
         }
       }
       ktop_plume[ip] = k;
-      o.excess_h = c_max(o.excess_h, exc_heat);
-      o.excess_q = c_max(o.excess_q, exc_moist);
+      o.excess_h = c_max(exc_heat, o.excess_h);
+      o.excess_q = c_max(exc_moist, o.excess_q);
     }
   } else {
     nup2 = real(0.);
@@ -503,7 +503,7 @@ CPPWRF_HD inline void dmp_mf_b(int kte, real dt, A zw1, A dz1, A pres1, A rho1,
         real sigq = five * Aup * edmf_w1[k] * c_max(real(4e-3), tauc * c_max(zero, dqwdz));
         sigq = c_max(sigq, three * Aup * (QTp - qt1[k]));
         const real qmq = qt1[k] - qsat_tk;
-        if (qmq > zero) sigq = c_min(qsat_tk * real(0.015), sigq);
+        if (qmq > zero) sigq = c_min(sigq, qsat_tk * real(0.015));
         real Q1 = qmq / sigq;
         real cf_mf;
         if ((landsea - real(1.5)) >= zero) {
@@ -524,10 +524,10 @@ CPPWRF_HD inline void dmp_mf_b(int kte, real dt, A zw1, A dz1, A pres1, A rho1,
         }
         const real wt2 = one - c_min(one, c_max(zero, (cf_mf - thirty)) / (hundred - thirty));
         const real qc_mf_min = wt2 * qsat_tk * real(0.01) * cf_mf + (one - wt2) * qsat_tk * real(0.025) * cf_mf;
-        qc_mf = c_max(qc_mf, qc_mf_min);
+        qc_mf = c_max(qc_mf_min, qc_mf);
         const real cf_strat = cldfra_bl1[k];
         const real qc_strat = qc_bl1[k];
-        cldfra_bl1[k] = c_max(cf_mf, cf_strat);
+        cldfra_bl1[k] = c_max(cf_strat, cf_mf);
         const real pct_mf = cf_mf / cldfra_bl1[k];
         qc_bl1[k] = qc_mf * pct_mf + (one - pct_mf) * qc_strat;
         Q1 = c_max(Q1, real(-2.25));

@@ -429,8 +429,8 @@ struct SFClayRevKernel {
       pq2 = psih_unstable(zl2, tbl) - psih_unstable(zl, tbl);
       pq10 = psih_unstable(zl10, tbl) - psih_unstable(zl, tbl);
 
-      psih(i, j) = c_min(psih(i, j), real(0.9) * gz1oz0(i, j));
-      psim(i, j) = c_min(psim(i, j), real(0.9) * gz1oz0(i, j));
+      psih(i, j) = c_min(real(0.9) * gz1oz0(i, j), psih(i, j));
+      psim(i, j) = c_min(real(0.9) * gz1oz0(i, j), psim(i, j));
       psih2 = c_min(psih2, real(0.9) * gz2oz0);
       psim10 = c_min(psim10, real(0.9) * gz10oz0);
       psih10 = c_min(psih10, real(0.9) * gz10oz0);
