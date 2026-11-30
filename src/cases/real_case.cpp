@@ -236,6 +236,11 @@ void init_real_case(const io::Config& cfg, Model& m) {
       if (cfg.get_int("real.num_land_cat") != n) mismatch("num_land_cat", cfg.get_int("real.num_land_cat"), n);
     }
     const long lsm = cfg.get_int("phys.sf_surface_physics", 0), lsm_file = att("SF_SURFACE_PHYSICS", lsm);
+    // the Pleim-Xiu LSM is proven against WRF -r8 only (PX1, PX1M): refused before the input checks (PhysicsSuite
+    // refuses it too)
+    if (lsm == 7 && std::is_same_v<real, float>)
+      throw std::runtime_error("the Pleim-Xiu LSM (sf_surface_physics=7) is supported in FP64 only (no real*4 "
+                               "reference)");
     if (lsm != 0 && lsm_file != lsm && !(lsm == 2 && lsm_file == 4) && !(lsm == 4 && lsm_file == 2))
       mismatch("sf_surface_physics", lsm, lsm_file);  // Noah and Noah-MP inputs are interchangeable
     const long gwd = cfg.get_int("dyn.gwd_opt", 0);
