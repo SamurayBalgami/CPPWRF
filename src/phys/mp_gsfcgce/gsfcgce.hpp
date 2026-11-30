@@ -39,6 +39,9 @@ namespace cppwrf::phys::gsfcgce {
 constexpr int kMaxLevels = 128;
 constexpr int kChunk = 16;  // WRF's CHUNK
 
+// Raw selections of a variable against a constant or another variable (`if (x > c) x = c`) are written with
+// sel_lt / sel_gt / sel_if, the same predicate on the host and an integer-domain selection on the CUDA device (ptxas
+// folds such branches into FMNMX, which differs for a signed zero or a NaN).
 // Fortran MAX(a, b) / MIN(a, b) as gfortran expands them for REAL (b replaces a only when it is larger / smaller:
 // MAX(0., -0.) = 0., MAX(-0., 0.) = -0.); on the CUDA device sel_gt / sel_lt (nvcc and ptxas would fold the
 // conditional into PTX max / min)
@@ -219,7 +222,7 @@ CPPWRF_HD inline Real vqrqi(const GodParams& P, int isg, Real r00, Real fv, Real
         const Real bb2 = const_d * pow(bb1, Real(0.5));
         ww1 = fmax_(const_vt * pow(bb2, Real(1.31)), Real(0.0));
         ww1 = ww1 * Real(100.);
-        if (ww1 > Real(50.)) ww1 = Real(50.);
+        ww1 = ::cppwrf::sel_lt(Real(50.), ww1);  // if (ww1 > 50.) ww1 = 50. (no device min fold)
       }
     }
   }
@@ -759,7 +762,7 @@ struct GodKernel {
         qsw = rp0 * exp(c172 - c409 * y4);
         qsi = rp0 * exp(c218 - c580 * y5);
         Real hfact = (qv_ + qb0 - qsi) / (qsw - qsi + cmin1);
-        if (hfact > Real(1.)) hfact = Real(1.);
+        hfact = ::cppwrf::sel_lt(Real(1.), hfact);  // if (hfact > 1.) hfact = 1.
         ssi = (qv_ + qb0) / qsi - Real(1.);
         // (fssi and Meyers' r_nci: overwritten by Cooper's curve below)
         const Real c_nci = tairc < Real(-40.0) ? Real(P.cnci40) : Real(5.0e-6) * exp(Real(0.304) * abs(tairc));
@@ -1259,7 +1262,7 @@ struct GodKernel {
               Real(980.616) * (Real(1.) + Real(2.5e6) * rv / Real(287.) / tair) /
               (Real(1004.67) + Real(2.5e6 * 2.5e6) * rv * Real(0.622) / (Real(287.) * tair * tair));
           Real delT = rlapse_m * ww1;
-          if (delT < Real(0.)) delT = Real(0.);
+          delT = ::cppwrf::sel_gt(Real(0.), delT);  // if (delT < 0.) delT = 0. (-0 stays)
           const Real Bhi = Real(1.01e-2);
           pimm = xncld * Bhi * Real(4.e-9) * exp(-tairc) * delT * d2t * Real(4.e-9);
           const Real xccld = xncld * r00;
@@ -1289,8 +1292,9 @@ struct GodKernel {
       // ---- loop 7: the freezing / melting of cloud water and ice; PINT, PIDEP; the saturation adjustment; PSDEP,
       // PGDEP, PHDEP and their sublimation; ERN; PMLTG, PMLTS; the level's results, the latent heating, dBZ
       y1 = pihom + pidw + pimm + pcfr - pimlt;
-      if (y1 > qc_) {
-        y1 = qc_;
+      const bool over = y1 > qc_;
+      y1 = ::cppwrf::sel_if(over, qc_, y1);  // y1 = qc_ in the branch (a selection the device does not fold)
+      if (over) {
         y2 = Real(1.);
         y3 = pihom + pidw + pimm + pcfr;
         if (y3 != Real(0.)) y2 = (qc_ + pimlt) / y3;

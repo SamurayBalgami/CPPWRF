@@ -20,7 +20,7 @@ resumes across versions from WRF's wrfrst files.
   tests/phys/mp_gsfcgce (gsfcgce_4ice_nuwrf against WRF's object bit for bit: tiles of 1 to 47 columns, dt 10-120 s,
   dx 1-30 km, land and water, the first and later steps, the radar reflectivity), suite cases GOD1 (P4 with Goddard)
   and GODR (no cumulus, use_mp_re 0, do_radar_ref 1), 3 steps, 1 h and restarted at 30 min (GOD1 also as 2 x 2
-  tiles), the restart checks restart_god1 / restart_godr, CUDA FP64 twins (tests/verify/refs/god_refs.txt: real.exe
+  tiles), GODV (V3: 3 km, Noah-MP, snow, graupel and hail at the ground), 3 steps, 30 min and restarted at 15 min, the restart checks restart_god1 / restart_godr, CUDA FP64 twins (tests/verify/refs/god_refs.txt: real.exe
   on P4's met_em files). Refused (model and translator): nests, FP32 (no real*4 reference), the adaptive time step,
   nwp_diagnostics, radiation other than RRTMG LW and SW, swint_opt 2, the ideal cases, runs without the column
   physics; the WRF-Chem coupling (gsfcgce_gocart_coupling) and the legacy 3-ice scheme (mp_physics 97) are not ported.

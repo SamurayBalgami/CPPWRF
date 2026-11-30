@@ -3,7 +3,9 @@
 instead of WSM6 (Kain-Fritsch, YSU, Noah, RRTMG with Goddard's effective radii: use_mp_re = 1), GODR = GOD1 without
 cumulus, with use_mp_re = 0 (RRTMG's own radii) and do_radar_ref = 1 (saticel_s's REFL_10CM at the history steps).
 Each against its WRF v4.8.0 real*8 run on real.exe's input from run_P4_r8's met_em files (tests/verify/refs/
-god_refs.txt; wrfrst at 30 min).
+god_refs.txt; wrfrst at 30 min). GODV = V3 (Alps, 3 km, no cumulus, MYJ, Noah-MP) with Goddard instead of Thompson,
+from run_V3_r8's inputs (wrfrst at 15 min): snow, graupel and hail reach the ground (SR, SNOWNCV, GRAUPELNCV, HAILNCV
+into Noah-MP).
 
 CASES: see tests/verify/cases/__init__.py."""
 from cases.common import WR  # noqa: F401
@@ -25,6 +27,15 @@ for _n, _t in (("GOD1", _T), ("GODR", _TR)):
         (f"real_{_c}_r8_fp64_cpu_1h_rst", "cpu_dp", _cfg, ["real.dir=" + _run] + _1H + ["suite.restart_at=1800"],
          f"{_run}/wrfout_d01_{_D}", 3600, _t),
     ]
+# GODV: 3 steps (history every step), 30 min, and 30 min restarted at 15 min
+_RV, _CV = f"{WR}/run_GODV_r8", "configs/real_godv_r8.ini"
+_TV = dict(_T, SNOWNC=0.0, GRAUPELNC=0.0, ACSNOW=0.0, SNOW=0.0, TSK=0.0)
+CASES += [
+    ("real_godv_r8_fp64_cpu", "cpu_dp", _CV, ["real.dir=" + f"{_RV}/steps", "run.run_time=54", "output.out_interval=1",
+                                             "output.diag_interval=1"], f"{_RV}/steps/wrfout_d01_{_D}", 54, _TV),
+    ("real_godv_r8_fp64_cpu_30min", "cpu_dp", _CV, [], f"{_RV}/wrfout_d01_{_D}", 1800, _TV),
+    ("real_godv_r8_fp64_cpu_30min_rst", "cpu_dp", _CV, ["suite.restart_at=900"], f"{_RV}/wrfout_d01_{_D}", 1800, _TV),
+]
 # CUDA FP64 twins (tolerance 0) of the CPU cases that are not restarted: the same configuration, overrides, reference
 # and variables, kind cuda_dp
 CASES += [(c[0].replace("_fp64_cpu", "_fp64_cuda"), "cuda_dp") + tuple(c[2:]) for c in list(CASES)
@@ -34,6 +45,7 @@ STATUS = [
     ('GOD1', 'P4 with the Goddard 4-ice microphysics (mp_physics 7) instead of WSM6, its effective radii in RRTMG '
              '(restarted at 30 min)', '1 h'),
     ('GODR', 'GOD1 without cumulus, use_mp_re 0, do_radar_ref 1 (restarted at 30 min)', '1 h'),
+    ('GODV', 'V3 (3 km, Noah-MP, no cumulus) with the Goddard 4-ice microphysics (restarted at 15 min)', '30 min'),
 ]
 
-DATA = {c[0]: 'v17god_data.tar' for c in CASES}
+DATA = {c[0]: 'v17godv_data.tar' if '_godv_' in c[0] else 'v17god_data.tar' for c in CASES}
