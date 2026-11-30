@@ -591,6 +591,11 @@ std::vector<NestDomainSpec> parse_nest_specs(const io::Config& root_cfg) {
                                  "on one domain only)");
   // the Ferrier-Aligo microphysics is proven on one domain only: its RHgrd depends on grid%id (GID) and
   // fer_hires_init's module constants (CBFR from DTPH) are the last initialised domain's in WRF
+  // the Goddard 4-ice microphysics is proven on one domain only (its RE_*_GSFC, ACPHYS*: no nest interpolation or
+  // feedback in WRF's Registry; not proven)
+  if (max_dom > 1 && root_cfg.get_int("phys.mp_physics", 0) == 7)
+    throw std::runtime_error("nested runs with the Goddard 4-ice microphysics (mp_physics = 7) are not supported "
+                             "(proven on one domain only)");
   if (max_dom > 1 && root_cfg.get_int("phys.mp_physics", 0) == 5)
     throw std::runtime_error("nested runs with the Ferrier-Aligo microphysics (mp_physics = 5) are not supported "
                              "(proven on one domain only)");

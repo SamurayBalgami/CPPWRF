@@ -431,6 +431,7 @@ SUPPORTED_OPTIONS = {
         4: "WSM5 5-class single-moment",
         5: "Ferrier-Aligo (FER_MP_HIRES; one domain, FP64 only)",
         6: "WSM6 6-class single-moment",
+        7: "Goddard 4-ice (NUWRF4ICESCHEME; one domain, RRTMG, FP64 only)",
         8: "Thompson",
         10: "Morrison two-moment (morr_rimed_ice 0 / 1, constant droplet number: progn = 0)",
         14: "WDM5 5-class double-moment warm rain (ccn_conc)",
@@ -2347,6 +2348,8 @@ class WrfTranslator:
                 sections["moist"]["species"] = "qv,qc,qr,qi,qs"
             elif mp_physics == 5:  # Registry package fer_mp_hires: moist qv, qc, qr, qi; scalar qt (CWM)
                 sections["moist"]["species"] = "qv,qc,qr,qi,qt"
+            elif mp_physics == 7:  # Registry package nuwrf4icescheme: moist qv, qc, qr, qi, qs, qg, qh
+                sections["moist"]["species"] = "qv,qc,qr,qi,qs,qg,qh"
             elif mp_physics == 3:  # wsm3scheme: qv, qc (cloud water or ice), qr (rain or snow)
                 sections["moist"]["species"] = "qv,qc,qr"
             elif mp_physics == 1:
@@ -2369,6 +2372,8 @@ class WrfTranslator:
                 self.error("WRF mp_physics = 2 (Lin) is supported for real-data runs only.")
             if mp_physics == 5:
                 self.error("WRF mp_physics = 5 (Ferrier-Aligo) is supported for real-data runs only.")
+            if mp_physics == 7:
+                self.error("WRF mp_physics = 7 (Goddard 4-ice) is supported for real-data runs only.")
             if mp_physics in (14, 16):
                 self.error(f"WRF mp_physics = {mp_physics} (WDM{5 if mp_physics == 14 else 6}) is supported for "
                            f"real-data runs only.")
@@ -2483,6 +2488,24 @@ class WrfTranslator:
                     self.error("WRF mp_physics = 5 (Ferrier-Aligo) with RRTMG and icloud = 0 is not supported by "
                                "CPPWRF (RRTMG's FER_MP_HIRES branch passes qc and qi outside its icloud test).")
                 self.warn("WRF mp_physics = 5 (Ferrier-Aligo): CPPWRF matches WRF in FP64 only (the FP32 build "
+                          "refuses it: no real*4 reference), on one domain.")
+            if mp_physics == 7:
+                # module_mp_gsfcgce_4ice_nuwrf.F, proven on one domain against WRF -r8 (GOD1: use_mp_re 1, GODR:
+                # use_mp_re 0 and do_radar_ref 1) with RRTMG LW / SW. Not ported: nests, the adaptive time step,
+                # nwp_diagnostics (diagnostic_output_nwp has no NUWRF4ICESCHEME case), other radiation schemes
+                # (Goddard LW / SW: ra 5), the WRF-Chem coupling (gsfcgce_gocart_coupling)
+                if self._max_dom > 1:
+                    self.error("WRF mp_physics = 7 (Goddard 4-ice) with nests is not supported by CPPWRF (proven on "
+                               "one domain only).")
+                if self.get_opt("domains", "use_adaptive_time_step", False):
+                    self.error("WRF mp_physics = 7 (Goddard 4-ice) with use_adaptive_time_step is not supported by "
+                               "CPPWRF.")
+                if self.get_opt("time_control", "nwp_diagnostics", 0) == 1:
+                    self.error("WRF mp_physics = 7 (Goddard 4-ice) with nwp_diagnostics = 1 is not supported by CPPWRF.")
+                if self.get_opt("physics", "ra_lw_physics", 0) != 4 or self.get_opt("physics", "ra_sw_physics", 0) != 4:
+                    self.error("WRF mp_physics = 7 (Goddard 4-ice) is supported by CPPWRF with RRTMG LW and SW only "
+                               "(ra_lw_physics = ra_sw_physics = 4).")
+                self.warn("WRF mp_physics = 7 (Goddard 4-ice): CPPWRF matches WRF in FP64 only (the FP32 build "
                           "refuses it: no real*4 reference), on one domain.")
             if mp_physics in (17, 18):
                 self.nssl_options(mp_physics)

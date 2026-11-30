@@ -8,6 +8,22 @@ resumes across versions from WRF's wrfrst files.
 ## Unreleased
 
 ### Added
+- The Goddard 4-ice microphysics (mp_physics = 7, NUWRF4ICESCHEME, module_mp_gsfcgce_4ice_nuwrf.F), CPU FP64,
+  identical to WRF 4.8.0 -r8: fall_flux's sub-stepped sedimentation of rain, snow, graupel, hail and cloud ice,
+  saticel_s (the 4-ice processes, Tao's saturation adjustment new_ice_sat 9, the latent heating budget, the effective
+  radii and the inline 10 cm reflectivity), sgmap, vqrqi, consat_s's constants with libmvec's vector pow in its k loop
+  and saticel_s's chunks of 16 columns (the lanes from the tile's first column, as WRF's vectorised loop),
+  gamma_toshi's REAL*16 arithmetic of the -r8 build (binary128, as libgcc's soft-float routines) for the cloud
+  effective radius over land and water; HAILNC / HAILNCV, RE_*_GSFC, PHYS_TOT and ACPHYS* in the history, wrfrst and
+  native restart files; radiation_driver's RE_CLOUD / RE_ICE / RE_SNOW = RE_*_GSFC * 1e-6 before RRTMG (use_mp_re 1:
+  RRTMG reads them; 0 at the first step as WRF); do_radar_ref 1 (REFL_10CM at the history steps). Column driver
+  tests/phys/mp_gsfcgce (gsfcgce_4ice_nuwrf against WRF's object bit for bit: tiles of 1 to 47 columns, dt 10-120 s,
+  dx 1-30 km, land and water, the first and later steps, the radar reflectivity), suite cases GOD1 (P4 with Goddard)
+  and GODR (no cumulus, use_mp_re 0, do_radar_ref 1), 3 steps, 1 h and restarted at 30 min (GOD1 also as 2 x 2
+  tiles), the restart checks restart_god1 / restart_godr, CUDA FP64 twins (tests/verify/refs/god_refs.txt: real.exe
+  on P4's met_em files). Refused (model and translator): nests, FP32 (no real*4 reference), the adaptive time step,
+  nwp_diagnostics, radiation other than RRTMG LW and SW, swint_opt 2, the ideal cases, runs without the column
+  physics; the WRF-Chem coupling (gsfcgce_gocart_coupling) and the legacy 3-ice scheme (mp_physics 97) are not ported.
 - FP32 two-way nests with Lin (mp_physics 2), WDM6 / WDM5 (16 / 14), the aerosol-aware Thompson (28) and Noah-MP
   (sf_surface_physics 4, opt_crop = opt_irr = 0), CPU FP32 bit-identical to WRF 4.8.0 real*4 on both domains, the
   restart included (suite cases LINN3, LINN3R, D6N3, D6N3R, D5N3, TAN3, TAN3R, NMPN3, NMPN3R in FP32, 3 parent steps

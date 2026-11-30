@@ -12,6 +12,7 @@
 #include "core/field.hpp"
 #include "dyn/state.hpp"
 #include "phys/mp_fer/fer_hires.hpp"
+#include "phys/mp_gsfcgce/gsfcgce.hpp"
 #include "phys/mp_lin/lin.hpp"
 #include "phys/mp_morrison/morrison.hpp"
 #include "phys/mp_nssl/nssl_args.hpp"
@@ -30,7 +31,7 @@ struct PhysicsParams {
                              // 16 = WDM6, 28 = aerosol-aware Thompson,
                              // 50 / 51 = P3 one ice category (specified / predicted droplet number),
                              // 18 = NSSL 2-moment with hail, CCN and graupel / hail volume (17 becomes 18),
-                             // 5 = Ferrier-Aligo (FER_MP_HIRES)
+                             // 5 = Ferrier-Aligo (FER_MP_HIRES), 7 = Goddard 4-ice (NUWRF4ICESCHEME)
   int hail_opt = 0;          // WSM6 / WDM6 graupel (0) or hail (1) parameters, WRF namelist hail_opt
   double ccn_conc = 1.0e8;   // WDM: the CCN number NN at the first step and at inflow boundaries (namelist ccn_conc)
   int morr_rimed_ice = 1;    // Morrison: dense precipitating ice is hail (1, WRF's default) or graupel (0)
@@ -58,13 +59,15 @@ class PhysicsCoupling {
   bool p3() const { return p_.mp_physics == 50 || p_.mp_physics == 51; }
   bool nssl() const { return p_.mp_physics == 18; }
   bool fer() const { return p_.mp_physics == 5; }  // Ferrier-Aligo
+  bool god() const { return p_.mp_physics == 7; }  // Goddard 4-ice
+  bool hail() const { return nssl() || god(); }  // the schemes with HAILNC / HAILNCV
   // the schemes with snow and graupel accumulations (SNOWNC, GRAUPELNC) and SR: Lin, WSM3, WSM5, WSM6, Thompson,
-  // Morrison, P3 (WSM3, WSM5, P3: no graupel, GRAUPELNC stays 0 as in WRF)
+  // Morrison, P3, WDM, NSSL, Goddard (WSM3, WSM5, P3: no graupel, GRAUPELNC stays 0 as in WRF)
   bool ice_precip() const {
     return p_.mp_physics == 2 || p_.mp_physics == 3 || p_.mp_physics == 4 || p_.mp_physics == 6 || p_.mp_physics == 10 || thompson() ||
-           p3() || wdm() || nssl();
+           p3() || wdm() || nssl() || god();
   }
-  // P3's and WDM's grid%itimestep (incremented per step; the restart's step after a restart)
+  // P3's, WDM's and Goddard's grid%itimestep (incremented per step; the restart's step after a restart)
   long itimestep = 0;
   // Morrison: the cumulus scheme's decoupled tendencies RQRCUTEN, RQSCUTEN, RQICUTEN (phy_prep_part2 has run when
   // the microphysics runs); without cumulus WRF passes its zero arrays
@@ -82,7 +85,7 @@ class PhysicsCoupling {
   std::vector<const Field3*> fields() const;
   Field2 rainnc, rainncv;  // accumulated / last-step grid-scale precipitation [mm]
   Field2 snownc, snowncv, graupelnc, graupelncv, sr;  // ice_precip(): snow, graupel [mm]; sr = frozen fraction
-  Field2 hailnc, hailncv;  // NSSL: hail [mm] (WRF HAILNC / HAILNCV; GRAUPELNC is graupel only)
+  Field2 hailnc, hailncv;  // NSSL, Goddard: hail [mm] (WRF HAILNC / HAILNCV; GRAUPELNC is graupel only)
   Field3 re_cloud, re_ice, re_snow;  // microp_re: effective radii [m] (RE_QC_BG ... before the first call)
   Field2 qnwfa2d, qnifa2d;  // mp_physics = 28: surface emission of water- / ice-friendly aerosols [#/kg/s]
   // do_radar_ref = 1 with WSM6 / Thompson: 10-cm radar reflectivity [dBZ], 0 until the first history step and
@@ -94,6 +97,13 @@ class PhysicsCoupling {
   // Ferrier-Aligo: F_ICE_PHY, F_RAIN_PHY, F_RIMEF_PHY (Registry rhdu: history and restart; fer_hires_init's 0, 0, 1
   // on a cold start); F_RIMEF_PHY, the rime factor, carries from step to step
   Field3 f_ice_phy, f_rain_phy, f_rimef_phy;
+  // Goddard 4-ice: the effective radii RE_CLOUD_GSFC ... RE_HAIL_GSFC [micron] (Registry rh; phy_init's 0), the
+  // accumulated latent heating ACPHYSC ... ACPHYSF, ACPHYS_TOT [K] (r) and the heating rate PHYS_TOT [K/s] (h)
+  Field3 re_cloud_gsfc, re_rain_gsfc, re_ice_gsfc, re_snow_gsfc, re_graupel_gsfc, re_hail_gsfc;
+  Field3 acphysc, acphyse, acphysd, acphyss, acphysm, acphysf, acphys_tot, phys_tot;
+  // Goddard 4-ice: radiation_driver's RE_CLOUD / RE_ICE / RE_SNOW = RE_*_GSFC * 1e-6 (every step, before the
+  // radiation; the first step's are phy_init's 0)
+  void god_radii();
   // solve_em's diag_flag: the history alarm rings at the end of this step (set before each step)
   bool diagflag = false;
   // nwp_diagnostics = 1: moist_physics_prep_em's p8w (solve_em's p8w after it, over the microphysics box; the rest
@@ -135,6 +145,8 @@ class PhysicsCoupling {
   Field3 nssl_zero_;  // NSSL without cumulus: the zero RQ*CUTEN WRF passes
   phys::fer::FerHost fer_;  // fer_hires_init's constants (the tables' host copy unused after the upload)
   Buffer fer_tab_;          // its lookup tables in device memory
+  phys::gsfcgce::GodParams god_{};  // Goddard: consat_s's constants and gamma_toshi's ratios
+  real god_thresh_ = 0;            // Goddard: saticel_s's thresh_evap (dx)
 };
 
 }  // namespace cppwrf::dyn

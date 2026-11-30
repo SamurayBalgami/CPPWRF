@@ -14,6 +14,7 @@
 // WRF keeps as locals of solve_em / surface_driver (th_phy, pi_phy, p_phy, dz8w, p8w, t8w,
 // psim, psih, gz1oz0, chklowq, QGH, CHS, CHS2, CQS2, CPM, u_phytmp) are scratch members.
 // The initial surface state (what wrfinput + phy_init provide) is filled by the caller.
+#include <functional>
 #include <array>
 #include <memory>
 #include <string>
@@ -498,6 +499,9 @@ class PhysicsSuite : public dyn::ColumnPhysics {
   bool topo_nested = false;
   // med_nest_force of a nest with topo_shading: bdy_interp1's HT_SHAD_B* = the nest's HT_SHAD
   void topo_shading_force();
+  // radiation_driver's work before the radiation of each step that belongs to the microphysics (Goddard 4-ice:
+  // RE_CLOUD / RE_ICE / RE_SNOW from its RE_*_GSFC, PhysicsCoupling::god_radii)
+  std::function<void()> before_radiation;
   // WSM6 effective radii (PhysicsCoupling, has_reqc = has_reqi = has_reqs = 1) seen by the radiation
   void set_effective_radii(Field3* re_cloud, Field3* re_ice, Field3* re_snow) {
     re_cloud_ = re_cloud; re_ice_ = re_ice; re_snow_ = re_snow;

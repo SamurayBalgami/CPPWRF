@@ -1,0 +1,9 @@
+# WRF v4.8.0 reference runs of the Goddard 4-ice microphysics (tests/verify/cases/59_god.py, data v17god_data.tar),
+# for the cppwrf-data wrfref workflow (lines NAME BASE_RUN FLAVOR section.key=value ...; tools/gcp/wrf_ref_run.py):
+# P4 (run_P4_r8: KF, YSU, Noah, RRTMG) with mp_physics = 7 (GOD1: use_mp_re = 1, RRTMG reads RE_CLOUD / RE_ICE /
+# RE_SNOW from RE_*_GSFC) and with use_mp_re = 0, do_radar_ref = 1, no cumulus (GODR). Data: suite_data.tar
+# (run_P4_r8), real_exe_data.tar (its met_em files). Each: run_NAME (1 h, history every 10 min, wrfrst at 30 and
+# 60 min; real.exe first), run_NAME/steps (3 steps, history every step), rst_NAME and rsm_NAME
+# (make_restart_refs.sh, make_resumed_refs.sh).
+GOD1_r8 wrf_runs/run_P4_r8 r8 physics.mp_physics=7 time_control.run_seconds=3600 time_control.history_interval_s=600 time_control.restart_interval=30 run.real=WRF-4.8.0-r8/main/real.exe:wrf_runs/real/run_P4_r8
+GODR_r8 wrf_runs/run_P4_r8 r8 physics.mp_physics=7 physics.use_mp_re=0 physics.do_radar_ref=1 physics.cu_physics=0 time_control.run_seconds=3600 time_control.history_interval_s=600 time_control.restart_interval=30 run.real=WRF-4.8.0-r8/main/real.exe:wrf_runs/real/run_P4_r8

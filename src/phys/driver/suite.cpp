@@ -1585,6 +1585,7 @@ void PhysicsSuite::part1(dyn::State& s, const dyn::BaseState& b, dyn::Tendencies
   if (sr_mp_) sr.copy_from(*sr_mp_);
   run_phy_prep(s, b, prep, PhyPrepParams{o_.use_theta_m});
   if (o_.topo_shading == 1) topo_shading_step();  // pre_radiation_driver
+  if (before_radiation) before_radiation();
   if (rad_) {  // radiation_driver: xtime (minutes) and julian of the step start
     // WRF's clock (grid%xtime = minutesSinceSimulationStart, grid%julian = currentDayOfYearReal)
     const double xtime = clock_xtime();

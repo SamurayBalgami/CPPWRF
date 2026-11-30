@@ -969,6 +969,44 @@ class TestValidationAndWarnings(unittest.TestCase):
         t.translate()
         self.assertIn("mp_physics = 5 (Ferrier-Aligo) is supported for real-data runs only", " ".join(t.errors))
 
+    def test_goddard_4ice(self):
+        # mp_physics = 7 (module_mp_gsfcgce_4ice_nuwrf.F): moist qv, qc, qr, qi, qs, qg, qh, one domain, RRTMG, FP64
+        # only (warning); nests, the adaptive time step, nwp_diagnostics, other radiation and the ideal cases are errors
+        def tr(extra="", case=real_case, tc="", dom="time_step = 60"):
+            t = WrfTranslator(parse_namelist(case(f"""
+            &time_control {tc} /
+            &domains {dom} /
+            &physics mp_physics = 7, sf_sfclay_physics = 1, sf_surface_physics = 2, bl_pbl_physics = 1,
+                     cu_physics = 1, ra_lw_physics = 4, ra_sw_physics = 4, radt = 10{extra} /
+            &dynamics /
+            """)))
+            gen = t.translate()
+            return t, gen
+        t, g = tr()
+        self.assertEqual(t.errors, [])
+        self.assertEqual(g["moist"]["species"], "qv,qc,qr,qi,qs,qg,qh")
+        self.assertEqual(g["phys"]["mp_physics"], 7)
+        self.assertTrue(any("mp_physics = 7" in x and "FP64 only" in x for x in t.warnings), t.warnings)
+        t, g = tr(", do_radar_ref = 1, use_mp_re = 0")  # proven (GODR)
+        self.assertEqual(t.errors, [])
+        for kw, msg in (({"extra": ", ra_lw_physics = 1"}, "RRTMG LW and SW only"),
+                        ({"extra": ", ra_sw_physics = 1"}, "RRTMG LW and SW only"),
+                        ({"tc": "nwp_diagnostics = 1"}, "nwp_diagnostics"),
+                        ({"dom": "time_step = 60, use_adaptive_time_step = .true."}, "use_adaptive_time_step")):
+            t, _ = tr(**kw)
+            self.assertIn(msg, " ".join(t.errors), kw)
+        doms = ("&domains time_step = 60, max_dom = 2, e_we = 100, 61, e_sn = 100, 61, e_vert = 45, 45,"
+                " parent_id = 0, 1, i_parent_start = 1, 30, j_parent_start = 1, 30,"
+                " parent_grid_ratio = 1, 3, parent_time_step_ratio = 1, 3 /\n")
+        t = WrfTranslator(parse_namelist(real_case(f"&time_control input_from_file = .true., .true. /\n{doms}"
+                                                   "&physics mp_physics = 7, 7 /\n")))
+        t.translate()
+        self.assertIn("mp_physics = 7 (Goddard 4-ice) with nests", " ".join(t.errors))
+        t = WrfTranslator(parse_namelist(complete("&time_control /\n&domains time_step = 6 /\n"
+                                                   "&physics mp_physics = 7 /\n")), override_case="quarter_ss")
+        t.translate()
+        self.assertIn("mp_physics = 7 (Goddard 4-ice) is supported for real-data runs only", " ".join(t.errors))
+
     def test_nssl(self):
         # mp_physics = 18 with its defaults (2-moment, hail, CCN, graupel / hail volume) and 17 (check_a_mundo makes
         # it 18): moist qh and the scalars of the packages nssl2mconc, nssl_hail, nssl_ccn_opt, nssl_hailvol; every

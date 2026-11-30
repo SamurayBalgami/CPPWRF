@@ -185,8 +185,8 @@ PhysicsCoupling::PhysicsCoupling(const Grid& g, const PhysicsParams& p)
       p_phy(g, Stagger::M, "p_phy") {
   if (p_.mp_physics != 0 && p_.mp_physics != 1 && p_.mp_physics != 2 && p_.mp_physics != 3 && p_.mp_physics != 4 &&
       p_.mp_physics != 6 && p_.mp_physics != 8 && p_.mp_physics != 10 && p_.mp_physics != 28 && !p3() && !wdm() &&
-      !nssl() && !fer())
-    throw std::runtime_error("phys.mp_physics must be 0, 1, 2, 3, 4, 5, 6, 8, 10, 14, 16, 18, 28, 50 or 51");
+      !nssl() && !fer() && !god())
+    throw std::runtime_error("phys.mp_physics must be 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 14, 16, 18, 28, 50 or 51");
   if (p_.mp_physics == 1) check_limit("Kessler", "nz", g.nz, phys::kessler::kMaxLevels);
   if (p_.do_radar_ref != 0 && p_.do_radar_ref != 1) throw std::runtime_error("phys.do_radar_ref must be 0 or 1");
   if (p_.microp_re || p3()) {  // phy_init: background values RE_QC_BG, RE_QI_BG, RE_QS_BG (has_reqc etc.)
@@ -322,6 +322,44 @@ PhysicsCoupling::PhysicsCoupling(const Grid& g, const PhysicsParams& p)
     nssl_ = std::make_shared<const phys::mp_nssl::NsslScheme<real>>(phys::mp_nssl::NsslConfig{}, g.nx - 2 * sx, g.nz,
                                                                     rows);
   }
+  if (god()) {  // Goddard 4-ice (module_mp_gsfcgce_4ice_nuwrf.F): no init routine; phy_init zeroes RE_*_GSFC
+    if constexpr (std::is_same_v<real, float>)
+      throw std::runtime_error("phys.mp_physics = 7 (Goddard 4-ice) is supported in FP64 only (no real*4 reference)");
+    check_limit("Goddard", "nz", g.nz, phys::gsfcgce::kMaxLevels);
+    if (p_.grid_id != 1)
+      throw std::runtime_error("phys.mp_physics = 7 (Goddard 4-ice) on a nest is not supported (not proven against "
+                               "WRF)");
+    snownc = Field2(g, Stagger::M, "snownc");
+    snowncv = Field2(g, Stagger::M, "snowncv");
+    graupelnc = Field2(g, Stagger::M, "graupelnc");
+    graupelncv = Field2(g, Stagger::M, "graupelncv");
+    hailnc = Field2(g, Stagger::M, "hailnc");
+    hailncv = Field2(g, Stagger::M, "hailncv");
+    sr = Field2(g, Stagger::M, "sr");
+    if (p_.do_radar_ref == 1) refl_10cm = Field3(g, Stagger::M, "refl_10cm");  // saticel_s's dBZ (diagflag)
+    re_cloud_gsfc = Field3(g, Stagger::M, "re_cloud_gsfc");
+    re_rain_gsfc = Field3(g, Stagger::M, "re_rain_gsfc");
+    re_ice_gsfc = Field3(g, Stagger::M, "re_ice_gsfc");
+    re_snow_gsfc = Field3(g, Stagger::M, "re_snow_gsfc");
+    re_graupel_gsfc = Field3(g, Stagger::M, "re_graupel_gsfc");
+    re_hail_gsfc = Field3(g, Stagger::M, "re_hail_gsfc");
+    acphysc = Field3(g, Stagger::M, "acphysc");
+    acphyse = Field3(g, Stagger::M, "acphyse");
+    acphysd = Field3(g, Stagger::M, "acphysd");
+    acphyss = Field3(g, Stagger::M, "acphyss");
+    acphysm = Field3(g, Stagger::M, "acphysm");
+    acphysf = Field3(g, Stagger::M, "acphysf");
+    acphys_tot = Field3(g, Stagger::M, "acphys_tot");
+    phys_tot = Field3(g, Stagger::M, "phys_tot");
+    if (!p_.microp_re) {  // the package's RE_CLOUD / RE_ICE / RE_SNOW (Registry r) without has_reqc: 0 until the copy
+      re_cloud = Field3(g, Stagger::M, "re_cloud");
+      re_ice = Field3(g, Stagger::M, "re_ice");
+      re_snow = Field3(g, Stagger::M, "re_snow");
+    }
+    god_ = phys::gsfcgce::god_params();
+    god_thresh_ = real(phys::gsfcgce::god_thresh_evap(g.dx));
+    phys::gsfcgce::gsfcgce_reserve<real>(mp_box(g), g.nz);
+  }
   if (fer()) {  // Ferrier-Aligo: phy_init's fer_hires_init (also at a restart, which keeps the F_* of the restart file)
     if constexpr (std::is_same_v<real, float>)
       throw std::runtime_error("phys.mp_physics = 5 (Ferrier-Aligo) is supported in FP64 only (no real*4 reference)");
@@ -396,6 +434,10 @@ void PhysicsCoupling::step(State& s, const BaseState& b, real dt) {
     throw std::runtime_error("mp_physics = 14 (WDM5) needs qv, qc, qr, qi, qs, qnn, qnc, qnr");
   if (p_.mp_physics == 16 && (s.P_QI < 0 || s.P_QS < 0 || s.P_QG < 0 || s.P_QNN < 0 || s.P_QNC < 0 || s.P_QNR < 0))
     throw std::runtime_error("mp_physics = 16 (WDM6) needs qv, qc, qr, qi, qs, qg, qnn, qnc, qnr");
+  if (god() && (s.P_QI < 0 || s.P_QS < 0 || s.P_QG < 0 || s.P_QH < 0))
+    throw std::runtime_error("mp_physics = 7 (Goddard 4-ice) needs qv, qc, qr, qi, qs, qg, qh");
+  if (god() && xland_ == nullptr)
+    throw std::runtime_error("mp_physics = 7 (Goddard 4-ice) needs the land mask XLAND of the column physics");
   if (fer() && (s.P_QI < 0 || s.P_QT < 0))
     throw std::runtime_error("mp_physics = 5 (Ferrier-Aligo) needs qv, qc, qr, qi and the scalar qt");
   if (p_.mp_physics == 16 && xland_ == nullptr)
@@ -695,6 +737,26 @@ void PhysicsCoupling::step(State& s, const BaseState& b, real dt) {
                                   &s.q_2[s.P_QNI], &s.q_2[s.P_QNS], &s.q_2[s.P_QNG], &s.q_2[s.P_QNH],
                                   &s.q_2[s.P_QNN], &s.q_2[s.P_QVOLG], &s.q_2[s.P_QVOLH], &refl_10cm},
                  {&rainnc, &rainncv, &snownc, &snowncv, &hailnc, &hailncv, &graupelnc, &graupelncv, &sr});
+  } else if (god()) {
+    ++itimestep;  // solve_em: grid%itimestep (saticel_s zeroes ACPHYS* at itimestep 1)
+    vmdump::dump("vm_mp_in", 1, {&th_phy, &qv, &s.q_2[s.P_QC], &s.q_2[s.P_QR], &s.q_2[s.P_QI], &s.q_2[s.P_QS],
+                                 &s.q_2[s.P_QG], &s.q_2[s.P_QH], &rho, &pii, &p_phy, &z, &dz8w, &s.w_2},
+                 {&rainnc, &rainncv, &snownc, &snowncv, &graupelnc, &graupelncv, &hailnc, &hailncv, &sr});
+    namespace gd = phys::gsfcgce;
+    gd::run_gsfcgce<real>(god_, dt, god_thresh_, itimestep, p_.do_radar_ref == 1 && diagflag, mp_cols, g.nz,
+                          th_phy.view(), qv.view(), s.q_2[s.P_QC].view(), s.q_2[s.P_QR].view(),
+                          s.q_2[s.P_QI].view(), s.q_2[s.P_QS].view(), s.q_2[s.P_QG].view(), s.q_2[s.P_QH].view(),
+                          rho.cview(), pii.cview(), p_phy.cview(), z.cview(), dz8w.cview(), s.w_2.cview(),
+                          b.ht.view(), xland_->cview(), rainnc.view(), rainncv.view(), snownc.view(),
+                          snowncv.view(), graupelnc.view(), graupelncv.view(), hailnc.view(), hailncv.view(),
+                          sr.view(), re_cloud_gsfc.view(), re_rain_gsfc.view(), re_ice_gsfc.view(),
+                          re_snow_gsfc.view(), re_graupel_gsfc.view(), re_hail_gsfc.view(), acphysc.view(),
+                          acphyse.view(), acphysd.view(), acphyss.view(), acphysm.view(), acphysf.view(),
+                          acphys_tot.view(), phys_tot.view(),
+                          refl_10cm.layout().total > 0 ? refl_10cm.view() : View3<real>{});
+    vmdump::dump("vm_mp_out", 1, {&th_phy, &qv, &s.q_2[s.P_QC], &s.q_2[s.P_QR], &s.q_2[s.P_QI], &s.q_2[s.P_QS],
+                                  &s.q_2[s.P_QG], &s.q_2[s.P_QH], &re_cloud_gsfc, &acphys_tot, &phys_tot},
+                 {&rainnc, &rainncv, &snownc, &snowncv, &graupelnc, &graupelncv, &hailnc, &hailncv, &sr});
   } else if (fer()) {
     // FER_HIRES (module_microphysics_driver.F:2875-2906): SR into the grid's sr (the suite's), QT recomputed from
     // QC + QR + QI and written back; RAINNC / RAINNCV
@@ -840,6 +902,18 @@ void PhysicsCoupling::init_aerosols(State& s, const BaseState& b) {
   }
   profile(s.P_QNWFA, phys::mp_thompson::naCCN0, phys::mp_thompson::naCCN1, lccn, true);
   profile(s.P_QNIFA, phys::mp_thompson::naIN0, phys::mp_thompson::naIN1, lin, false);
+}
+
+void PhysicsCoupling::god_radii() {
+  if (!god()) return;
+  // radiation_driver (module_radiation_driver.F:1140-1156): every point of the tile, k = kts..kte
+  const View3<const real> rc = re_cloud_gsfc.cview(), ri = re_ice_gsfc.cview(), rs = re_snow_gsfc.cview();
+  const View3<real> dc = re_cloud.view(), di = re_ice.view(), ds = re_snow.view();
+  parallel_for(Range3D{0, g_.nx, 0, g_.ny, 0, g_.nz}, [=] CPPWRF_HD(int i, int j, int k) {
+    dc(i, j, k) = rc(i, j, k) * real(1.E-6);
+    di(i, j, k) = ri(i, j, k) * real(1.E-6);
+    ds(i, j, k) = rs(i, j, k) * real(1.E-6);
+  });
 }
 
 std::vector<const Field3*> PhysicsCoupling::fields() const {

@@ -427,7 +427,7 @@ Model Model::build(const io::Config& cfg) {
                    cfg.get_int("phys.ra_sw_physics", 0) == 4 &&
                    (pp.mp_physics == 3 || pp.mp_physics == 4 || pp.mp_physics == 6 || pp.mp_physics == 8 ||
                     pp.mp_physics == 14 || pp.mp_physics == 16 || pp.mp_physics == 28 || pp.mp_physics == 50 ||
-                    pp.mp_physics == 51 || pp.mp_physics == 18);
+                    pp.mp_physics == 51 || pp.mp_physics == 18 || pp.mp_physics == 7);
     pp.cu_used = cfg.get_int("phys.cu_physics", 0) != 0;  // check_a_mundo: cu_used
     {  // registry.new3d_wif: wif_input_opt = 2 adds the scalar QNBCA and QNBCA2D whatever mp_physics
       const long wif = cfg.get_int("phys.wif_input_opt", 0);
@@ -490,6 +490,25 @@ Model Model::build(const io::Config& cfg) {
       if (!wants_column_physics(cfg))
         throw std::runtime_error("phys.mp_physics = 5 (Ferrier-Aligo) needs the column physics suite (its SR)");
     }
+    if (pp.mp_physics == 7) {  // Goddard 4-ice (module_mp_gsfcgce_4ice_nuwrf.F; tests/phys/mp_gsfcgce, cases GOD1, GODR)
+      if (cname != "real") throw std::runtime_error("phys.mp_physics = 7 (Goddard 4-ice): real-data runs only");
+      if (cfg.get_bool("time.adaptive", false))
+        throw std::runtime_error("phys.mp_physics = 7 (Goddard 4-ice) with the adaptive time step is not supported "
+                                 "(not proven against WRF)");
+      if (cfg.get_int("phys.nwp_diagnostics", 0) == 1)
+        throw std::runtime_error("phys.mp_physics = 7 (Goddard 4-ice) with nwp_diagnostics = 1 is not ported "
+                                 "(diagnostic_output_nwp has no case for NUWRF4ICESCHEME; not proven)");
+      if (!wants_column_physics(cfg))
+        throw std::runtime_error("phys.mp_physics = 7 (Goddard 4-ice) needs the column physics suite (its land mask "
+                                 "XLAND)");
+      // radiation_driver's RE_CLOUD / RE_ICE / RE_SNOW from RE_*_GSFC: proven with RRTMG LW and SW (use_mp_re 1 / 0)
+      if (cfg.get_int("phys.ra_lw_physics", 0) != 4 || cfg.get_int("phys.ra_sw_physics", 0) != 4)
+        throw std::runtime_error("phys.mp_physics = 7 (Goddard 4-ice) is supported with RRTMG LW and SW only "
+                                 "(ra_lw_physics = ra_sw_physics = 4; other radiation schemes are not proven)");
+      if (cfg.get_int("phys.swint_opt", 0) == 2)
+        throw std::runtime_error("phys.mp_physics = 7 with swint_opt = 2 (FARMS) is an error in WRF "
+                                 "(module_physics_init.F)");
+    }
     if (pp.mp_physics == 15 || pp.mp_physics == 95)
       throw std::runtime_error("phys.mp_physics = " + std::to_string(pp.mp_physics) +
                                (pp.mp_physics == 15 ? " (Ferrier-Aligo with advected rime factor, FER_HIRES_ADVECT)"
@@ -517,7 +536,8 @@ Model Model::build(const io::Config& cfg) {
       // Morrison reads the cumulus scheme's RQRCUTEN, RQSCUTEN, RQICUTEN (zero without one), as WRF's driver passes
       if (pp.mp_physics == 10)
         m.rk->physics()->set_cumulus_tendencies(&m.suite->pt.rqrcuten, &m.suite->pt.rqscuten, &m.suite->pt.rqicuten);
-      if (pp.mp_physics == 16) m.rk->physics()->set_xland(&m.suite->xland);  // wdm6's slmsk
+      if (pp.mp_physics == 16 || pp.mp_physics == 7) m.rk->physics()->set_xland(&m.suite->xland);  // wdm6's slmsk,
+      // Goddard's CCN over land / water
       // NSSL reads RQRCUTEN, RQSCUTEN, RQICUTEN, RQCCUTEN with cu_used (calcnfromcuten)
       if (pp.mp_physics == 18)
         m.rk->physics()->set_cumulus_tendencies(&m.suite->pt.rqrcuten, &m.suite->pt.rqscuten, &m.suite->pt.rqicuten,

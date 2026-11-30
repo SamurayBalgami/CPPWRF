@@ -213,4 +213,7 @@ v17px_data.tar
 # the Ferrier-Aligo microphysics (FER1 / FERN: WRF r8's runs on real.exe's input from P4's met_em files with WRF's
 # ETAMPNEW_DATA.expanded_rain_DBL, wrfrst at 30 min; rst_ / rsm_: the restart checks; feat/V17FER)
 v17fer_data.tar
+# the Goddard 4-ice microphysics (GOD1 / GODR: WRF r8's runs on real.exe's input from P4's met_em files, wrfrst at
+# 30 min; rst_ / rsm_: the restart checks; feat/V17GOD)
+v17god_data.tar
 # not here: the slow cases' data (gcp_run.sh --slow --data ...,long_data.tar,long72_data.tar,long72n3_data.tar)

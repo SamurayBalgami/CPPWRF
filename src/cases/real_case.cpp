@@ -237,6 +237,9 @@ void init_real_case(const io::Config& cfg, Model& m) {
     }
     // the Ferrier-Aligo microphysics is proven against WRF -r8 only (FER1, FERN): refused before the input checks
     // (PhysicsCoupling refuses it too)
+    if (cfg.get_int("phys.mp_physics", 0) == 7 && std::is_same_v<real, float>)
+      throw std::runtime_error("the Goddard 4-ice microphysics (mp_physics=7) is supported in FP64 only (no real*4 "
+                               "reference)");
     if (cfg.get_int("phys.mp_physics", 0) == 5 && std::is_same_v<real, float>)
       throw std::runtime_error("the Ferrier-Aligo microphysics (mp_physics=5) is supported in FP64 only (no real*4 "
                                "reference)");

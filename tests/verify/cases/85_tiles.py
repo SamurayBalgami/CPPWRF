@@ -55,6 +55,9 @@ _TILED = [
     ("real_px1_r8_fp64_cpu_1h", "2x2"),
     # the Ferrier-Aligo microphysics (column by column; RHgrd of domain 1)
     ("real_fer1_r8_fp64_cpu_1h", "2x2"),
+    # the Goddard 4-ice microphysics (column by column; the lanes of its vectorised loop from the tile's first column
+    # of the whole domain, WRF's serial its)
+    ("real_god1_r8_fp64_cpu_1h", "2x2"),
     ("ideal_quarter_ss_k2_fp64_cpu", "2x2"),
     ("ideal_squall2d_x_fp64_cpu", "3x1"),
     ("ideal_squall2d_y_fp64_cpu", "1x3"),

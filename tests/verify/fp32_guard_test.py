@@ -5,7 +5,8 @@
 On P4 (configs/real_p4_r8.ini, one step): the time series (output.tslist; suite cases TS1 / TS2), the pressure- and
 height-level diagnostics (diags.p_lev_diags / z_lev_diags; PL1, PL2, ZL1, ZL2), nwp_diagnostics = 1 (NWP1), the
 Pleim-Xiu LSM (sf_surface_physics = 7; PX1, PX1M: the FP32 build stops before it reads P4's Noah input) and the
-Ferrier-Aligo microphysics (mp_physics = 5; FER1, FERN: the FP32 build stops before it reads the input). The
+Ferrier-Aligo microphysics (mp_physics = 5; FER1, FERN: the FP32 build stops before it reads the input), the Goddard
+4-ice microphysics (mp_physics = 7; GOD1, GODR: likewise). The
 FP32 build must stop with "... supported in FP64 only (no real*4 reference)"; the FP64 build must not print that
 refusal (a tslist run there writes the time series of the one station given).
 
@@ -65,6 +66,7 @@ def main():
     expect("px", ["phys.sf_surface_physics=7", "phys.sf_sfclay_physics=7", "phys.bl_pbl_physics=7",
                   "phys.num_soil_layers=2"], "sf_surface_physics=7")
     expect("fer", ["phys.mp_physics=5", "moist.species=qv,qc,qr,qi,qt"], "mp_physics=5")
+    expect("god", ["phys.mp_physics=7", "moist.species=qv,qc,qr,qi,qs,qg,qh"], "mp_physics=7")
     return 1 if fails else 0
 
 
