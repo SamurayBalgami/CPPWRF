@@ -7,6 +7,8 @@ resumes across versions from WRF's wrfrst files.
 
 ## Unreleased
 
+## 1.6.2 (2026-11-30)
+
 ### Changed
 - The FP32 build refuses nwp_diagnostics = 1, p_lev_diags / z_lev_diags and the tslist time series: they are proven
   against WRF -r8 only (suite cases NWP1, PL1, PL2, ZL1, ZL2, TS1, TS2) and had run without a real*4 reference. The
