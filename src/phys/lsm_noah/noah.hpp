@@ -309,7 +309,7 @@ struct NoahKernel {
     real fx;
     if (sratio > real(0.0)) {
       fx = libm::pow(sratio, fxexp);
-      fx = CPPWRF_STD_MAX(CPPWRF_STD_MIN(fx, real(1.0)), real(0.0));
+      fx = CPPWRF_STD_MAX(real(0.0), CPPWRF_STD_MIN(fx, real(1.0)));
     } else {
       fx = real(0.0);
     }
@@ -331,14 +331,14 @@ struct NoahKernel {
     real sgx = real(0.0);
     for (int i = 0; i < nroot; ++i) {
       gx[i] = (smc[i] - smcwlt) / (smcref - smcwlt);
-      gx[i] = CPPWRF_STD_MAX(CPPWRF_STD_MIN(gx[i], real(1.0)), real(0.0));
+      gx[i] = CPPWRF_STD_MAX(real(0.0), CPPWRF_STD_MIN(gx[i], real(1.0)));
       sgx += gx[i];
     }
     sgx /= real(nroot);
     real denom = real(0.0);
     for (int i = 0; i < nroot; ++i) {
       real rtx = rtdis[i] + gx[i] - sgx;
-      gx[i] = gx[i] * CPPWRF_STD_MAX(rtx, real(0.0));
+      gx[i] = gx[i] * CPPWRF_STD_MAX(real(0.0), rtx);
       denom += gx[i];
     }
     if (denom <= real(0.0)) denom = real(1.0);
@@ -371,7 +371,7 @@ struct NoahKernel {
           ec = real(0.0);
         }
         real cmc2ms = cmc / dt;
-        ec = CPPWRF_STD_MIN(cmc2ms, ec);
+        ec = CPPWRF_STD_MIN(ec, cmc2ms);  // MIN(CMC2MS, EC): gfortran returns EC on a tie (-0 / +0)
       }
     }
     eta1 = edir + ett + ec;
@@ -543,7 +543,7 @@ struct NoahKernel {
         wplus = real(0.0);
       }
       smc[k] = CPPWRF_STD_MAX(CPPWRF_STD_MIN(stot, smcmax), real(0.02));
-      sh2oout[k] = CPPWRF_STD_MAX(smc[k] - sice[k], real(0.0));
+      sh2oout[k] = CPPWRF_STD_MAX(real(0.0), smc[k] - sice[k]);
     }
     runoff3 = wplus;
     cmc += dt * rhsct;
@@ -976,7 +976,7 @@ struct NoahKernel {
 
     if (etp <= real(0.0)) {
       if (ribb >= real(0.1) && fdown > real(150.0)) {
-        etp = (CPPWRF_STD_MIN(etp * (real(1.0) - ribb), real(0.0)) * sncovr / real(0.980) +
+        etp = (CPPWRF_STD_MIN(real(0.0), etp * (real(1.0) - ribb)) * sncovr / real(0.980) +
                etp * (real(0.980) - sncovr)) / real(0.980);
       }
       if (etp == real(0.0)) beta = real(0.0);
@@ -1207,7 +1207,7 @@ struct NoahKernel {
       if (cur_shdmax > cur_shdmin) {
         real interp_fraction = (cur_shdfac - cur_shdmin) / (cur_shdmax - cur_shdmin);
         interp_fraction = CPPWRF_STD_MIN(interp_fraction, real(1.0));
-        interp_fraction = CPPWRF_STD_MAX(interp_fraction, real(0.0));
+        interp_fraction = CPPWRF_STD_MAX(real(0.0), interp_fraction);
         cur_embrd = ((real(1.0) - interp_fraction) * emissmin) + (interp_fraction * emissmax);
         if (!rdlai2d) cur_xlai = ((real(1.0) - interp_fraction) * laimin) + (interp_fraction * laimax);
         if (!usemonalb) cur_alb = ((real(1.0) - interp_fraction) * albedomax) + (interp_fraction * albedomin);

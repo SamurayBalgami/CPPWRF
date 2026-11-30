@@ -82,7 +82,7 @@ CPPWRF_HD inline double gamxinfdp(R a1, R x1) {
 template <class Real>
 CPPWRF_HD inline Real gaminterp(const NsslParams<Real>& P, Real ratio, Real alp, int luindex, int ilh) {
   const int i = c_min(P.nqiacrratio, int(ratio * P.dqiacrratioinv));
-  const int j = int(c_max(Real(0.0), c_min(P.maxalphalu, alp)) * P.dqiacralphainv);
+  const int j = int(c_max(c_min(P.maxalphalu, alp), Real(0.0)) * P.dqiacralphainv);
   const Real delx = c_min(P.maxratiolu, ratio) - Real(i) * P.dqiacrratio;
   const Real dely = alp - Real(j) * P.dqiacralpha;
   const int ip1 = c_min(i + 1, P.nqiacrratio);

@@ -480,7 +480,7 @@ CPPWRF_HD inline void cuasc_new(const TdConst<T>& c, int klev, ColCPtr<T> ptenh,
         ldcum = true;
         const T zprcon = zpbase - paph[jk] >= T(C::zdnoprc) ? c.cprcon : T(0.);
         const T zlnew = plu[jk] / (T(1.) + zprcon * (pgeoh[jk] - pgeoh[jk + 1]));
-        pdmfup[jk] = c_max(T(0.), (plu[jk] - zlnew) * pmfu[jk]);
+        pdmfup[jk] = c_max((plu[jk] - zlnew) * pmfu[jk], T(0.));
         plu[jk] = zlnew;
       } else {
         klab[jk] = 0;
@@ -735,12 +735,12 @@ CPPWRF_HD inline void cuflx(const TdConst<T>& c, int klev, ColCPtr<T> pqen, ColC
     if (ldcum && jk >= kcbot && zpsubcl > T(1.e-20)) {
       const T zrfl = zpsubcl;
       const T cevapcu = c.cevapcu1 * std::sqrt(c.cevapcu2 * std::sqrt(sig1[jk]));
-      const T m = c_max(T(0.), std::sqrt(zrfl / zcucov) - cevapcu * (paph[jk + 1] - paph[jk]) * c_max(T(0.), pqsen[jk] - pqen[jk]));
+      const T m = c_max(std::sqrt(zrfl / zcucov) - cevapcu * (paph[jk + 1] - paph[jk]) * c_max(pqsen[jk] - pqen[jk], T(0.)), T(0.));
       T zrnew = (m * m) * zcucov;
-      const T zrmin = zrfl - zcucov * c_max(T(0.), T(0.8) * pqsen[jk] - pqen[jk]) * zcons2 * (paph[jk + 1] - paph[jk]);
+      const T zrmin = zrfl - zcucov * c_max(T(0.8) * pqsen[jk] - pqen[jk], T(0.)) * zcons2 * (paph[jk + 1] - paph[jk]);
       zrnew = c_max(zrnew, zrmin);
       const T zrfln = c_max(zrnew, T(0.));
-      const T zdrfl = c_min(T(0.), zrfln - zrfl);
+      const T zdrfl = c_min(zrfln - zrfl, T(0.));
       pdmfup[jk] = pdmfup[jk] + zdrfl;
       zpsubcl = zrfln;
     }
@@ -762,8 +762,8 @@ CPPWRF_HD inline void cudtdq(const TdConst<T>& c, int klev, int ktopm2, ColCPtr<
     if (!ldcum) continue;
     const T zalv = pten[jk] > T(C::tmelt) ? c.alv : c.als;
     const T rhk = c_min(T(1.0), pqen[jk] / pqsen[jk]);
-    const T rhcoe = c_max(T(0.0), (rhk - rhc) / (rhm - rhc));
-    const T pldfd = c_max(T(0.0), rhcoe * fdbk * plude[jk]);
+    const T rhcoe = c_max((rhk - rhc) / (rhm - rhc), T(0.0));
+    const T pldfd = c_max(rhcoe * fdbk * plude[jk], T(0.0));
     if (jk < klev) {
       const T zdtdt = (c.g / (paph[jk + 1] - paph[jk])) * c.rcpd *
                       (pmfus[jk + 1] - pmfus[jk] + pmfds[jk + 1] - pmfds[jk] - c.alf * pdpmel[jk] -
@@ -867,7 +867,7 @@ CPPWRF_HD inline int cumastr_first(const TdConst<T>& c, int klev, ColCPtr<T> pte
     if (jk >= kcbot) zdqpbl = zdqpbl + pqte[jk] * (paph[jk + 1] - paph[jk]);
   }
   ktype = 0;
-  ktype = zdqcv > c_max(T(0.), T(1.1) * pqhfl * c.g) ? 1 : 2;
+  ktype = zdqcv > c_max(T(1.1) * pqhfl * c.g, T(0.)) ? 1 : 2;
   // (c) moisture supply of the boundary layer, cloud base massflux without downdrafts
   int ikb = kcbot;
   const T zqumqe = s.pqu[ikb] + s.plu[ikb] - s.zqenh[ikb];
@@ -990,7 +990,7 @@ CPPWRF_HD inline void cumastr_new(const TdConst<T>& c, int klev, ColCPtr<T> pten
       }
     }
     if (zrelh >= T(C::crirh)) {
-      const T zht = c_max(T(0.0), (zcape - T(0.0))) / (T(C::ztau) * zheat);
+      const T zht = c_max((zcape - T(0.0)), T(0.0)) / (T(C::ztau) * zheat);
       zmfub1 = c_max(zmfub * zht, T(0.01));
       const T zmfmax = (paph[ikb] - paph[ikb - 1]) * zcons2;
       zmfub1 = c_min(zmfub1, zmfmax);
@@ -1143,7 +1143,7 @@ CPPWRF_HD inline T tiecnv(const TdConst<T>& c, int km, const TdInput<T>& in, Col
     zqp1[k] = zqp1[k] + (pqte[k] - zqq[k]) * ztmst;
     pqv[k] = zqp1[k] / (T(1.0) - zqp1[k]);
   }
-  const T zprecc = c_max(T(0.0), (prsfc + pssfc) * ztmst);
+  const T zprecc = c_max((prsfc + pssfc) * ztmst, T(0.0));
   if (C::lmfdudv) {
     for (int k = 1; k <= km; ++k) {
       pu[k] = pu[k] + pvom[k] * ztmst;

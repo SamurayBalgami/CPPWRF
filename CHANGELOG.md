@@ -34,6 +34,15 @@ resumes across versions from WRF's wrfrst files.
   second. No FP64 suite case reached a -0.0 there.
 - FP32 build: Noah's LSMINIT SNOALB after the nest feedback (rdmaxalb = false) computed MAXALB / 100 in double
   instead of REAL; the unused averaging branch of the integer feedback kernel summed in double.
+- MAX / MIN with a zero literal in the other ported schemes (FP64 and FP32, host and device): gfortran -O2 returns
+  the constant on a tie (-0.0 against 0.0), whichever side the source writes it on; 267 calls whose helper returned
+  the variable now take the constant on the helper's winning side (G3, Grell-Freitas, MSKF, Tiedtke, BouLac, QNSE
+  mass flux, Noah, Noah-MP, RUC, the lake model, Kessler, Morrison, Thompson, P3, NSSL (one left), WSM3 / 5 / 6, WDM5 / 6,
+  observation nudging, real.exe and the p / z level diagnostics). Noah's EC = MIN(CMC2MS, EC) took CMC2MS on a tie.
+  No suite case reached such a tie.
+- tools/maxlit.py lists every two-operand MAX / MIN with a floating zero literal in src/ and whether its helper
+  returns the constant on a tie (`--bad`, ctest maxlit; `--wrf` matches the sites to WRF's Fortran; `--fix`). The
+  column test test_phys_noah_negzero writes every zero of the generated inputs as -0.0 (tests/phys/negzero).
 
 ## 1.6.2 (2026-11-30)
 

@@ -207,7 +207,7 @@ CPPWRF_HD inline void SnowAlbedoBats(NoahmpType& noahmp) {
   real SolarAngleFac2 = real(2.0) * SolarAngleFac;
   real ZenithAngFacTmp =
       (real(1.0) + SolarAngleFac1) / (real(1.0) + SolarAngleFac2 * domain.CosSolarZenithAngle) - SolarAngleFac1;
-  real ZenithAngFac = CPPWRF_STD_MAX(ZenithAngFacTmp, real(0.0));
+  real ZenithAngFac = CPPWRF_STD_MAX(real(0.0), ZenithAngFacTmp);
   energy.state.AlbedoSnowDif(1) =
       energy.param.FreshSnoAlbVisBats * (real(1.0) - energy.param.SnoAgeFacDifVisBats * energy.state.SnowAgeFac);
   energy.state.AlbedoSnowDif(2) =
@@ -262,7 +262,7 @@ CPPWRF_HD inline void GroundAlbedo(NoahmpType& noahmp) {
   auto& energy = noahmp.energy;
 
   for (int IndSwBnd = 1; IndSwBnd <= domain.NumSwRadBand; ++IndSwBnd) {
-    real AlbedoSoilAdjWet = CPPWRF_STD_MAX(real(0.11) - real(0.40) * water.state.SoilMoisture(1), real(0.0));
+    real AlbedoSoilAdjWet = CPPWRF_STD_MAX(real(0.0), real(0.11) - real(0.40) * water.state.SoilMoisture(1));
 
     if (domain.SurfaceType == 1) {  // soil
       energy.state.AlbedoSoilDir(IndSwBnd) =

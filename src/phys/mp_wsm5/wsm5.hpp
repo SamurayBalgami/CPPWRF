@@ -575,12 +575,12 @@ struct Wsm5Kernel {
             const Real supice = satdt - prevp[k] - pidep[k] - psdep[k];
             const Real xni0 = Real(1.e3) * libm::exp(Real(0.1) * supcol);
             const Real roqi0 = Real(4.92e-11) * libm::exp(libm::log(xni0) * Real(1.33));
-            pigen[k] = c_max(Real(0.), (roqi0 / dn[k] - c_max(qci2[k], Real(0.))) * rdtcld);
+            pigen[k] = c_max((roqi0 / dn[k] - c_max(qci2[k], Real(0.))) * rdtcld, Real(0.));
             pigen[k] = c_min(c_min(pigen[k], satdt), supice);
           }
           if (qci2[k] > Real(0.)) {  // psaut: conversion (aggregation) of ice to snow
             const Real qimax = c.roqimax / dn[k];
-            psaut[k] = c_max(Real(0.), (qci2[k] - qimax) * rdtcld);
+            psaut[k] = c_max((qci2[k] - qimax) * rdtcld, Real(0.));
           }
         }
         if (supcol < Real(0.)) {  // psevp: evaporation of melting snow

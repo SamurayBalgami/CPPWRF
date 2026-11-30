@@ -1303,9 +1303,9 @@ struct NoahmpKernel {
     }
 
     if (rs.p) {
-      real lai_sun = CPPWRF_STD_MAX(es.LeafAreaIndSunlit, real(0.0));
-      real lai_sha = CPPWRF_STD_MAX(es.LeafAreaIndShade, real(0.0));
-      real rb_leaf = CPPWRF_STD_MAX(es.ResistanceLeafBoundary, real(0.0));
+      real lai_sun = CPPWRF_STD_MAX(real(0.0), es.LeafAreaIndSunlit);
+      real lai_sha = CPPWRF_STD_MAX(real(0.0), es.LeafAreaIndShade);
+      real rb_leaf = CPPWRF_STD_MAX(real(0.0), es.ResistanceLeafBoundary);
       if ((es.ResistanceStomataSunlit <= real(0.0)) || (es.ResistanceStomataShade <= real(0.0)) ||
           (lai_sun == real(0.0)) || (lai_sha == real(0.0)) ||
           (es.ResistanceStomataSunlit == undefined_real) ||

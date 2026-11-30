@@ -250,12 +250,12 @@ struct Wsm3Kernel {
             const Real supice = satdt - pisd[k] - pres[k];
             const Real xni0 = Real(1.e3) * libm::exp(Real(0.1) * supcol);
             const Real roqi0 = Real(4.92e-11) * libm::exp(libm::log(xni0) * (Real(1.33)));
-            pgen[k] = c_max(Real(0.), (roqi0 / dn[k] - c_max(qc1[k], Real(0.))) / dtcld);
+            pgen[k] = c_max((roqi0 / dn[k] - c_max(qc1[k], Real(0.))) / dtcld, Real(0.));
             pgen[k] = c_min(c_min(pgen[k], satdt), supice);
           }
           if (qc1[k] > Real(0.)) {  // paut: conversion (aggregation) of ice to snow
             const Real qimax = c.roqimax / dn[k];
-            paut[k] = c_max(Real(0.), (qc1[k] - qimax) / dtcld);
+            paut[k] = c_max((qc1[k] - qimax) / dtcld, Real(0.));
           }
         }
       }

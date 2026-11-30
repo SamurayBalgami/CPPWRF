@@ -202,7 +202,7 @@ CPPWRF_HD inline void soilprop(int nzs, const real* fwsat, const real* lwsat, co
     if ((ws - a) < real(0.12)) {
       diffu[k] = 0;
     } else {
-      const real h = c_max(real(0.), (soilmoism[k] + sp.qmin - a) / (c_max(real(1.e-8), (ws - a))));
+      const real h = c_max((soilmoism[k] + sp.qmin - a) / (c_max(real(1.e-8), (ws - a))), real(0.));
       real facd = real(1.);
       if (a != real(0.)) facd = real(1.) - a / c_max(real(1.e-8), soilmoism[k]);
       const real ame = c_max(real(1.e-8), ws - riw * soilicem[k]);
@@ -425,7 +425,7 @@ CPPWRF_HD inline void soiltemp(const Geo& g, const Atm& a, real prcpms, real rai
     qvg = qs1;
     qsg = qs1;
     tso[1] = ts1;
-    qcg = c_max(real(0.), q1 - qs1);
+    qcg = c_max(q1 - qs1, real(0.));
   }
   soilt = ts1;
   for (int k = 2; k <= nzs; ++k) {
@@ -448,13 +448,13 @@ CPPWRF_HD inline void frozen_split(int nzs, const real* tso, const real* soilmoi
                        libm::pow(xlmelt * (tso[k] - real(273.15)) / tso[k] / real(9.81) / sp.psis,
                                  real(-1.) / sp.bclh) -
                    sp.qmin;
-      soiliqw[k] = c_max(real(0.), soiliqw[k]);
+      soiliqw[k] = c_max(soiliqw[k], real(0.));
       soiliqw[k] = c_min(soiliqw[k], soilmois[k]);
       soilice[k] = (soilmois[k] - soiliqw[k]) / riw;
       if (keepfr[k] == real(1.)) {
         soilice[k] = c_min(soilice[k], smfrkeep[k]);
-        if (snowsoil_first) soiliqw[k] = c_max(real(0.), soilmois[k] - soilice[k] * real(900.) * real(1.e-3));
-        else soiliqw[k] = c_max(real(0.), soilmois[k] - soilice[k] * riw);
+        if (snowsoil_first) soiliqw[k] = c_max(soilmois[k] - soilice[k] * real(900.) * real(1.e-3), real(0.));
+        else soiliqw[k] = c_max(soilmois[k] - soilice[k] * riw, real(0.));
       }
     } else {
       soilice[k] = 0;
@@ -479,12 +479,12 @@ CPPWRF_HD inline void mid_split(int nzs, const real* tso, const real* soilmois, 
                     qmin;
       fwsat[k] = dqm - soiliqwm[k];
       lwsat[k] = soiliqwm[k] + qmin;
-      soiliqwm[k] = c_max(real(0.), soiliqwm[k]);
+      soiliqwm[k] = c_max(soiliqwm[k], real(0.));
       soiliqwm[k] = c_min(soiliqwm[k], soilmoism[k]);
       soilicem[k] = (soilmoism[k] - soiliqwm[k]) / riw;
       if (keepfr[k] == real(1.)) {
         soilicem[k] = c_min(soilicem[k], real(0.5) * (smfrkeep[k] + smfrkeep[k + 1]));
-        soiliqwm[k] = c_max(real(0.), soilmoism[k] - soilicem[k] * riw);
+        soiliqwm[k] = c_max(soilmoism[k] - soilicem[k] * riw, real(0.));
         fwsat[k] = dqm - soiliqwm[k];
         lwsat[k] = soiliqwm[k] + qmin;
       }
@@ -536,7 +536,7 @@ CPPWRF_HD inline void soil(const Geo& g, const Atm& a, const Consts& c, const Ru
            c.cp, c.g0, cvw, ci, c, thdif, diffu, hydro, cap);
   f.dew = 0;
   if (a.qvatm >= qsg) f.dew = a.qkms * (a.qvatm - qsg);
-  const real wetcan = c_min(real(0.25), libm::pow(c_max(real(0.), (cst / sat)), cn));
+  const real wetcan = c_min(real(0.25), libm::pow(c_max((cst / sat), real(0.)), cn));
   const real drycan = real(1.) - wetcan;
   real transum;
   transf(g.nroot, soiliqw, a.tabs, lai, gswin, sp.qmin, sp.ref, sp.wilt, g.zshalf, pc, iland, tb, tranf, transum, nzs);
@@ -604,7 +604,7 @@ CPPWRF_HD inline void soil(const Geo& g, const Atm& a, const Consts& c, const Ru
   } else {
     f.edir1 = -soilres * (real(1.) - vegfrac) * a.qkms * ras * (a.qvatm - qvg);
     f.ec1 = q1 * wetcan * vegfrac;
-    cst = c_max(real(0.), cst - f.ec1 * delt);
+    cst = c_max(cst - f.ec1 * delt, real(0.));
     if (a.myj) f.eeta = -soilres * a.qkms * ras * (a.qvatm / (real(1.) + a.qvatm) - qvg / (real(1.) + qvg)) * real(1.e3);
     else f.eeta = (f.edir1 + f.ec1 + f.ett1) * real(1.e3);
     f.qfx = c.lv * f.eeta;
@@ -892,7 +892,7 @@ CPPWRF_HD inline void snowtemp(const Geo& g, const Atm& a, const RucTables& tb, 
     if (sat) {  // label 90
       qvg = qs1;
       qsg = qs1;
-      qcg = c_max(real(0.), q1 - qs1);
+      qcg = c_max(q1 - qs1, real(0.));
     }
     soilt = ts1;
     if (nmelt == 1 && snowfrac == real(1.) && snwe > real(0.) && soilt > real(273.15))
@@ -965,7 +965,7 @@ CPPWRF_HD inline void snowtemp(const Geo& g, const Atm& a, const RucTables& tb, 
       x = (r21 + d9sn * r22sn) * (soiltfrac - tn) + xlvm * r210 * (qvg - qgold);
       snoh = rnet - qfx - hfx - soh - x + rhonewcsn * newsnow / delt * (c_min(real(273.15), a.tabs) - soiltfrac) +
              rainf * cvw * prcpms * (c_max(real(273.15), a.tabs) - soiltfrac);
-      snoh = c_max(real(0.), snoh);
+      snoh = c_max(snoh, real(0.));
       smelt = snoh / xlmelt * real(1.e-3);
       bool skip88 = false;
       if (epot > real(0.) && snwepr <= epot * ras * delt) {
@@ -975,10 +975,10 @@ CPPWRF_HD inline void snowtemp(const Geo& g, const Atm& a, const RucTables& tb, 
         skip88 = true;
       }
       if (!skip88) {
-        smelt = c_max(real(0.), smelt);
+        smelt = c_max(smelt, real(0.));
         if ((rhosn < real(350.) || (newsnow > real(0.) && rhonewsn < real(450.))) && soilt < real(283.))
           smelt = c_min(smelt, delt / real(60.) * real(5.6e-8) * meltfactor * c_max(real(1.), (soilt - real(273.15))));
-        const real rr = c_max(real(0.), snwepr / delt - beta * epot * ras);
+        const real rr = c_max(snwepr / delt - beta * epot * ras, real(0.));
         if (smelt > rr) {
           smelt = c_min(smelt, rr);
           snwe = 0;
@@ -991,13 +991,13 @@ CPPWRF_HD inline void snowtemp(const Geo& g, const Atm& a, const RucTables& tb, 
         rsmfrac = c_min(real(0.18), (c_max(real(0.08), snwepr / real(0.10) * real(0.13))));
         if (snhei > real(0.01) && rhosn < real(350.)) rsm = rsmfrac * smelt * delt;
         else rsm = 0;
-        if (rsm > real(0.)) smelt = c_max(real(0.), smelt - rsm / delt);
+        if (rsm > real(0.)) smelt = c_max(smelt - rsm / delt, real(0.));
       }
-      if (snwe > real(0.)) snwe = c_max(real(0.), (snwepr - (smelt + beta * epot * ras) * delt));
+      if (snwe > real(0.)) snwe = c_max((snwepr - (smelt + beta * epot * ras) * delt), real(0.));
     } else {
       if (snhei != real(0.) && beta == real(1.)) {
         epot = -a.qkms * (a.qvatm - qsg);
-        snwe = c_max(real(0.), (snwepr - beta * epot * ras * delt));
+        snwe = c_max((snwepr - beta * epot * ras * delt), real(0.));
       } else {
         snwe = 0;
       }
@@ -1031,13 +1031,13 @@ CPPWRF_HD inline void snowtemp(const Geo& g, const Atm& a, const RucTables& tb, 
     const real hsn = snhei > deltsn + snth ? snhei - deltsn : snhei;
     soiltfrac = snowfrac * real(273.15) + (real(1.) - snowfrac) * tso[1];
     snohg = (tso[1] - soiltfrac) * (cap[1] * zshalf[2] + rhocsn * real(0.5) * hsn) / delt;
-    snohg = c_max(real(0.), snohg);
+    snohg = c_max(snohg, real(0.));
     smeltg = snohg / xlmelt * real(1.e-3);
     if ((rhosn < real(350.) || (newsnow > real(0.) && rhonewsn < real(450.))) && soilt < real(283.))
       smeltg = c_min(smeltg, real(5.8e-9));
     const real rr = snwe / delt;
     smeltg = c_min(smeltg, rr);
-    snwe = c_max(real(0.), snwe - smeltg * delt);
+    snwe = c_max(snwe - smeltg * delt, real(0.));
     snhei = snwe * real(1.e3) / rhosn;
     smelt = smelt + smeltg;
     if (snhei > real(0.)) tso[1] = soiltfrac;
@@ -1107,7 +1107,7 @@ CPPWRF_HD inline void snowsoil(const Geo& g, const Atm& a, const Consts& c, cons
     beta = snwepr / c_max(real(1.e-8), epdt);
     snwe = 0;
   }
-  const real wetcan = c_min(real(0.25), libm::pow(c_max(real(0.), (cst / sat)), cn));
+  const real wetcan = c_min(real(0.25), libm::pow(c_max((cst / sat), real(0.)), cn));
   const real drycan = real(1.) - wetcan;
   real transum;
   transf(g.nroot, soiliqw, a.tabs, lai, gswin, sp.qmin, sp.ref, sp.wilt, g.zshalf, pc, iland, tb, tranf, transum, nzs);
@@ -1166,7 +1166,7 @@ CPPWRF_HD inline void snowsoil(const Geo& g, const Atm& a, const Consts& c, cons
   } else {
     f.edir1 = q1 * umveg * beta;
     f.ec1 = q1 * wetcan * vegfrac;
-    cst = c_max(real(0.), cst - f.ec1 * delt);
+    cst = c_max(cst - f.ec1 * delt, real(0.));
     if (a.myj) f.eeta = -(a.qkms * ras * (a.qvatm / (real(1.) + a.qvatm) - qsg / (real(1.) + qsg)) * real(1.e3)) * beta;
     else f.eeta = (f.edir1 + f.ec1 + f.ett1) * real(1.e3);
     f.qfx = xlvm * f.eeta;
@@ -1339,10 +1339,10 @@ CPPWRF_HD inline void snowseaice(const Geo& g, const Atm& a, const Consts& c, co
       x = (r21 + d9sn * r22sn) * (soiltfrac - tnold) + xlvm * r210 * (qsg - qgold);
       snoh = rnet + qfx + hfx + rhonewcsn * newsnow / delt * (c_min(real(273.15), a.tabs) - soiltfrac) - soh - x +
              rainf * cvw * prcpms * (c_max(real(273.15), a.tabs) - soiltfrac);
-      snoh = c_max(real(0.), snoh);
+      snoh = c_max(snoh, real(0.));
       smelt = snoh / xlmelt * real(1.e-3);
       smelt = c_min(smelt, snwepr / delt - beta * epot * ras);
-      smelt = c_max(real(0.), smelt);
+      smelt = c_max(smelt, real(0.));
       smelt = c_min(smelt, real(5.6e-8) * meltfactor * c_max(real(1.), (soilt - real(273.15))));
       const real rr = snwepr / delt - beta * epot * ras;
       smelt = c_min(smelt, rr);
@@ -1351,13 +1351,13 @@ CPPWRF_HD inline void snowseaice(const Geo& g, const Atm& a, const Consts& c, co
       rsmfrac = c_min(real(0.18), (c_max(real(0.08), snwepr / real(0.10) * real(0.13))));
       if (snhei > real(0.01)) rsm = rsmfrac * smelt * delt;
       else rsm = 0;
-      smelt = c_max(real(0.), smelt - rsm / delt);
-      snwe = c_max(real(0.), (snwepr - (smelt + beta * epot * ras) * delt));
+      smelt = c_max(smelt - rsm / delt, real(0.));
+      snwe = c_max((snwepr - (smelt + beta * epot * ras) * delt), real(0.));
       soilt = soiltfrac;
     } else {
       if (snhei != real(0.)) {
         epot = -a.qkms * (a.qvatm - qsg);
-        snwe = c_max(real(0.), (snwepr - beta * epot * ras * delt));
+        snwe = c_max((snwepr - beta * epot * ras * delt), real(0.));
       }
     }
   }
@@ -1434,7 +1434,7 @@ CPPWRF_HD inline void soilvegin(const RucTables& tb, real shdmin, real shdmax, i
   iforest = tb.ifortbl[ivgtyp - 1];
   real factor;
   if ((shdmax - shdmin) < real(1)) factor = real(1.);
-  else factor = real(1.) - c_max(real(0.), c_min(real(1.), (vegfrac - shdmin) / c_max(real(1.), (shdmax - shdmin))));
+  else factor = real(1.) - c_max(c_min(real(1.), (vegfrac - shdmin) / c_max(real(1.), (shdmax - shdmin))), real(0.));
   const int k = ivgtyp;
   real deltalai = 0;
   const int ifk = tb.ifortbl[k - 1];
@@ -1527,7 +1527,7 @@ CPPWRF_HD inline void sfctmp(const Geo& g, const Atm& a, const Consts& c, const 
   }
   if (p.snhei > real(0.0081) * real(1.e3) / p.rhosn) {
     const real bsn = delt / real(3600.) * c.c1sn *
-                     libm::exp(real(0.08) * c_min(real(0.), p.tsnav) - c.c2sn * p.rhosn * real(1.e-3));
+                     libm::exp(real(0.08) * c_min(p.tsnav, real(0.)) - c.c2sn * p.rhosn * real(1.e-3));
     if (!(bsn * p.snwe * real(100.) < real(1.e-4))) {
       const real xsn = p.rhosn * (libm::exp(bsn * p.snwe * real(100.)) - real(1.)) / (bsn * p.snwe * real(100.));
       p.rhosn = c_min(c_max(real(58.8), xsn), real(500.));
@@ -1568,7 +1568,7 @@ CPPWRF_HD inline void sfctmp(const Geo& g, const Atm& a, const Consts& c, const 
     infwater = p.prcpms;
   }
   if (newsn > real(0.)) {
-    p.snwe = c_max(real(0.), p.snwe + newsn - intersn);
+    p.snwe = c_max(p.snwe + newsn - intersn, real(0.));
     if (drip > real(0.)) {
       if (snow_mosaic == real(1.)) {
         dripliq = drip * intwratio;
@@ -1929,25 +1929,25 @@ CPPWRF_HD inline void lsmruc_point(const LsmConfig& cf, const RucTables& tb, con
     const real prcpncfr = in.rainncv * in.frzfrac;
     real prcpculiq, prcpcufr;
     if (in.frzfrac > real(0.) && tabs < real(273.)) {
-      prcpculiq = c_max(real(0.), (in.rainbl - in.rainncv) * (real(1.) - in.frzfrac));
-      prcpcufr = c_max(real(0.), (in.rainbl - in.rainncv) * in.frzfrac);
+      prcpculiq = c_max((in.rainbl - in.rainncv) * (real(1.) - in.frzfrac), real(0.));
+      prcpcufr = c_max((in.rainbl - in.rainncv) * in.frzfrac, real(0.));
     } else {
       if (tabs < real(273.)) {
-        prcpcufr = c_max(real(0.), (in.rainbl - in.rainncv));
+        prcpcufr = c_max((in.rainbl - in.rainncv), real(0.));
         prcpculiq = 0;
       } else {
         prcpcufr = 0;
-        prcpculiq = c_max(real(0.), (in.rainbl - in.rainncv));
+        prcpculiq = c_max((in.rainbl - in.rainncv), real(0.));
       }
     }
     prcpms = (prcpncliq + prcpculiq) / dt * real(1.e-3);
     newsnms = (prcpncfr + prcpcufr) / dt * real(1.e-3);
     const real graupamt = in.graupelncv;
     if ((prcpncfr + prcpcufr) > real(0.)) {
-      snowrat = c_min(real(1.), c_max(real(0.), in.snowncv / (prcpncfr + prcpcufr)));
-      grauprat = c_min(real(1.), c_max(real(0.), graupamt / (prcpncfr + prcpcufr)));
-      icerat = c_min(real(1.), c_max(real(0.), (prcpncfr - in.snowncv - graupamt) / (prcpncfr + prcpcufr)));
-      curat = c_min(real(1.), c_max(real(0.), (prcpcufr / (prcpncfr + prcpcufr))));
+      snowrat = c_min(real(1.), c_max(in.snowncv / (prcpncfr + prcpcufr), real(0.)));
+      grauprat = c_min(real(1.), c_max(graupamt / (prcpncfr + prcpcufr), real(0.)));
+      icerat = c_min(real(1.), c_max((prcpncfr - in.snowncv - graupamt) / (prcpncfr + prcpcufr), real(0.)));
+      curat = c_min(real(1.), c_max((prcpcufr / (prcpncfr + prcpcufr)), real(0.)));
     }
   } else {
     if (tabs <= real(273.15)) {
@@ -2062,9 +2062,9 @@ CPPWRF_HD inline void lsmruc_point(const LsmConfig& cf, const RucTables& tb, con
   }
   (void)isoil;
   for (int k = 1; k <= nzs; ++k) {
-    p.soilm1d[k] = c_min(c_max(real(0.), st.soilmois[k] - sp.qmin), sp.dqm);
+    p.soilm1d[k] = c_min(c_max(st.soilmois[k] - sp.qmin, real(0.)), sp.dqm);
     p.ts1d[k] = st.tso[k];
-    p.soiliqw[k] = c_min(c_max(real(0.), st.sh2o[k] - sp.qmin), p.soilm1d[k]);
+    p.soiliqw[k] = c_min(c_max(st.sh2o[k] - sp.qmin, real(0.)), p.soilm1d[k]);
     p.soilice[k] = (p.soilm1d[k] - p.soiliqw[k]) / real(0.9);
   }
   for (int k = 1; k <= nzs; ++k) {
@@ -2206,7 +2206,7 @@ CPPWRF_HD inline void ruclsminit_point(const RucTables& tb, int nzs, int ivgtyp,
       if (tln < real(0.)) {
         real soiliqw = (dqm + qmin) *
                        libm::pow(xlmelt * (tslb[l] - real(273.15)) / tslb[l] / real(9.81) / psis, real(-1.) / bclh);
-        soiliqw = c_max(real(0.), soiliqw);
+        soiliqw = c_max(soiliqw, real(0.));
         soiliqw = c_min(soiliqw, smois[l]);
         sh2o[l] = soiliqw;
         smfr3d[l] = (smois[l] - soiliqw) / riw;

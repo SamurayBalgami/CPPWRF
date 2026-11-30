@@ -681,7 +681,7 @@ struct P3Kernel {
                     (xlf + C.cpw * (T - Real(273.15)))) *
                    NI;
           qwgrth = c_max(qwgrth, Real(0.));
-          dum = c_max(Real(0.), (qccol + qrcol) - qwgrth);
+          dum = c_max((qccol + qrcol) - qwgrth, Real(0.));
           if (dum >= Real(1.e-10)) {
             nrshdr = nrshdr + dum * Real(1.923e+6);
             if ((qccol + qrcol) >= Real(1.e-10)) {
@@ -827,9 +827,9 @@ struct P3Kernel {
       if (T < Real(258.15) && supi_cld >= Real(0.05)) {
         dum = Real(0.005) * libm::exp(Real(0.304) * (Real(273.15) - T)) * Real(1000.) * inv_rho[k];  // Cooper (1986)
         dum = c_min(dum, Real(100.e3) * inv_rho[k]);
-        N_nuc = c_max(Real(0.), (dum - (Real(0) + NI)) * odt);
+        N_nuc = c_max((dum - (Real(0) + NI)) * odt, Real(0.));
         if (N_nuc >= Real(1.e-20)) {
-          Q_nuc = c_max(Real(0.), (dum - (Real(0) + NI)) * C.mi0 * odt);
+          Q_nuc = c_max((dum - (Real(0) + NI)) * C.mi0 * odt, Real(0.));
           qinuc = Q_nuc;
           ninuc = N_nuc;
         }
@@ -837,11 +837,11 @@ struct P3Kernel {
       // droplet activation
       if (!predict_nc && sup_cld > Real(1.e-6) && it > 1) {
         dum = C.nccnst * inv_rho[k] * C.cons7 - QC;
-        dum = c_max(Real(0.), dum);
+        dum = c_max(dum, Real(0.));
         dumqvs = qv_sat(C, T, P, 0);
         dqsdT = xxlv * dumqvs / (rv * T * T);
         ab = Real(1.) + dqsdT * xxlv * inv_cp;
-        dum = c_max(Real(0.), c_min(dum, (qv_cld[k] - dumqvs) / ab));
+        dum = c_max(c_min(dum, (qv_cld[k] - dumqvs) / ab), Real(0.));
         qcnuc = dum * odt;
       }
       if (predict_nc) {
@@ -857,7 +857,7 @@ struct P3Kernel {
           dum2 = C.nanew2 * Real(0.5) * (Real(1.) - derf(uu2));
           dum2 = c_min((C.nanew1 + C.nanew2), dum1 + dum2);
           dum2 = (dum2 - NC) * odt;
-          dum2 = c_max(Real(0.), dum2);
+          dum2 = c_max(dum2, Real(0.));
           ncnuc = dum2;
           if (it <= 1) qcnuc = Real(0.);
           else qcnuc = ncnuc * C.cons7;
@@ -870,7 +870,7 @@ struct P3Kernel {
         dumqvs = qv_sat(C, dumt, P, 0);
         const Real dums = dumqv - dumqvs;
         qccon = dums / (Real(1.) + xxlv * xxlv * dumqvs / (cp * rv * (dumt * dumt))) * odt;
-        qccon = c_max(Real(0.), qccon);
+        qccon = c_max(qccon, Real(0.));
         if (qccon <= Real(1.e-7)) qccon = Real(0.);
       }
       // autoconversion (iparam = 3: Khairoutdinov and Kogan 2000)
@@ -911,14 +911,14 @@ struct P3Kernel {
         ncnuc = Real(0.);
       } else {
         if (tmp1 > Real(0.) && tmp1 > qcon_satadj) {
-          ratio = c_max(Real(0.), qcon_satadj) / tmp1;
+          ratio = c_max(qcon_satadj, Real(0.)) / tmp1;
           ratio = c_min(Real(1.), ratio);
           qccon = qccon * ratio;
           qrcon = qrcon * ratio;
           qcnuc = qcnuc * ratio;
           ncnuc = ncnuc * ratio;
         } else if (qcevp + qrevp > Real(0.)) {
-          ratio = c_max(Real(0.), -qcon_satadj) / (qcevp + qrevp);
+          ratio = c_max(-qcon_satadj, Real(0.)) / (qcevp + qrevp);
           ratio = c_min(Real(1.), ratio);
           qcevp = qcevp * ratio;
           qrevp = qrevp * ratio;
@@ -938,14 +938,14 @@ struct P3Kernel {
         ninuc = Real(0.);
       } else {
         if (tmp1 > Real(0.) && tmp1 > qdep_satadj) {
-          ratio = c_max(Real(0.), qdep_satadj) / tmp1;
+          ratio = c_max(qdep_satadj, Real(0.)) / tmp1;
           ratio = c_min(Real(1.), ratio);
           qidep = qidep * ratio;
           qinuc = qinuc * ratio;
           ninuc = ninuc * ratio;
         }
         dum = c_max(qisub, Real(1.e-20));
-        qisub = qisub * c_min(Real(1.), c_max(Real(0.), -qdep_satadj) / c_max(Real(0) + qisub, Real(1.e-20)));
+        qisub = qisub * c_min(Real(1.), c_max(-qdep_satadj, Real(0.)) / c_max(Real(0) + qisub, Real(1.e-20)));
         nisub = nisub * c_min(Real(1.), qisub / dum);
       }
       // cloud
@@ -1080,7 +1080,7 @@ struct P3Kernel {
       } else {
         log_hydrometeorsPresent = true;
       }
-      QV = c_max(Real(0.), QV);
+      QV = c_max(QV, Real(0.));
       impose_max_total_ni(C, NI, inv_rho[k]);
       (void)ssat_r;
     }
