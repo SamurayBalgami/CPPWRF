@@ -1319,8 +1319,8 @@ nothing here: 1 x 2 9.70 s with graphs, 9.73 / 9.48 s with `CPPWRF_GRAPHS=0`; 2 
 with). The segments between exchanges and fatal checks hold about 10 launches (2245 graph launches in 30 steps of
 one rank) and the RTX 2060 runs this domain's kernels long enough for their launches to hide; graphs should matter
 on small patches of a fast GPU, which has not been measured. Several ranks on one GPU are not the target layout (two
-GPUs: Kaggle, docs/MPI.md section 6; the G4 proof): the timing of one rank per GPU, with and without a GPU-aware MPI,
-is still to be done.
+GPUs: Kaggle, docs/MPI.md section 6; the G4 proof): one rank per GPU without a GPU-aware MPI is timed in docs/MPI.md
+section 6.2 (two T4: 1.6 - 2.0x one T4); with a GPU-aware MPI it is still to be done.
 
 ## Halo exchanges overlapped with the acoustic steps; fewer exchanges (OVL1; measured on the workstation only)
 

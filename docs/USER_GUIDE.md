@@ -67,7 +67,7 @@ updates, branches, constants and defaults. Every result is checked against WRF i
   WRF runs, continuing a WRF run).
 
 Every WRF option is either ported identically or rejected with an error. All verified MPI layouts ran on a single
-node, including CUDA FP64 on two GPUs. See [MPI.md](MPI.md). The missing features include moving nests in decomposed runs, `ndown.exe`,
+node, including CUDA FP64 and FP32 identity on two GPUs. See [MPI.md](MPI.md). The missing features include moving nests in decomposed runs, `ndown.exe`,
 I/O forms other than NetCDF, and the schemes listed under [Rejected Options and Why](#rejected-options-and-why).
 
 The design (one source for CPU and GPU kernels, the physics driver, the nests) is described in
