@@ -225,8 +225,8 @@ struct SnWeights {
 };
 CPPWRF_HD inline real sn_ramp(int kw, int k0, int dk) {  // max(min(float(k-k0) / float(dk), 1.), 0.)
   real x = real(kw - k0) / real(dk);
-  x = x < real(1.) ? x : real(1.);
-  return x > real(0.) ? x : real(0.);
+  x = CPPWRF_SEL_LT(x, real(1.));  // x < 1 ? x : 1 (the device's PTX min / max otherwise)
+  return CPPWRF_SEL_GT(x, real(0.));
 }
 
 // RUNDGDTEN / RVNDGDTEN / RTHNDGDTEN / RPHNDGDTEN / RQVNDGDTEN = g * wpbl * wzfac * tfac * dif (wzfac = 1.0), per

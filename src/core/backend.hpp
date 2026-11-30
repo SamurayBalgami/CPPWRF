@@ -122,25 +122,81 @@ CPPWRF_HD inline long lround_x86(float x) {
 }
 // a < b ? a : b and a > b ? a : b: the comparison and the selection as written, the value the CPU build's minsd /
 // maxsd (or compare and blend) gives, on the host and the device alike: b when a == b (+0.0 against -0.0) and when
-// either operand is a NaN. On the CUDA device the C++ conditional is not kept as written: nvcc folds a comparison
-// with a constant into PTX min / max (nvcc 12.4 and 13.0, -O3 --fmad=false: `x < 0.0 ? x : 0.0` is
-// `min.f64 %fd2, %fd1, 0d0000000000000000`, std::min(0.0, x) likewise), and min / max order -0.0 below +0.0 and
-// return the non-NaN operand: c_min(-0.0, 0.0) would be -0.0 on the device and +0.0 on the CPU. There the selection
-// is written in PTX (setp + selp), which nvcc and ptxas leave as it is (FSETP / DSETP + FSEL in SASS, no FMNMX /
-// DSETP.MIN). Other types and the host: the conditional itself (the host's code unchanged).
-// tests/unit/test_device_minmax.cpp checks them on +-0, NaN and ordinary operands.
+// either operand is a NaN, the selected operand's bits unchanged (a NaN's sign and payload included). On the CUDA
+// device the C++ conditional is not kept as written: nvcc folds a comparison with a constant into PTX min / max
+// (nvcc 12.4 and 13.0, -O3 --fmad=false: `x < 0.0 ? x : 0.0` is `min.f64 %fd2, %fd1, 0d0000000000000000`,
+// std::min(0.0, x) likewise), and min / max order -0.0 below +0.0 and return the non-NaN operand: c_min(-0.0, 0.0)
+// would be -0.0 on the device and +0.0 on the CPU. A floating-point setp + selp in PTX is not safe either: ptxas
+// (13.0 and 13.1, sm_89 and sm_120) folds `setp.lt.f32 p, 0, x; selp.f32 r, 0, x, p` into FMNMX.NAN RZ, x, which
+// returns the canonical NaN 0x7fffffff for a NaN x where x86 returns x itself. So the device compares and selects
+// in the integer domain, in inline PTX (no floating-point instruction that nvcc or ptxas could turn into a min /
+// max): each operand's bits become a signed key, its magnitude with the sign applied (+0.0 and -0.0 both 0, the
+// order of the non-NaN values kept, subnormals included), a NaN (magnitude above infinity's) makes the comparison
+// false, and selp.b32 / selp.b64 picks the operand's bits. Other types and the host: the conditional itself (the
+// host's code unchanged). tests/unit/test_device_minmax.cpp checks them bit for bit (NaN sign and payload included)
+// on +-0, subnormals, infinities, NaNs and ordinary operands, with variables and with constants in the call.
 namespace cppwrf {
+#if defined(__CUDA_ARCH__)
+namespace detail {
+// CPPWRF_SEL_BITS32 / 64(cmp): a cmp b (lt or gt; false when either is a NaN) ? a : b on the operands' bits
+#define CPPWRF_SEL_BITS32(cmp)                                                                                     \
+  "{\n\t.reg .b32 ma, mb, sa, sb;\n\t.reg .pred p, na, nb;\n\t"                                                \
+  "and.b32 ma, %1, 0x7fffffff;\n\tand.b32 mb, %2, 0x7fffffff;\n\t"                                               \
+  "setp.gt.u32 na, ma, 0x7f800000;\n\tsetp.gt.u32 nb, mb, 0x7f800000;\n\t"                                       \
+  "shr.s32 sa, %1, 31;\n\tshr.s32 sb, %2, 31;\n\t"                                                              \
+  "xor.b32 ma, ma, sa;\n\tsub.s32 ma, ma, sa;\n\txor.b32 mb, mb, sb;\n\tsub.s32 mb, mb, sb;\n\t"               \
+  "or.pred na, na, nb;\n\tsetp." cmp ".and.s32 p, ma, mb, !na;\n\tselp.b32 %0, %1, %2, p;\n\t}"
+#define CPPWRF_SEL_BITS64(cmp)                                                                                     \
+  "{\n\t.reg .b64 ma, mb, sa, sb;\n\t.reg .pred p, na, nb;\n\t"                                                \
+  "and.b64 ma, %1, 0x7fffffffffffffff;\n\tand.b64 mb, %2, 0x7fffffffffffffff;\n\t"                               \
+  "setp.gt.u64 na, ma, 0x7ff0000000000000;\n\tsetp.gt.u64 nb, mb, 0x7ff0000000000000;\n\t"                       \
+  "shr.s64 sa, %1, 63;\n\tshr.s64 sb, %2, 63;\n\t"                                                              \
+  "xor.b64 ma, ma, sa;\n\tsub.s64 ma, ma, sa;\n\txor.b64 mb, mb, sb;\n\tsub.s64 mb, mb, sb;\n\t"               \
+  "or.pred na, na, nb;\n\tsetp." cmp ".and.s64 p, ma, mb, !na;\n\tselp.b64 %0, %1, %2, p;\n\t}"
+// op: 0 a > b, 1 a < b, 2 a >= b, 3 a <= b (false when either is a NaN); the result is a's bits when it holds, else b's
+template <int op>
+__device__ inline unsigned sel_bits(unsigned a, unsigned b) {
+  unsigned r;
+  if constexpr (op == 0)
+    asm(CPPWRF_SEL_BITS32("gt") : "=r"(r) : "r"(a), "r"(b));
+  else if constexpr (op == 1)
+    asm(CPPWRF_SEL_BITS32("lt") : "=r"(r) : "r"(a), "r"(b));
+  else if constexpr (op == 2)
+    asm(CPPWRF_SEL_BITS32("ge") : "=r"(r) : "r"(a), "r"(b));
+  else
+    asm(CPPWRF_SEL_BITS32("le") : "=r"(r) : "r"(a), "r"(b));
+  return r;
+}
+template <int op>
+__device__ inline unsigned long long sel_bits(unsigned long long a, unsigned long long b) {
+  unsigned long long r;
+  if constexpr (op == 0)
+    asm(CPPWRF_SEL_BITS64("gt") : "=l"(r) : "l"(a), "l"(b));
+  else if constexpr (op == 1)
+    asm(CPPWRF_SEL_BITS64("lt") : "=l"(r) : "l"(a), "l"(b));
+  else if constexpr (op == 2)
+    asm(CPPWRF_SEL_BITS64("ge") : "=l"(r) : "l"(a), "l"(b));
+  else
+    asm(CPPWRF_SEL_BITS64("le") : "=l"(r) : "l"(a), "l"(b));
+  return r;
+}
+#undef CPPWRF_SEL_BITS32
+#undef CPPWRF_SEL_BITS64
+template <int op, class T>
+__device__ inline T sel_fp(T a, T b) {
+  if constexpr (std::is_same_v<T, double>)
+    return __longlong_as_double(static_cast<long long>(sel_bits<op>(
+        static_cast<unsigned long long>(__double_as_longlong(a)), static_cast<unsigned long long>(__double_as_longlong(b)))));
+  else
+    return __uint_as_float(sel_bits<op>(__float_as_uint(a), __float_as_uint(b)));
+}
+}  // namespace detail
+#endif
 template <class T>
 CPPWRF_HD inline T sel_lt(T a, T b) {
 #if defined(__CUDA_ARCH__)
-  if constexpr (std::is_same_v<T, double>) {
-    double r;
-    asm("{\n\t.reg .pred p;\n\tsetp.lt.f64 p, %1, %2;\n\tselp.f64 %0, %1, %2, p;\n\t}" : "=d"(r) : "d"(a), "d"(b));
-    return r;
-  } else if constexpr (std::is_same_v<T, float>) {
-    float r;
-    asm("{\n\t.reg .pred p;\n\tsetp.lt.f32 p, %1, %2;\n\tselp.f32 %0, %1, %2, p;\n\t}" : "=f"(r) : "f"(a), "f"(b));
-    return r;
+  if constexpr (std::is_same_v<T, double> || std::is_same_v<T, float>) {
+    return detail::sel_fp<1>(a, b);
   } else {
     return (a < b) ? a : b;
   }
@@ -151,19 +207,39 @@ CPPWRF_HD inline T sel_lt(T a, T b) {
 template <class T>
 CPPWRF_HD inline T sel_gt(T a, T b) {
 #if defined(__CUDA_ARCH__)
-  if constexpr (std::is_same_v<T, double>) {
-    double r;
-    asm("{\n\t.reg .pred p;\n\tsetp.gt.f64 p, %1, %2;\n\tselp.f64 %0, %1, %2, p;\n\t}" : "=d"(r) : "d"(a), "d"(b));
-    return r;
-  } else if constexpr (std::is_same_v<T, float>) {
-    float r;
-    asm("{\n\t.reg .pred p;\n\tsetp.gt.f32 p, %1, %2;\n\tselp.f32 %0, %1, %2, p;\n\t}" : "=f"(r) : "f"(a), "f"(b));
-    return r;
+  if constexpr (std::is_same_v<T, double> || std::is_same_v<T, float>) {
+    return detail::sel_fp<0>(a, b);
   } else {
     return (a > b) ? a : b;
   }
 #else
   return (a > b) ? a : b;
+#endif
+}
+// a >= b ? a : b and a <= b ? a : b, as sel_lt / sel_gt (b when either is a NaN): a branch such as
+// `if (x <= 0) x = 0;` is x = sel_ge(0, x) (a NaN x passes through, -0 becomes +0)
+template <class T>
+CPPWRF_HD inline T sel_ge(T a, T b) {
+#if defined(__CUDA_ARCH__)
+  if constexpr (std::is_same_v<T, double> || std::is_same_v<T, float>) {
+    return detail::sel_fp<2>(a, b);
+  } else {
+    return (a >= b) ? a : b;
+  }
+#else
+  return (a >= b) ? a : b;
+#endif
+}
+template <class T>
+CPPWRF_HD inline T sel_le(T a, T b) {
+#if defined(__CUDA_ARCH__)
+  if constexpr (std::is_same_v<T, double> || std::is_same_v<T, float>) {
+    return detail::sel_fp<3>(a, b);
+  } else {
+    return (a <= b) ? a : b;
+  }
+#else
+  return (a <= b) ? a : b;
 #endif
 }
 // c ? a : b with the selection in PTX on the CUDA device (a branch such as `if (x < 0) { e = x; x = 0; }` that nvcc

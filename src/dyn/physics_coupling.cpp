@@ -91,8 +91,8 @@ struct KFinish {
   CPPWRF_HD void operator()(int i, int j, int k) const {
     const real th = th_phy(i, j, k), th_old = hd(i, j, k), q = qv(i, j, k), q_old = qvd(i, j, k);
     real mpten = th - th_old;
-    mpten = mpten < lim * dt ? mpten : lim * dt;   // min(mp_tend_lim*dt, mpten)
-    mpten = mpten > -lim * dt ? mpten : -lim * dt; // max(-mp_tend_lim*dt, mpten)
+    mpten = CPPWRF_SEL_LT(mpten, lim * dt);   // min(mp_tend_lim*dt, mpten)
+    mpten = CPPWRF_SEL_GT(mpten, -lim * dt);  // max(-mp_tend_lim*dt, mpten)
     const real qvten = q - q_old;
     t(i, j, k) = th_old * (real(1) + RVRD * q_old) + mpten * (real(1) + RVRD * q) + RVRD * qvten * th - T0;
     hd(i, j, k) = (mpten * (real(1) + RVRD * q) + RVRD * qvten * th) / dt;
