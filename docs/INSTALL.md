@@ -36,7 +36,7 @@ Ubuntu 24.04 has the same packages (including GCC 14 in `universe`). To use GCC 
 
 What CPPWRF needs:
 
-- **A C compiler and a C++20 compiler.** The proofs use g++ 14.2. g++ 11 to 14 are known to work. CPPWRF's arithmetic must match
+- **A C compiler and a C++20 compiler.** The verified builds use g++ 14.2. g++ 11 to 14 are known to work. CPPWRF's arithmetic must match
   gfortran's, so use GNU compilers; clang is not tested.
 - **CMake 3.24 or later**, and **OpenMP** (it comes with g++).
 - **NetCDF-C, zlib and HDF5 C development headers.** Parallel NetCDF-4 compression uses the HDF5 C headers.
@@ -221,7 +221,7 @@ cd case && apptainer run --nv ../cppwrf-cuda.sif --mode gpu-fp64
 
 - The CUDA images build both GPU precisions and the CPU build. `CUDA_ARCHS` (a build argument) chooses the
   architectures.
-- The CUDA image is Ubuntu 24.04 (glibc 2.39). The proofs of bit identity ran on Debian 13 (glibc 2.41), and the host
+- The CUDA image is Ubuntu 24.04 (glibc 2.39). The WRF references for bit identity were made on Debian 13 (glibc 2.41), and the host
   code of the FP64 builds calls glibc's libm. In that image, check `gpu-fp64` against `cpu-fp64` with `cppwrf-compare`
   before relying on bit identity with WRF. The FP32 builds carry glibc 2.41's float functions (x86-64) and their FP32
   results do not depend on the image's libm.

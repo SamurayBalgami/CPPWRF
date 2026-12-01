@@ -33,21 +33,26 @@ wrf-python `uvmet10` için projeksiyonun koni formülünü kullanır, ikisi en �
 ## Alanlar
 
 Yüzey ve kolon: T2 (K, °C), TD2, RH2, yere göre (doğu/kuzey) döndürülmüş 10 m rüzgâr (U10, V10, hız, yön),
-çıktı aralığındaki en büyük 10 m rüzgâr (GUST10, `WSPD10MAX` varsa), MSLP, PSFC, başlangıçtan beri ve son saatlerdeki
-yağış (toplam, konvektif, ızgara ölçekli; kova sayaçları dahil), kar, graupel, yağış türü, kar derinliği, düşük /
-orta / yüksek / toplam bulutluluk, yağışabilir su, CAPE / CIN (yüzey, karışık tabaka, en kararsız parsel), LCL,
+çıktı aralığındaki en büyük 10 m rüzgâr (GUST10, `WSPD10MAX` varsa), MSLP, PSFC, HGT (arazi yüksekliği), başlangıçtan beri ve son saatlerdeki
+yağış (toplam, konvektif, ızgara ölçekli; kova sayaçları dahil), kar, graupel, yağış türü, kar derinliği (SNOWH), kar su eşdeğeri (SWE),
+düşük / orta / yüksek / toplam bulutluluk, yağışabilir su (PW), CAPE / CIN (yüzey, karışık tabaka, en kararsız parsel), LCL,
 LFC, 0-1 ve 0-3 km fırtınaya göreli helisite, 2-5 km yukarı akım helisitesi, donma seviyesi, en büyük yansıtıcılık,
-bulut tepesi sıcaklığı.
+bulut tepesi sıcaklığı. CIN, NetCDF'de pozitif (wrf-python'daki gibi), GRIB2'de negatif (WMO'nun işareti) yazılır;
+CAPE 100 J/kg'dan küçükse CIN, wrf-python'daki gibi eksik değerdir.
 
 Basınç seviyeleri (varsayılan 1000, 925, 850, 700, 500, 300, 250, 200 hPa): T, TD, RH, Q, GHT, U, V, W, omega,
-mutlak vortisite, yansıtıcılık. Yerden yükseklikler (varsayılan 80, 100, 120 m, rüzgâr türbini göbek yükseklikleri):
+mutlak vortisite, yansıtıcılık. Yerin altında kalan seviyeler (basınç yüzey basıncından büyükse) eksik değerdir;
+`options.extrapolate: true`, vinterp'in ekstrapolasyonunu (yerin altında RIP'in standart atmosferi) kullanır.
+Yerden yükseklikler (varsayılan 80, 100, 120 m, rüzgâr türbini göbek yükseklikleri):
 U, V, hız, yön (istenirse T, RH, P).
 
 Her alanın yöntemi, birimi ve GRIB2 kimliği [../POST.md](../POST.md)'deki tablolardadır.
 
 **Yağış türü** (CPPWRF'nin kuralı; wrf-python'da yok): aralıktaki toplam en az 0,1 mm ise, donmuş oran f = (kar +
 graupel + dolu) / ızgara ölçekli yağış. f >= 0,9: kar (5) ya da graupel ve dolu kardan fazlaysa graupel (9);
-0,1 < f < 0,9: karla karışık yağmur (7); aksi halde T2 < 0 °C ise donan yağmur (3), değilse yağmur (1).
+0,1 < f < 0,9: karla karışık yağmur (7); aksi halde T2 < 0 °C ise donan yağmur (3), değilse yağmur (1). 0,1 mm'den
+az yağış düşen yerlerde değer eksiktir. Kural yalnızca mikrofizik şemasının kendi yüzey birikimlerini kullanır, yani
+şemanın ayrımı kadar iyidir; konvektif yağış sıvı sayılır.
 
 **Görüş mesafesi** üretilmez: wrf-python'da bir görüş yordamı yoktur ve kullanılan formüller mikrofizik şemasına
 bağlıdır.
@@ -59,14 +64,22 @@ Her wrfout zamanı için bir dosya, örneğin `wrfpost_d01_2026-11-09_12:00:00.n
 - **NetCDF (CF-1.8):** iki boyutlu alanlar kendi adlarıyla, basınç seviyesindekiler `_P`, yükseklikteki alanlar
   `_Z` ekiyle (`T_P`, `U_Z`). `standard_name`, `units`, 2 boyutlu `lat` / `lon`, metre cinsinden projeksiyon
   koordinatları `x` / `y`, `grid_mapping` (Lambert, polar stereografik, Mercator ya da enlem-boylam; WRF'nin 6370
-  km'lik küresi), CF zamanı (`hours since` başlangıç, `forecast_reference_time`). IOOS CF denetleyicisi
+  km'lik küresi), CF zamanı (`hours since` başlangıç, `forecast_reference_time`, `forecast_period`; birikimlerde
+`cell_methods = "time: sum"`). Değerler float32 (`netcdf.dtype`) ve zlib düzey 4 ile sıkıştırılmış
+(`netcdf.compression`) olarak saklanır. IOOS CF denetleyicisi
   (`compliance-checker --test cf:1.8`) hatasız ve uyarısız geçer.
 - **GRIB2:** her alan ve seviye için bir mesaj; WMO Kod Tablosu 4.2 parametreleri ve Tablo 4.5 seviye türleri,
   birikimler ve en büyük rüzgâr için Şablon 4.8, ızgara Şablonları 3.30 / 3.20 / 3.10 / 3.0, alan başına ayarlanabilir
-  duyarlıklı basit paketleme (Şablon 5.0). Yirmi beş zamanlık bir Türkiye örnek koşusunun 3540 mesajının tamamı ecCodes ile
-  çözülmüş; parametre, seviye, zaman aralığı ve ızgara doğru, değerler NetCDF'tekilerle paketleme duyarlılığı
-  içinde aynı, ecCodes'un hesapladığı enlem / boylamlar XLAT / XLONG ile 2e-5 derece içinde çıkmıştır. xarray +
-  cfgrib dosyaları okur (`filter_by_keys` ile seviye türü seçerek).
+  duyarlıklı basit paketleme (Şablon 5.0). Bölüm 1'de merkez 255'tir (eksik; kendi merkezinizi `grib2.centre` ile
+  verin). ecCodes 2.44 ve cfgrib 0.9.15 ile yapılan denetimlerde (`tools/post/check_grib2.py`,
+  `tools/post/check_projections.py`) 25 zamanlık bir Türkiye örnek koşusunun 3540 mesajının tamamı ecCodes ile
+  çözülmüş; parametre, seviye, zaman aralığı ve ızgara doğru, değerler NetCDF'tekilerle paketleme duyarlılığı içinde
+  aynı, ecCodes'un hesapladığı enlem / boylamlar XLAT / XLONG ile 2e-5 derece içinde (her projeksiyonun sentetik
+  ızgaralarında 1e-6 derece içinde) çıkmıştır. xarray + cfgrib dosyaları okur (`filter_by_keys` ile seviye türü
+  seçerek). Başka yazılımların iki sınırı: merkez 255 ile ecCodes bazı WMO parametrelerini (SRH, UH, bileşik
+  yansıtıcılık gibi) WMO numaraları doğru olduğu hâlde `unknown` diye adlandırır; cfgrib ise SRH ve UH'yi (ikisi de
+  `heightAboveGroundLayer`, farklı katmanlar) tek bir veri kümesine koyamaz, bu yüzden onları `shortName` ile de
+  süzün.
 
 ## Ayar dosyası
 
@@ -110,3 +123,12 @@ bütün varsayılan alanlar, NetCDF ve GRIB2) tek süreçle 31-35 s (230 MB bell
 from cppwrf import post
 yazilanlar = post.process("kosu/wrfout_d01_*", config="post.yaml", output_dir="son", fmt="both", jobs=4)
 ```
+
+## Testler
+
+`python3 -m unittest discover -s python/tests -p "test_post_*.py"` (ctest `post_diagnostics`, `post_output`, etiket
+`unit`): bilinen çözümleri olan sentetik alanlarda tanılar (standart atmosfer kolonları, doymuş hava, düzgün
+rüzgâr kesmesi, karışık tabaka parseli için iyi karışmış bir tabaka, ...), GRIB2 kodlayıcısının kendi çözücüsüne
+karşı denetimi, projeksiyonlar, ayar dosyası ve sentetik wrfout dosyalarında iki biçimde bütün koşular.
+wrf-python, ecCodes ve CF denetleyicisiyle karşılaştırmalar `tools/post/` altındaki betiklerdir (bu paketleri
+gerektirir).

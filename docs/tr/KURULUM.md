@@ -25,25 +25,30 @@ kararlı adım ölçümünde hızlı kipten %2,1–%18,0 daha uzun sürer (özde
 
 ## Gerekli paketler
 
-Bit bit aynılık ispatları Debian 13 üzerinde yapıldı (gcc 14.2, glibc 2.41):
+WRF referans derlemeleri, yani bit bit özdeşliğin denetlendiği sistem, Debian 13'tür (gcc 14.2, glibc 2.41):
 
 ```bash
 sudo apt install build-essential gcc-14 g++-14 cmake libnetcdf-dev zlib1g-dev libhdf5-dev python3 python3-netcdf4 python3-numpy git
 ```
 
-Ubuntu 24.04'te de aynı paketler var (`g++-14` "universe" deposunda). Gerekenler şunlar:
+Ubuntu 24.04'te de aynı paketler vardır (GCC 14 `universe` deposundadır). GCC 14'ü kullanmak için ilk yapılandırmada
+`-DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14` verin. Gerekenler:
 
-- **C++20 derleyicisi.** İspatlarda g++ 14.2 kullanıldı; g++ 11-14 sorunsuz çalışıyor. CPPWRF'in aritmetiği
-  gfortran'ınkini birebir izlediği için GNU derleyicileri kullanın; clang denenmedi.
-- **CMake 3.24 ya da üstü.** OpenMP g++ ile birlikte gelir.
-- **NetCDF-C ve başlık dosyaları** (`libnetcdf-dev`).
-- **Python 3, `numpy` ve `netCDF4`:** araçlar için.
+- **Bir C ve bir C++20 derleyicisi.** Doğrulanmış derlemeler g++ 14.2 kullanır; g++ 11-14'ün çalıştığı bilinir.
+  CPPWRF'nin aritmetiği gfortran'ınkini birebir izlemelidir, bu yüzden GNU derleyicileri kullanın; clang denenmedi.
+- **CMake 3.24 ya da üstü** ve **OpenMP** (g++ ile gelir).
+- **NetCDF-C, zlib ve HDF5 C geliştirme başlıkları.** Paralel NetCDF-4 sıkıştırması HDF5 C başlıklarını kullanır.
+- **Python 3, `numpy` ve `netCDF4`:** araçlar için. Namelist çeviricisi yalnızca Python'un standart kitaplığını
+  kullanır.
 - **GPU derlemeleri için CUDA Toolkit 12.1 ya da üstü ve hesaplama yeteneği (compute capability) 7.0 (Volta) ya da
-  üstü bir NVIDIA GPU.** Toplu kernel başlatmaları 32 KB'a kadar kernel parametresi geçirir; daha eski araç takımları
-  ve GPU'lar (4 KB sınırı) bunu reddeder.
-  - Derleme CUDA 12.4, 13.0 ve 13.1 ile denendi.
-  - sm_120 (Blackwell) için CUDA 12.8 ya da üstü gerekir.
-  - nvcc'nin kabul etmediği yeni bir g++ varsa `-DCMAKE_CUDA_HOST_COMPILER=g++-13` verin.
+  üstü bir NVIDIA GPU.** CPPWRF'nin toplu GPU çekirdeği (kernel) başlatmaları 32 KB'a kadar parametre geçirir; daha
+  eski araç takımları ve GPU'lar (4 KB sınırı) bunu reddeder.
+  - CUDA derlemesinin tamamı CUDA 12.4, 13.0 ve 13.1 ile derlenir.
+  - Doğrulanmış CUDA yapılandırmaları sm_75 (Tesla T4), sm_80 (A100), sm_89 (L4) ve sm_120 (RTX PRO 6000 Blackwell)
+    üzerinde çalıştı.
+  - sm_120 için CUDA 12.8 ya da üstü gerekir.
+  - nvcc, ana makinedeki g++'yı kabul etmelidir: CUDA 12.4 en çok g++ 13'ü, CUDA 12.8 ve 13.x g++ 14'ü kabul eder.
+    Varsayılan g++ daha yeniyse uyumlu bir derleyiciyi `-DCMAKE_CUDA_HOST_COMPILER` ile seçin (ör. `g++-13`).
 
 ## Derleme
 
@@ -69,19 +74,37 @@ CUDA derlemesi uzun sürer ve iş başına birkaç GB bellek ister. Bellek azsa 
 
 | Seçenek | Varsayılan | Anlamı |
 |---|---|---|
-| `CMAKE_CUDA_ARCHITECTURES` | `native` | Hangi GPU'lar için derleneceği. Başka makinelerde çalışacaksa listeleyin, ör. `80;86;89;90;120`. |
+| `CPPWRF_ENABLE_CUDA` | nvcc bulunursa `ON` | CPU'da OpenMP yerine CUDA arka ucu (tek GPU). |
+| `CPPWRF_DOUBLE` | `OFF` | `ON`: FP64. `OFF`: FP32. |
+| `CMAKE_CUDA_ARCHITECTURES` | `native` | Hangi GPU'lar için derleneceği; `native`, derleme makinesinin GPU'sudur. Başka makinelerde çalışacaksa listeleyin, ör. `80;86;89;90;120`. |
 | `CPPWRF_NATIVE` | `ON` | `-march=native`. Başka işlemcilerde çalışacak ikili dosyalar için `OFF` verin; sonuçlar değişmez. |
-| `CPPWRF_PORTABLE_LIBMVEC` | `ON` | glibc'nin vektör `log` / `log10` işlevlerini her işlemcide Intel'deki gibi hesaplar. |
+| `CPPWRF_PORTABLE_LIBMVEC` | `ON` | glibc'nin vektör `log` / `log10` işlevlerini seçilen üreticinin (varsayılan Intel) hesapladığı gibi hesaplar (aşağıya bakın). |
+| `CPPWRF_LIBMVEC_VENDOR` | `intel` | `intel` ya da `amd`: taşınabilir vektör işlevlerinin hangi üreticinin sonuçlarını izleyeceği (aşağıya bakın). |
 | `CPPWRF_CUDA_GLIBC_MATH` | `ON` | FP64 GPU derlemesinde glibc'nin matematik işlevlerini GPU'da çalıştırır. |
 | `CPPWRF_CUDA_FP32_IDENTITY` | `ON` | Yalnız CUDA FP32 (`CPPWRF_CUDA_GLIBC_MATH=ON` gerekir): `ON` (varsayılan), CPU FP32 derlemesinin sonucunu GPU'da bit bit aynen verir ([FP32_IDENTITY.md](../FP32_IDENTITY.md)'deki vakalarda WRF real*4'ünkü). `OFF`: isteğe bağlı hızlı kip (FMA birleştirmesi, CUDA matematik kitaplığı; [FP32_ACCURACY.md](../FP32_ACCURACY.md)). İkisi de `gpu-fp32` adıyla kurulur. |
+| `CMAKE_INSTALL_PREFIX` | `/usr/local` | `cmake --install` komutunun dosyaları koyduğu yer. |
 
-Son üç seçenek neden var? WRF'nin sonucu, matematik işlevlerinin son bitine kadar nasıl yuvarlandığına bağlıdır:
+Son dört seçenek neden var? WRF'nin sonucu, matematik işlevlerinin son bitine kadar nasıl yuvarlandığına bağlıdır:
 
 - **`CPPWRF_PORTABLE_LIBMVEC`:** gfortran, vektörleştirdiği döngülerde glibc'nin libmvec kitaplığını çağırır.
-  libmvec'in `log` işlevi Intel'de ve AMD'de son bitte farklı sonuç verir. Başvuru WRF koşuları Intel'de yapıldı,
-  bu yüzden `ON`, AMD'de de Intel'deki sonucu üretir.
-- **`CPPWRF_CUDA_GLIBC_MATH`:** `ON`, glibc'nin matematik algoritmalarını GPU'ya taşır. Doğrulanmış FP64
-  karşılaştırmalarında bu ayar kullanılır. Ölçüm koşulları ve sonuçları [STATUS.md](../STATUS.md) dosyasında yer alır.
+  libmvec'in `log` ve `log10` işlevleri, son biti Intel ve AMD işlemcilerde farklı çıkan yaklaşık ters (reciprocal)
+  komutunu kullanır. Referans WRF koşuları Intel'de yapıldı. `ON` (varsayılan), bu iki işlevi her işlemcide
+  `CPPWRF_LIBMVEC_VENDOR` ile seçilen üreticideki (varsayılan Intel) gibi hesaplar; böylece doğrulanmış CPU vakaları
+  AMD işlemcilerde de Intel'de yapılmış referansları verir. `OFF`, CPU'nun FP64 `log` / `log10` işlevleri için
+  makinenin kendi libmvec'ini kullanır: o makinede derlenip çalıştırılan WRF ile uyuşur, ama Intel'de yapılmış
+  referanslarla uyuşmaz.
+- **`CPPWRF_LIBMVEC_VENDOR`** (`intel` varsayılan ya da `amd`): taşınabilir işlevlerin hangi üreticinin yaklaşık ters
+  sonuçlarını kullanacağını seçer; CPU'da ve GPU'da geçerlidir. AMD Zen 3, Zen 4 ve Zen 5 bir tabloyu, denenen Intel
+  kuşakları (Comet Lake, Emerald Rapids, Granite Rapids) bir başka tabloyu paylaşır; daha eski kuşaklar denenmedi.
+  CPU vakalarının sonuçları [AMD libmvec kipi](../STATUS.md#amd-mode-cppwrf_libmvec_vendoramd) bölümündedir. CUDA'da
+  tabloların denetimi iki kipi de kapsar; AMD tablolarıyla tüm model CUDA FP64 koşuları doğrulanmadı.
+  `CPPWRF_PORTABLE_LIBMVEC=OFF` yalnızca CPU'nun FP64 `log` / `log10` işlevlerini değiştirir (FP32 `powf`, GPU ve
+  `ctest -L diff` seçilen üreticinin tablolarını kullanmaya devam eder); bu yüzden `OFF`'u yalnızca seçilen
+  üreticinin bir işlemcisinde kullanın (CMake uyarır).
+- **`CPPWRF_CUDA_GLIBC_MATH`** (yalnız CUDA FP64; `ON` varsayılan): `ON`, CUDA'nın matematik kitaplığı yerine
+  glibc'nin `exp`, `log`, `pow` ve diğer işlevlerinin GPU'ya taşınmış hâllerini çalıştırır. Doğrulanmış FP64
+  karşılaştırmaları bu ayarla yapılır ([STATUS.md](../STATUS.md)). `OFF`, CUDA'nın matematik kitaplığını kullanır ve
+  WRF ile yalnızca yuvarlama hatası düzeyinde uyuşur.
 - **`CPPWRF_CUDA_FP32_IDENTITY`:** `ON` (varsayılan) FP32 GPU derlemesinde her çekirdekte FMA birleştirmesini kapatır
   ve glibc 2.41'in float işlevlerini GPU'da çalıştırır; böylece `gpu-fp32`, `cpu-fp32` ile bit bit özdeş sonuç verir.
   `OFF` isteğe bağlı hızlı kiptir (FMA birleştirmesi ve CUDA'nın matematik kitaplığı; [FP32_ACCURACY.md](../FP32_ACCURACY.md)).
@@ -92,7 +115,16 @@ x86-64 FP32 derlemeleri float işlevleri için sistemin libm'ini çağırmaz: gl
 vakalarda başka glibc sürümlerinde de WRF real*4'ün bitlerini verir (Ubuntu 24.04'te, glibc 2.39 ile derlenmiş ikili
 dosyalarla denendi).
 
-`-ffast-math`, `-Ofast`, `--use_fast_math` gibi sonucu değiştiren bayraklar yapılandırma hatası verir.
+CMake, `-ffp-contract=off` bayrağını ve nvcc'nin `--fmad=false` bayrağını (FP64 ve varsayılan FP32) kendisi ekler;
+sonucu değiştiren bayrakları ise derlenebilen her yapılandırmanın bayraklarında (`CMAKE_<LANG>_FLAGS_<CONFIG>`
+dahil) reddeder:
+
+- **CPU:** `-ffast-math`, `-Ofast`, `-ffp-contract=fast` ve x87 aritmetiği (`-mfpmath=387`, `-m32`,
+  `-fexcess-precision=fast`; derlemeler SSE2 x86-64 ya da aarch64 içindir).
+- **GPU:** `--use_fast_math`, `-ftz=true`, `-prec-div=false`, `-prec-sqrt=false` ve FP64 ile FP32 özdeşlik
+  derlemelerinde `--fmad=true`.
+
+Her birinin açıklaması: [USER_GUIDE.md](../USER_GUIDE.md#required-flags-and-determinism).
 
 ## Kurulum
 
@@ -103,14 +135,26 @@ export PATH="$HOME/cppwrf/bin:$PATH"
 
 Kurulan dosyalar:
 
-- `bin/`: her derleme için `cppwrf-<derleme>` (`cppwrf` sonuncusuna bağlantıdır), `cppwrf_real` (real.exe) ve
-  `cppwrf-run`, `cppwrf-wrf`, `cppwrf-realexe`, `cppwrf-check`, `cppwrf-compare`, `cppwrf-bench`, `cppwrf-fit`, `cppwrf-post`, `cppwrf-verify-obs` araçları;
-- `share/cppwrf/`: veriler (RRTMG tabloları, WRF G/Ç şeması), çevirici, Python paketi ve örnekler;
-- `share/doc/cppwrf/`: belgeler ve lisanslar.
+| Yol | İçerik |
+|---|---|
+| `bin/cppwrf-<tür>` | Kurulan her derleme türünün modeli. `bin/cppwrf`, en son kurulana bağlantıdır. |
+| `bin/cppwrf_real` | real.exe'nin yerine geçen program (`cppwrf-realexe` çağırır) |
+| `bin/cppwrf-run`, `bin/cppwrf-wrf`, `bin/cppwrf-realexe`, `bin/cppwrf-check`, `bin/cppwrf-compare`, `bin/cppwrf-bench`, `bin/cppwrf-fit`, `bin/cppwrf-post`, `bin/cppwrf-verify-obs` | Kullanıcı araçları |
+| `share/cppwrf/data` | Programların okuduğu RRTMG tabloları ve WRF G/Ç şeması |
+| `share/cppwrf/tools`, `share/cppwrf/python`, `share/cppwrf/verify` | Namelist çeviricisi, `cppwrf` Python paketi, karşılaştırma kodu |
+| `share/cppwrf/configs`, `share/cppwrf/examples` | Örnek yapılandırmalar, hızlı başlangıç ve öz denetim |
+| `share/doc/cppwrf` | Belgeler ve lisanslar |
 
-Kurulan programlar verilerini kendi konumlarından bulur, yani kaynak ağacı silinebilir. Başka bir yer göstermek
-için `CPPWRF_DATA_DIR` ortam değişkenini kullanın. WRF'nin fizik tabloları (`LANDUSE.TBL`, `RRTM_DATA` vb.) CPPWRF'e
-dahil değildir; WRF v4.8.0 kaynağının `run/` dizininden gelir, ama WRF'yi derlemeniz gerekmez.
+Kurulan programlar verilerini kendi konumlarından (`bin/../share/cppwrf/data`) bulur, yani kaynak ağacı silinebilir.
+Başka bir yer göstermek için `CPPWRF_DATA_DIR` ortam değişkenini kullanın. Kurulmamış bir derleme ağacı `data/`
+dizinini derlendiği kaynak ağacından okur.
+
+Python paketi pip ile de kurulabilir (`pip install ./python`, bkz. [PYTHON.md](../PYTHON.md)). pip olmadan
+`PYTHONPATH=$HOME/cppwrf/share/cppwrf/python` ayarlayın.
+
+Gerçek veri koşuları için fizik tablolarını (`LANDUSE.TBL`, `VEGPARM.TBL`, `RRTM_DATA`, ...) WRF v4.8.0'ın `run/`
+dizininden vaka dizinine kopyalayın ya da bağlayın; WRF'yi derlemeniz gerekmez. Derlenmemiş bir WRF kaynak ağacında
+`NoahmpTable.TBL` gibi Noah-MP parametrelerini gerektiğinde `phys/noahmp/parameters/` dizininden alın.
 
 ## Kurulumu denetleme
 
@@ -132,32 +176,49 @@ sürümünden etkilenmez.
 
 ## Hazır paketler ve kapsayıcılar
 
-- **Sürüm paketleri.** Her derleme için bir `.tar.gz` vardır, ör. `cppwrf-1.7.0-cpu-fp64-linux-x86_64.tar.gz`.
-  Açıp `bin/` dizinini kullanmanız yeterli. Debian 13'te derlendikleri için glibc 2.38+, GCC 13.2+ libstdc++ ve
-  Debian 13'ün NetCDF kitaplığı (`libnetcdf22`) gerekir. GPU paketleri ayrıca uygun bir NVIDIA sürücüsü (CUDA 12.8
-  için 570+) ve CUDA çalışma kitaplığı (`libcudart`) ister.
-- **Kapsayıcılar.** `packaging/docker/Dockerfile.cpu`, `Dockerfile.cuda` ve `packaging/apptainer/*.def`:
+- **Sürüm paketleri.** Her derleme türü için bir `.tar.gz` vardır, ör. `cppwrf-1.7.0-cpu-fp64-linux-x86_64.tar.gz` ve
+  `cppwrf-1.7.0-gpu-fp32-sm80-86-89-90-120-linux-x86_64.tar.gz`. Herhangi bir yere açıp `bin/` dizinini kullanmanız
+  yeterlidir. İkili dosyalar Debian 13'te taşınabilir biçimde (`CPPWRF_NATIVE=OFF`) derlenir ve şunları ister:
+  - glibc 2.38 ya da üstü ve GCC 13.2 ya da üstünün libstdc++'ı (`GLIBCXX_3.4.32`); Debian 13 ve Ubuntu 24.04'te
+    ikisi de vardır;
+  - Debian 13'ün NetCDF ve HDF5 kitaplıkları (`libnetcdf.so.22`, `libhdf5_serial.so.310`: `apt install libnetcdf22`)
+    ve `libgomp1`; başka NetCDF sürümleri olan dağıtımlarda kaynaktan derleyin ya da kapsayıcı kullanın;
+  - GPU paketleri için: derlemenin CUDA sürümüne uygun bir NVIDIA sürücüsü (CUDA 12.8 için 570 ya da üstü, CUDA
+    13.0 için 580 ya da üstü), CUDA çalışma kitaplığı `libcudart.so.<ana sürüm>` ve dosya adındaki mimarilerden
+    birinde bir GPU.
+- **Kapsayıcılar.** Hazır imgeler (`ghcr.io/xassemblianist/cppwrf:latest-cpu` ve `:latest-cuda`) ve tek komutluk
+  tahmin için bkz. [Docker ile tek komut](HIZLI_BASLANGIC.md#docker-ile-tek-komut). Yerelde derlemek için
+  `packaging/` altındaki tarifleri kullanın:
 
   ```bash
-  docker build -f packaging/docker/Dockerfile.cuda -t cppwrf:cuda .
-  docker run --rm --gpus all -u "$(id -u):$(id -g)" -v "$PWD/vaka:/work" cppwrf:cuda cppwrf-wrf --mode gpu-fp32
+  docker build -f packaging/docker/Dockerfile.cpu -t cppwrf:cpu .        # Debian 13: cpu-fp64, cpu-fp32
+  docker build -f packaging/docker/Dockerfile.cuda -t cppwrf:cuda .      # Ubuntu 24.04 üzerinde CUDA 13.0: gpu-fp32, gpu-fp64, cpu-fp64
+  docker run --rm --gpus all -u "$(id -u):$(id -g)" -v "$PWD/vaka:/work" cppwrf:cuda   # cppwrf-run: met_em ya da wrfinput -> wrfout
+
+  apptainer build cppwrf-cuda.sif packaging/apptainer/cppwrf-cuda.def
+  cd vaka && apptainer run --nv ../cppwrf-cuda.sif --mode gpu-fp64
   ```
 
-  Hazır imgeler `ghcr.io/xassemblianist/cppwrf:latest-cpu` ve `:latest-cuda` adlarıyla yayımlanır
-  ([HIZLI_BASLANGIC.md](HIZLI_BASLANGIC.md)). CUDA imgesi Ubuntu 24.04'tür (glibc 2.39): FP32 derlemeleri bu libm'e
-  bağlı değildir, ama FP64 sonuçlarını bit bit özdeşliğe güvenmeden önce `cppwrf-compare` ile bir referansla
-  karşılaştırın.
+  CUDA imgesi Ubuntu 24.04'tür (glibc 2.39). Bit bit özdeşliğin WRF referansları Debian 13'te (glibc 2.41) yapıldı
+  ve FP64 derlemelerinin ana makine kodu glibc'nin libm'ini çağırır: bu imgede WRF ile bit bit özdeşliğe güvenmeden
+  önce `gpu-fp64` sonuçlarını `cpu-fp64` ile `cppwrf-compare` kullanarak karşılaştırın. x86-64 FP32 derlemeleri
+  glibc 2.41'in float işlevlerini içinde taşır; sonuçları imgenin libm'ine bağlı değildir. `packaging/spack`
+  altında denenmemiş bir Spack tarifi de vardır (`spack repo add packaging/spack`, ardından
+  `spack install cppwrf +cuda cuda_arch=89 precision=single`).
 
 ## Sık karşılaşılan sorunlar
 
-| Belirti | Çözüm |
+| Belirti | Neden ve çözüm |
 |---|---|
-| `netcdf.h: No such file` | `sudo apt install libnetcdf-dev` |
-| `'-ffast-math' changes the floating-point results` | Bayrağı kaldırın; ortamdaki `CXXFLAGS`'a da bakın. |
-| `Unsupported gpu architecture 'compute_120'` | CUDA 12.8'den eski: mimari listesinden 120'yi çıkarın. |
-| `unsupported GNU version` | `-DCMAKE_CUDA_HOST_COMPILER=g++-13` verin ya da daha yeni bir CUDA kurun. |
-| Derleme sırasında nvcc ölüyor | Daha az paralel iş: `-j 2`. |
-| `libnetcdf.so.22` bulunamıyor | Hazır paket başka bir dağıtımda: kaynaktan derleyin ya da kapsayıcı kullanın. |
-| `cannot open .../wrf_schema/wrf-4.8.0.tsv` | `CPPWRF_DATA_DIR`'i `share/cppwrf/data` dizinine ayarlayın. |
-| `a cppwrf binary for mode gpu-fp64 was not found` | O derleme kurulu değil: kurun ya da `--exe` ile gösterin. |
-| Öz-denetimin özeti farklı | Sonucu değiştiren bir bayrak ya da GNU dışı bir derleyici kullanılmıştır. Varsayılanlarla yeniden derleyin; sorun sürerse bildirin (../FAQ.md). |
+| `cppwrf_real` yok ya da gerçek veri koşusu NetCDF gerektiğini söylüyor | CMake NetCDF desteği olmadan yapılandırılmış: `libnetcdf-dev` kurup yeniden yapılandırın. NetCDF başka bir önek dizindeyse `-DCMAKE_PREFIX_PATH=/o/dizin` verin. |
+| `'-ffast-math' changes the floating-point results` | Bayrağı kaldırın; ortamdaki `CXXFLAGS` değişkenine de bakın. CPPWRF sonucu değiştiren bayrakları reddeder. |
+| `nvcc fatal: Unsupported gpu architecture 'compute_120'` | CUDA 12.8'den eski: `CMAKE_CUDA_ARCHITECTURES` listesinden 120'yi çıkarın. |
+| `unsupported GNU version` | nvcc varsayılan g++'yı kabul etmiyor: `-DCMAKE_CUDA_HOST_COMPILER=g++-13` verin ya da daha yeni bir CUDA kurun. |
+| `CMAKE_CUDA_ARCHITECTURES ... native ... no GPU detected` | GPU'su olmayan bir makinede derleniyor: mimarileri listeleyin, ör. `-DCMAKE_CUDA_ARCHITECTURES=89`. |
+| nvcc sonlandırılıyor ya da `virtual memory exhausted` | Daha az paralel iş kullanın: `cmake --build build-gpu -j 2`. |
+| `libnetcdf.so.22` yüklenemiyor | Sürüm paketi başka bir NetCDF'li sistemde: kaynaktan derleyin ya da kapsayıcı kullanın. |
+| `libcudart.so.12` ya da `.13` yüklenemiyor | Derlemenin CUDA ana sürümünün çalışma kitaplığını kurun ya da araç takımının `lib64` dizinini `LD_LIBRARY_PATH`'e ekleyin. |
+| `CUDA driver version is insufficient for CUDA runtime version` | NVIDIA sürücüsünü güncelleyin ya da daha eski bir CUDA ile yapılmış derlemeyi kullanın. |
+| `cannot open .../wrf_schema/wrf-4.8.0.tsv` ya da `cannot find rrtmg_lw_tables.bin` | Program verilerini bulamıyor: kurulu programı `bin/` dizininden çalıştırın ya da `CPPWRF_DATA_DIR`'i `share/cppwrf/data` (veya kaynak ağacının `data`) dizinine ayarlayın. |
+| `a cppwrf binary for mode gpu-fp64 was not found` | O derleme türü kurulu değil ya da `PATH`'te değil: kurun ya da programı `--exe` veya `CPPWRF_EXE` ile gösterin. |
+| Öz denetim özeti farklı | Sonucu değiştiren bayraklarla, `CPPWRF_PORTABLE_LIBMVEC=OFF`, `CPPWRF_CUDA_GLIBC_MATH=OFF` ile ya da GNU dışı bir derleyiciyle derlenmiş. Varsayılanlarla yeniden derleyin; sürerse bildirin ([FAQ.md](../FAQ.md)). |

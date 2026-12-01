@@ -24,9 +24,14 @@ Yalnızca `numpy` ve `netCDF4` gerekir; grafikler düz SVG olarak yazılır.
   koşular için `iem` ya da kendi dosyanızı kullanın.
 - **`file`**: kendi CSV dosyanız (`--obs-file`), örneğin MGM istasyon verisi.
 
-İndirmeler nazik yapılır: tek seferde bir istek, aralarında bekleme (`--pause`, 1 s), HTTP 429 / 5xx'te üstel
-geri çekilme, yalnızca alandaki istasyonlar ve koşunun dönemi. Her şey önbelleğe (`--cache-dir`, varsayılan
-`~/.cache/cppwrf/obs`) yazılır; aynı dönemi yeniden doğrulamak hiçbir şey indirmez, `--offline` yalnızca önbelleği
+**İstasyonlar.** `--stations auto` (varsayılan) NCEI'nin istasyon listesini (isd-history.csv) kullanır ve alanın
+içindeki istasyonları alır: ISD için kaydı koşunun dönemini kapsayanları, IEM için koşudan önceki beş yılda rapor
+vermiş ICAO kodlu olanları. `--stations LTAC,LTBA` istasyonları adlarıyla verir (`iem` için ICAO, `isd` için
+`17130099999` gibi USAF+WBAN).
+
+**İndirmeler** sunucuyu yormayacak biçimde yapılır: tek seferde bir istek, aralarında bekleme (`--pause`, 1 s), HTTP
+429 / 5xx'te üstel geri çekilme (Retry-After'a uyarak), yalnızca alandaki istasyonlar ve koşunun dönemi. Her şey
+önbelleğe (`--cache-dir`, varsayılan `$CPPWRF_OBS_CACHE`, o da yoksa `~/.cache/cppwrf/obs`) yazılır; aynı dönemi yeniden doğrulamak hiçbir şey indirmez, `--offline` yalnızca önbelleği
 kullanır.
 
 **Kendi dosyanız:** virgül, noktalı virgül ya da sekmeyle ayrılmış CSV (noktalı virgüllüde ondalık virgül olabilir),
@@ -38,28 +43,37 @@ istasyon;tarih;enlem;boylam;yukseklik;sicaklik;nem;ruzgar_hizi;ruzgar_yonu;yagis
 ```
 
 Zorunlu sütunlar istasyon, zaman, enlem ve boylamdır. Birimler: °C, %, m/s, derece, hPa, mm. Yağış `yagis` +
-`precip_hours` ya da `precip_6h` gibi sütunlarla verilir. Eksik değer: boş, `NA`, `M` ya da `-9999`. İngilizce
-sütun adları (`station`, `time`, `lat`, `lon`, `elev`, `t2`, `td2`, `rh2`, `wspd`, `wdir`, `mslp`, `qnh`, `precip`)
-de geçerlidir.
+`precip_hours` ya da `precip_1h`, `precip_6h`, `precip_24h` gibi sütunlarla verilir. Eksik değer: boş, `NA`, `M` ya
+da `-9999`. İngilizce sütun adları (`station`, `time`, `lat`, `lon`, `elev`, `t2`, `td2`, `rh2`, `wspd`, `wdir`,
+`gust`, `mslp`, `qnh`, `precip`, `precip_hours`) ve bazı Türkçe adlar (`istasyon`, `tarih`, `enlem`, `boylam`,
+`yukseklik`, `sicaklik`, `nem`, `ruzgar_hizi`, `ruzgar_yonu`, `yagis`) geçerlidir. Bir istasyonun konumunu ve
+yüksekliğini ilk satırı verir.
 
 ## Kalite kontrol
 
-ISD'de kalite kodu 2, 3, 6 ya da 7 (şüpheli, hatalı) olan değerler atılır; çözülemeyen METAR raporları (istasyon,
-zaman ya da hiç rüzgâr / sıcaklık / basınç grubu yoksa) reddedilir ve sayılır; bütün kaynaklarda kaba sınırlar
-uygulanır ve sıcaklıktan 0,5 K'den fazla yüksek çiy noktası atılır. Her ret nedenine göre `summary.md` ve
-`scores.json`'da sayılır.
+- ISD: kalite kodu 2, 3, 6 ya da 7 (şüpheli, hatalı) olan değerler atılır; koşul kodu 1, 5-8, I ya da J olan
+  yağışlar da (hatalı, silinmiş, eksik ya da tamamlanmamış dönemler) atılır; iz yağış 0 mm sayılır.
+- METAR: istasyonu, `ddhhmmZ` zamanı ya da hiç rüzgâr / sıcaklık / basınç grubu olmayan rapor reddedilir ve sayılır
+  (`metar_error`); NIL raporlar da öyle. Yönü değişken rüzgâr yalnızca hız için sayılır; durgun rüzgâr 0 m/s'dir.
+- Bütün kaynaklar: kaba sınırlar (T -90..60 °C, Td -100..40 °C, rüzgâr 0..75 m/s, basınçlar 850..1090 hPa, yağış
+  0..500 mm); sıcaklıktan 0,5 K'den fazla yüksek çiy noktası atılır.
+
+Her ret, nedenine göre `summary.md` ve `scores.json`'da sayılır.
 
 ## Model değerleri
 
 - İstasyonun ızgaradaki kesirli konumu XLAT / XLONG'un çift doğrusal enterpolasyonunun tersinden bulunur (her
   projeksiyonda çalışır). Sınırdan `spec_bdy_width` nokta içindeki (gevşeme bölgesindeki) istasyonlar dışarıda
-  kalır; değer `namelist.input`'tan okunur, yoksa 5'tir (`--boundary` ile değişir).
+  kalır; değer dosyaların yanındaki ya da `../run` içindeki `namelist.input`'tan okunur, yoksa 5'tir (`--boundary` ile
+  değişir). `--max-elev-diff`, yüksekliği model arazisinden çok farklı olan istasyonları da dışarıda bırakır.
 - Çift doğrusal enterpolasyon (`--interpolation nearest`: en yakın nokta).
 - T2, model arazisinin yüksekliğinden istasyonun yüksekliğine standart atmosfer gradyanıyla (6,5 K/km) taşınır
-  (`--no-height-correction` kapatır). Çiy noktası ve nem wrf-python'ın td2 / rh2'sidir; rüzgâr COSALPHA / SINALPHA
-  ile yere göre döndürülür; QNH, PSFC ve arazi yüksekliğinden ICAO altimetre formülüyle hesaplanır.
+  (`--lapse-rate`; `--no-height-correction` kapatır). Çiy noktası ve nem wrf-python'ın td2 / rh2'sidir; rüzgâr COSALPHA / SINALPHA
+  ile yere göre döndürülür; deniz seviyesi basıncı wrf-python'ın slp'sidir; QNH, PSFC ve arazi yüksekliğinden ICAO
+  altimetre formülüyle hesaplanır; yağış, kova sayaçlarıyla birlikte RAINC + RAINSH + RAINNC'dir.
 - Her çıktı zamanı için, o değişkeni içeren ve `--window` dakika (30) içindeki en yakın gözlem alınır (11:50'deki
-  METAR 12:00'ı doğrular).
+  METAR 12:00'ı doğrular). N saatlik bir yağış miktarı, iki ucu da koşunun çıktı zamanıysa modelin aynı N saatlik
+  birikimiyle karşılaştırılır.
 
 ## Skorlar
 
@@ -102,3 +116,10 @@ from cppwrf import verify_obs
 sonuc = verify_obs.verify("kosu/wrfout_d01_*", obs_source="iem", output_dir="dogrulama")
 sonuc["overall"]["kosu"]["t2"]["rmse"]
 ```
+
+## Testler
+
+`python3 -m unittest discover -s python/tests -p test_verify_obs.py` (ctest `verify_obs`, etiket `unit`, ağ erişimi
+gerektirmez): kaydedilmiş gerçek raporlarda ISD ve METAR okuyucuları, CSV okuyucu, bilinen yanıtlı skorlar, istasyon
+konumları ve bilinen hatalı sentetik gözlemlere karşı sentetik wrfout dosyalarının bütün doğrulaması.
+`CPPWRF_NETWORK_TESTS=1` küçük bir ISD ve IEM indirmesi ekler.

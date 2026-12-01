@@ -71,7 +71,8 @@ MODE=gpu-fp32 "$CPPWRF/examples/quickstart/run.sh" ~/hb        # ya da MODE=cpu-
 
 Vaka, WRF'nin kendi varsayılan vakasıdır:
 
-- WPS'in varsayılan alanı: ABD'nin güneydoğusunda 15 km'lik bir alan ve içinde iki yönlü, 5 km'lik bir iç alan;
+- WPS 4.6'nın varsayılan `namelist.wps` alanları: ABD'nin güneydoğusunda 15 km aralıklı 150 x 130 noktalık bir alan
+  ve içinde 5 km aralıklı 220 x 214 noktalık iki yönlü bir iç alan;
 - WRF'nin `test/em_real/namelist.input` dosyası (`physics_suite = 'CONUS'`);
 - 3 saatlik bir tahmin.
 
@@ -112,12 +113,13 @@ Bu değerleri `namelist.input` dosyasındaki `num_metgrid_levels` ve `num_land_c
 cppwrf-realexe --precision float
 ```
 
-`cppwrf-realexe`, real.exe'nin yazdığı `wrfinput_d01`, `wrfinput_d02` ve `wrfbdy_d01` dosyalarını yazar.
-`rsl.out.0000` günlüğü `real_em: SUCCESS COMPLETE REAL_EM INIT` satırıyla biter. İsterseniz WRF'nin kendi real.exe'sini
+`cppwrf-realexe`, real.exe'nin yazdığı `wrfinput_d01`, `wrfinput_d02` ve `wrfbdy_d01` dosyalarını yazar; bu dosyalar
+CPPWRF'nin testlerinde real.exe'ninkilerle bit bit özdeştir ([REAL.md](../REAL.md)). `rsl.out.0000` ve
+`rsl.error.0000` günlükleri `real_em: SUCCESS COMPLETE REAL_EM INIT` satırıyla biter. İsterseniz WRF'nin kendi real.exe'sini
 de kullanabilirsiniz.
 
 real.exe'de olduğu gibi `num_metgrid_levels` ve `num_land_cat`, met_em dosyalarındaki değerlerle aynı olmalıdır.
-`run.sh` bunları ilk met_em dosyasından okur.
+`examples/quickstart/run.sh` bunları ilk met_em dosyasından okur.
 
 ## 3. cppwrf-wrf: tahmin
 
@@ -163,8 +165,11 @@ t2 = dg.t2_celsius(ds)                # 2 m sıcaklığı (°C)
 yagis = dg.precip_accum(ds, hours=1)  # saatlik yağış (mm)
 ```
 
-## Sonra
+## Sonraki adımlar
 
-- [../MIGRATING_FROM_WRF.md](../MIGRATING_FROM_WRF.md): neyin aynı kaldığı, desteklenen tüm seçenekler, kendi WRF
+- [MIGRATING_FROM_WRF.md](../MIGRATING_FROM_WRF.md): neyin aynı kaldığı, desteklenen tüm seçenekler, kendi WRF
   koşunuzu CPPWRF ile karşılaştırma (`cppwrf-compare`).
-- [../FAQ.md](../FAQ.md): sık sorulan sorular.
+- [FAQ.md](../FAQ.md): sık sorulan sorular (bit bit özdeşlik, FP32, GPU'lar, alan boyutları, hata bildirimi).
+- [GLOSSARY.md](../GLOSSARY.md): belgelerde geçen terimler.
+- [USER_GUIDE.md](../USER_GUIDE.md): geri kalan her şey (yapılandırma anahtarları, iç alanlar, yeniden başlatma, çıktı
+  akışları).
