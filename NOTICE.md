@@ -127,7 +127,7 @@ code (`phys/module_mp_thompson.F`, `module_mp_radar.F`, `module_diag_nwp.F`): `g
 `src/phys/mp_radar/radar.hpp`, `GAMMLN`, `WGAMMA`, `GSER`, `GCF` and `GAMMP` in
 `src/phys/mp_thompson/thompson_tables.cpp`, and `WGAMMA` in `src/phys/driver/diag_nwp.hpp`. The `gammagce` function
 in `src/phys/mp_gsfcgce/gsfcgce_host.cpp` ports WRF's Goddard routine of the same lineage.
-CPPWRF carries them for bit identity under the same terms WRF distributes them. The rights holder is Numerical
+CPPWRF carries them for bit identity. The upstream routines remain subject to the terms under which WRF distributes them; CPPWRF's own changes in these files are GPL-3.0-or-later. The rights holder is Numerical
 Recipes Software (Copr. 1986-92); see the publisher's [licensing terms](https://www.numerical.recipes/licenseinfo.html).
 
 ## FFTPACK5 (UCAR)
