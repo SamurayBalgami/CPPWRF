@@ -32,15 +32,15 @@ CPU imgesi `--mode cpu-fp64` (varsayılan) ve `--mode cpu-fp32` kiplerini içeri
 için gereken Python paketleriyle gelir. Koşu iki alan içerir (15 km ve 5 km'lik iç alan).
 
 İmgelerin nasıl denetlendiği: yayın iş akışı iki imgeyi GPU'suz bir makinede derler, CPU imgesindeki iki derlemenin
-ve CUDA imgesindeki `cpu-fp64` derlemesinin küçük öz sınamasını (`examples/selftest`) ağ erişimi olmadan çalıştırır ve
+ve CUDA imgesindeki `cpu-fp64` derlemesinin küçük öz denetimini (`examples/selftest`) ağ erişimi olmadan çalıştırır ve
 WPS programlarının kitaplıklarını bulduğunu denetler. İmgeler doğrulama takımından geçirilmemiştir; GPU derlemeleri
 iş akışında çalıştırılmaz.
 
-CPU imgesi, kanıtların yapıldığı sistem olan Debian 13'tür (GCC 14, glibc 2.41) ve aynı katı kayan nokta
-ayarlarıyla derlenir. WRF 4.8.0 ile bit düzeyinde eşitlik her namelist için değil, [STATUS.md](../STATUS.md) ve
+CPU imgesi, WRF referans derlemelerinin sistemi olan Debian 13'tür (GCC 14, glibc 2.41) ve aynı katı kayan nokta
+ayarlarıyla derlenir. WRF 4.8.0 ile bit bit özdeşlik her namelist için değil, [STATUS.md](../STATUS.md) ve
 [FP32_IDENTITY.md](../FP32_IDENTITY.md) belgelerindeki doğrulanmış yapılandırmalar için geçerlidir. FP32 derlemeleri
 glibc 2.41'in tek duyarlıklı işlevlerini içinde taşır; sonuçları imgenin libm'ine bağlı değildir. CUDA imgesi
-Ubuntu 24.04'tür (glibc 2.39) ve FP64 derlemelerinin ana makine kodu bu libm'i çağırır: bit düzeyinde eşitliğe
+Ubuntu 24.04'tür (glibc 2.39) ve FP64 derlemelerinin ana makine kodu bu libm'i çağırır: bit bit özdeşliğe
 güvenmeden önce oradaki `gpu-fp64` veya `cpu-fp64` sonuçlarını `cppwrf-compare` ile bir referansla karşılaştırın.
 
 ## Docker olmadan

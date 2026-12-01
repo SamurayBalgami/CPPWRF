@@ -79,7 +79,7 @@ running.
   result set the CPPWRF-only key `fdda.spnudging_serial_q = true` (`cppwrf-wrf --set fdda.spnudging_serial_q=true`).
   Spectral nudging runs on domain 1, without tiles or MPI ranks.
 - **Parallelism.** A CPPWRF process uses OpenMP threads on the CPU, or one GPU. MPI ranks (`-DCPPWRF_MPI=ON`,
-  [MPI.md](MPI.md)) are proved on one machine only, so a domain must fit in one machine's memory, or in its GPUs'
+  [MPI.md](MPI.md)) are verified on one machine only, so a domain must fit in one machine's memory, or in its GPUs'
   (`cppwrf-fit` estimates it). The CPU result does not depend on
   the thread count.
 - **Options without a port** stop the run at start-up with the option, the value and what is supported. They are:

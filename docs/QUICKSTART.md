@@ -35,7 +35,7 @@ the small self-test case (`examples/selftest`) of the CPU image's two builds and
 without network access, and checks that the WPS programs find their libraries. The images themselves have not been
 run through the verification suite, and their GPU builds have not been run by the workflow.
 
-The CPU image is Debian 13 with GCC 14 and glibc 2.41, the system of the proofs, and its builds use the same strict
+The CPU image is Debian 13 with GCC 14 and glibc 2.41, the system of the WRF reference builds, and its builds use the same strict
 floating-point settings; bit identity with WRF 4.8.0 applies to the verified configurations of
 [STATUS.md](STATUS.md) and [FP32_IDENTITY.md](FP32_IDENTITY.md), not to every namelist. The FP32 builds carry glibc
 2.41's float functions, so their results do not depend on the image's libm. The CUDA image is Ubuntu 24.04 (glibc
@@ -71,7 +71,7 @@ MODE=gpu-fp32 "$CPPWRF/examples/quickstart/run.sh" ~/qs        # or MODE=cpu-fp6
 
 The case is WRF's own default:
 
-- the domains of WPS 4.6's default `namelist.wps`: 150 x 130 points at 15 km over the south-eastern United States,
+- the domains of WPS 4.6's default `namelist.wps`: 150 x 130 points at 15 km over the southeastern United States,
   with a two-way nest of 220 x 214 points at 5 km;
 - WRF v4.8.0's `test/em_real/namelist.input`, with `physics_suite = 'CONUS'`;
 - the date of the GFS run and 3 forecast hours.

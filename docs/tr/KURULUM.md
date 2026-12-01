@@ -6,16 +6,16 @@ denetlemeyi anlatır. Ayrıntılı İngilizce sürümü [../INSTALL.md](../INSTA
 
 ## Hangi derleme?
 
-Aynı kaynak ağacından dört ayrı derleme ("flavour") çıkar. İstediğiniz kadarını aynı dizine kurabilirsiniz;
+Aynı kaynak ağacından dört derleme türü (*flavour*) çıkar. İstediğiniz kadarını aynı dizine kurabilirsiniz;
 `cppwrf-wrf --mode` çalışırken hangisinin kullanılacağını seçer.
 
 | Derleme | CMake bayrakları | Ne için |
 |---|---|---|
-| `cpu-fp64` | `-DCPPWRF_ENABLE_CUDA=OFF -DCPPWRF_DOUBLE=ON` | CPU'da FP64. |
-| `gpu-fp64` | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=ON` | Bir NVIDIA GPU'da FP64. |
-| `gpu-fp32` | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=OFF` | `cpu-fp32` ile, [FP32_IDENTITY.md](../FP32_IDENTITY.md)'deki vakalarda da WRF v4.8.0 real*4 ile bit bit aynı sonuç. Tek bir NVIDIA GPU'da çalışır. |
-| `gpu-fp32` (hızlı, isteğe bağlı) | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=OFF -DCPPWRF_CUDA_FP32_IDENTITY=OFF` | Hızlı FP32 kipi (FMA, CUDA matematik kitaplığı). WRF real*8'den WRF real*4 kadar ayrılır ([FP32_ACCURACY.md](../FP32_ACCURACY.md)). `gpu-fp32` adıyla kurulur. |
-| `cpu-fp32` | `-DCPPWRF_ENABLE_CUDA=OFF -DCPPWRF_DOUBLE=OFF` | [FP32_IDENTITY.md](../FP32_IDENTITY.md)'deki vakalarda WRF v4.8.0 real*4 ile bit bit aynı sonuç. GPU gerekmez. |
+| `cpu-fp64` | `-DCPPWRF_ENABLE_CUDA=OFF -DCPPWRF_DOUBLE=ON` | CPU'da FP64. [STATUS.md](../STATUS.md)'deki doğrulanmış yapılandırmalarda WRF v4.8.0 real*8 ile tolerans 0'da bit bit özdeş. GPU gerekmez. |
+| `gpu-fp64` | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=ON` | Bir NVIDIA GPU'da FP64. Doğrulanmış yapılandırmalarda WRF v4.8.0 real*8 ve `cpu-fp64` ile tolerans 0'da bit bit özdeş. |
+| `gpu-fp32` | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=OFF` | `cpu-fp32` ile, [FP32_IDENTITY.md](../FP32_IDENTITY.md)'deki doğrulanmış vakalarda da WRF v4.8.0 real*4 ile tolerans 0'da bit bit özdeş. Tek bir NVIDIA GPU'da çalışır. |
+| `gpu-fp32` (hızlı, isteğe bağlı) | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=OFF -DCPPWRF_CUDA_FP32_IDENTITY=OFF` | Hızlı FP32 kipi (FMA, CUDA matematik kitaplığı). WRF ile bitlerle değil hata normlarıyla karşılaştırılır; çoğu yapılandırmada WRF real*8'den sapması stok WRF real*4 düzeyindedir ([FP32_ACCURACY.md](../FP32_ACCURACY.md)). `gpu-fp32` adıyla kurulur. |
+| `cpu-fp32` | `-DCPPWRF_ENABLE_CUDA=OFF -DCPPWRF_DOUBLE=OFF` | [FP32_IDENTITY.md](../FP32_IDENTITY.md)'deki doğrulanmış vakalarda WRF v4.8.0 real*4 ile tolerans 0'da bit bit özdeş. GPU gerekmez. |
 
 Doğrulanmış FP64 koşuları, tek süreçli WRF v4.8.0 ile (`gfortran` 14.2, glibc 2.41, `-r8` ve gerektiğinde
 `-fdefault-double-8`) tolerans 0'da eşleşir. FP32 özdeşlik koşuları aynı araç zinciriyle varsayılan real*4
@@ -83,12 +83,14 @@ Son üç seçenek neden var? WRF'nin sonucu, matematik işlevlerinin son bitine 
 - **`CPPWRF_CUDA_GLIBC_MATH`:** `ON`, glibc'nin matematik algoritmalarını GPU'ya taşır. Doğrulanmış FP64
   karşılaştırmalarında bu ayar kullanılır. Ölçüm koşulları ve sonuçları [STATUS.md](../STATUS.md) dosyasında yer alır.
 - **`CPPWRF_CUDA_FP32_IDENTITY`:** `ON` (varsayılan) FP32 GPU derlemesinde her çekirdekte FMA birleştirmesini kapatır
-  ve glibc 2.41'in float işlevlerini GPU'da çalıştırır; böylece `gpu-fp32`, `cpu-fp32` ile bit bit aynı sonucu verir.
+  ve glibc 2.41'in float işlevlerini GPU'da çalıştırır; böylece `gpu-fp32`, `cpu-fp32` ile bit bit özdeş sonuç verir.
   `OFF` isteğe bağlı hızlı kiptir (FMA birleştirmesi ve CUDA'nın matematik kitaplığı; [FP32_ACCURACY.md](../FP32_ACCURACY.md)).
 
-FP32 derlemeleri float işlevleri için sistemin libm'ini çağırmaz: glibc 2.41'inkiler (her girdide aynı olduğu
-kanıtlanmış hâlleriyle) programın içindedir. Bu yüzden `cpu-fp32` başka glibc sürümlerinde de WRF real*4'ün bitlerini
-verir (Ubuntu 24.04'te, glibc 2.39 ile derlenmiş ikili dosyalarla denendi).
+x86-64 FP32 derlemeleri float işlevleri için sistemin libm'ini çağırmaz: glibc 2.41'in işlevleri programın içindedir
+(tek argümanlılar her float girdide, `powf` ve `atan2f` 2^32 argüman çiftinde ve özel değerlerde glibc 2.41 ile aynı
+çıktığı denetlenmiş hâlleriyle). Bu yüzden `cpu-fp32`, [FP32_IDENTITY.md](../FP32_IDENTITY.md)'deki doğrulanmış
+vakalarda başka glibc sürümlerinde de WRF real*4'ün bitlerini verir (Ubuntu 24.04'te, glibc 2.39 ile derlenmiş ikili
+dosyalarla denendi).
 
 `-ffast-math`, `-Ofast`, `--use_fast_math` gibi sonucu değiştiren bayraklar yapılandırma hatası verir.
 
@@ -124,13 +126,13 @@ selftest cpu-fp64: 1c771835584e049d54934c255fb2a6db152c615e3601bb6d52d25682fce9b
 PASS: identical to the reference values (expected_fp64.txt)
 ```
 
-`gpu-fp64` de aynı özeti verir, çünkü `cpu-fp64` ile bit bit aynıdır. `gpu-fp32` için başvuru özeti yoktur; koşunun
+`gpu-fp64` de aynı özeti verir, çünkü varsayılan katı ayarlarla `cpu-fp64` ile bit bit özdeştir. `gpu-fp32` için referans özeti yoktur; koşunun
 başarıyla ve sonlu değerlerle bittiği denetlenir. Özet dosyanın baytlarını değil değerleri kapsadığı için NetCDF
 sürümünden etkilenmez.
 
 ## Hazır paketler ve kapsayıcılar
 
-- **Sürüm paketleri.** Her derleme için bir `.tar.gz` vardır, ör. `cppwrf-1.6.2-cpu-fp64-linux-x86_64.tar.gz`.
+- **Sürüm paketleri.** Her derleme için bir `.tar.gz` vardır, ör. `cppwrf-1.7.0-cpu-fp64-linux-x86_64.tar.gz`.
   Açıp `bin/` dizinini kullanmanız yeterli. Debian 13'te derlendikleri için glibc 2.38+, GCC 13.2+ libstdc++ ve
   Debian 13'ün NetCDF kitaplığı (`libnetcdf22`) gerekir. GPU paketleri ayrıca uygun bir NVIDIA sürücüsü (CUDA 12.8
   için 570+) ve CUDA çalışma kitaplığı (`libcudart`) ister.
@@ -140,6 +142,11 @@ sürümünden etkilenmez.
   docker build -f packaging/docker/Dockerfile.cuda -t cppwrf:cuda .
   docker run --rm --gpus all -u "$(id -u):$(id -g)" -v "$PWD/vaka:/work" cppwrf:cuda cppwrf-wrf --mode gpu-fp32
   ```
+
+  Hazır imgeler `ghcr.io/xassemblianist/cppwrf:latest-cpu` ve `:latest-cuda` adlarıyla yayımlanır
+  ([HIZLI_BASLANGIC.md](HIZLI_BASLANGIC.md)). CUDA imgesi Ubuntu 24.04'tür (glibc 2.39): FP32 derlemeleri bu libm'e
+  bağlı değildir, ama FP64 sonuçlarını bit bit özdeşliğe güvenmeden önce `cppwrf-compare` ile bir referansla
+  karşılaştırın.
 
 ## Sık karşılaşılan sorunlar
 

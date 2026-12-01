@@ -24,7 +24,7 @@ FP32 identity took 2.1 to 18.0 % longer in steady stepping than fast FP32 (ident
 
 ## 2. Packages
 
-Debian 13 is the system the proofs of bit identity use (gcc 14.2, glibc 2.41). On it:
+Debian 13 is the system of the WRF reference builds that bit identity is checked against (gcc 14.2, glibc 2.41). On it:
 
 ```bash
 sudo apt install build-essential gcc-14 g++-14 cmake libnetcdf-dev zlib1g-dev libhdf5-dev python3 python3-netcdf4 python3-numpy git
@@ -111,8 +111,8 @@ WRF's results depend on the exact rounding of its math functions. Three options 
   FMA contraction off in every kernel and runs glibc 2.41's float functions on the GPU, so `gpu-fp32` gives the same
   bits as `cpu-fp32`. `OFF` is the opt-in fast mode (FMA contraction, CUDA's math library; [FP32_ACCURACY.md](FP32_ACCURACY.md)).
 
-The FP32 builds do not call the host's libm for float functions: the executables carry glibc 2.41's (each proven
-equal on every input), so `cpu-fp32` gives WRF real*4's bits with other glibc versions too (proven with binaries built on Ubuntu 24.04,
+The FP32 builds do not call the host's libm for float functions: the executables carry glibc 2.41's (checked equal on
+every float input, and on 2^32 argument pairs and the special values for powf and atan2f), so `cpu-fp32` gives WRF real*4's bits with other glibc versions too (proven with binaries built on Ubuntu 24.04,
 glibc 2.39).
 
 The CMake files also refuse flags that change results: `-ffast-math`, `-Ofast`, `-ffp-contract=fast`, x87 arithmetic
@@ -176,8 +176,8 @@ NetCDF file, so it does not depend on the NetCDF or HDF5 version.
 
 ## 6. Release tarballs
 
-A release has one tarball per flavour, for example `cppwrf-1.6.2-cpu-fp64-linux-x86_64.tar.gz` and
-`cppwrf-1.6.2-gpu-fp32-sm80-86-89-90-120-linux-x86_64.tar.gz`. Unpack one anywhere and use its `bin/`; it has the
+A release has one tarball per flavour, for example `cppwrf-1.7.0-cpu-fp64-linux-x86_64.tar.gz` and
+`cppwrf-1.7.0-gpu-fp32-sm80-86-89-90-120-linux-x86_64.tar.gz`. Unpack one anywhere and use its `bin/`; it has the
 layout of section 4. The binaries are built portably (`CPPWRF_NATIVE=OFF`) on Debian 13 and need:
 
 - **glibc 2.38 or later** and the **libstdc++ of GCC 13.2 or later** (`GLIBCXX_3.4.32`). Debian 13 and Ubuntu 24.04

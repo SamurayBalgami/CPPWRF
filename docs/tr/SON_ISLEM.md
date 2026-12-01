@@ -14,10 +14,10 @@ cppwrf-post --print-config > post.ini                        # varsayılan ayarl
 ```
 
 `cppwrf` Python paketinin parçasıdır ([../PYTHON.md](../PYTHON.md)); `numpy` ve `netCDF4` yeterlidir. `.yaml`
-ayar dosyası için PyYAML, JPEG 2000 / CCSDS paketlemeli GRIB2 için ecCodes'un Python bağlantıları (`pip install
+ayar dosyası için PyYAML, JPEG 2000 / CCSDS paketlemeli GRIB2 için ecCodes'un Python bağlayıcıları (`pip install
 eccodes`) gerekir. Basit paketlemeli GRIB2'yi CPPWRF kendi kodlayıcısıyla yazar, başka bir şeye ihtiyaç duymaz.
 
-## Yöntem: wrf-python'ınki
+## Hesaplama yöntemi (wrf-python)
 
 Her türetilmiş alan wrf-python 1.3.4.1'in hesapladığı gibi hesaplanır: Fortran yordamları numpy'a aktarılmıştır
 (`python/cppwrf/post/wrfpy.py`; her fonksiyon aktardığı yordamın adını verir) ve wrf-python'ın `getvar`'ının
@@ -35,8 +35,8 @@ wrf-python `uvmet10` için projeksiyonun koni formülünü kullanır, ikisi en �
 Yüzey ve kolon: T2 (K, °C), TD2, RH2, yere göre (doğu/kuzey) döndürülmüş 10 m rüzgâr (U10, V10, hız, yön),
 çıktı aralığındaki en büyük 10 m rüzgâr (GUST10, `WSPD10MAX` varsa), MSLP, PSFC, başlangıçtan beri ve son saatlerdeki
 yağış (toplam, konvektif, ızgara ölçekli; kova sayaçları dahil), kar, graupel, yağış türü, kar derinliği, düşük /
-orta / yüksek / toplam bulutluluk, yağışa geçebilir su, CAPE / CIN (yüzey, karışık tabaka, en kararsız parsel), LCL,
-LFC, 0-1 ve 0-3 km fırtınaya göreli helisite, 2-5 km yükselim helisitesi, donma seviyesi, en büyük yansıtıcılık,
+orta / yüksek / toplam bulutluluk, yağışabilir su, CAPE / CIN (yüzey, karışık tabaka, en kararsız parsel), LCL,
+LFC, 0-1 ve 0-3 km fırtınaya göreli helisite, 2-5 km yukarı akım helisitesi, donma seviyesi, en büyük yansıtıcılık,
 bulut tepesi sıcaklığı.
 
 Basınç seviyeleri (varsayılan 1000, 925, 850, 700, 500, 300, 250, 200 hPa): T, TD, RH, Q, GHT, U, V, W, omega,
@@ -99,9 +99,10 @@ grib2:
 
 ## Hız
 
-Dosyalar zaman zaman işlenir, bellek tek bir zamanınki kadar kalır. Intel i7-10750H'de 24 saatlik bir Türkiye örnek koşusu
-(100 x 100 x 45 nokta, 25 saatlik zaman, bütün varsayılan alanlar, NetCDF ve GRIB2): tek süreçle 31-35 s (230 MB
-bellek), `-j 4` ile 16 s.
+Dosyalar her seferinde tek bir çıktı zamanı işlenerek okunur; bellek kullanımı tek bir zamanınki kadar kalır. Intel
+i7-10750H (6 çekirdek) üzerinde 24 saatlik bir Türkiye örnek koşusu (100 x 100 x 45 nokta, 25 saatlik çıktı zamanı,
+bütün varsayılan alanlar, NetCDF ve GRIB2) tek süreçle 31-35 s (230 MB bellek), `-j 4` ile 16 s sürer; iki durumda da
+üretilen dosyalar aynıdır.
 
 ## Python'dan
 

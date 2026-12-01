@@ -63,30 +63,37 @@ uygulanır ve sıcaklıktan 0,5 K'den fazla yüksek çiy noktası atılır. Her 
 
 ## Skorlar
 
-Sürekli değişkenler için sayı, yanlılık (tahmin - gözlem), MAE, RMSE ve korelasyon; rüzgâr için vektör RMSE ve yön
-hatası (gözlenen hız en az 1 m/s iken); yağış için birikim süresi (1, 3, 6, 12, 24 saat) ve eşik (0,1, 1, 5, 10, 25
-mm) başına olasılık tablosu ile POD, FAR, CSI, frekans yanlılığı ve ETS. `--compare` ikinci bir koşuyu tam olarak aynı
-çiftler üzerinde skorlar.
+Sürekli değişkenler için çift sayısı, yanlılık (tahmin - gözlem), MAE, RMSE, Pearson korelasyonu ile gözlem ve tahmin
+ortalamaları hesaplanır. Rüzgâr için vektör farkının RMSE'si (durgun rüzgâr dahil) ve, gözlenen hız en az
+`--min-wind-dir` (1 m/s) iken, -180..180° aralığına getirilmiş yön farkının ortalaması (yanlılık) ile ortalama mutlak
+değeri verilir. Yağış için birikim süresi (1, 3, 6, 12, 24 saat) ve eşik (0,1, 1, 5, 10, 25 mm) başına olumsallık
+(contingency) tablosu ile POD, FAR, CSI, frekans yanlılığı ve ETS'nin yanı sıra yağış miktarlarının yanlılığı, MAE ve
+RMSE'si hesaplanır. `--compare`, ikinci bir koşuyu tam olarak aynı tahmin-gözlem çiftleri üzerinde değerlendirir.
 
 Çıktılar (`-o DIZIN`): `summary.md`, `scores_*.csv`, `contingency.csv`, `pairs.csv`, `stations.csv`, `scores.json`
 ve `plots/` altında tahmin süresine göre skor grafikleri ile istasyon başına yanlılık haritaları.
 
 ## Örnek: 9 km Türkiye örnek vakası, GPU FP32 ile CPU FP64
 
-GFS 2026-11-08 18 UTC, 24 saat, 39,5 K 33 D merkezli 9 km'lik 100 x 100 nokta; aynı vakanın GPU FP32 ve CPU FP64
-koşuları, her üç saatte bir (9 zaman), IEM METAR'larıyla. Alanın içinde 38 havalimanı var; 26'sı bu dönemde rapor
-vermiş (890 rapor, hiçbiri reddedilmemiş), 3156 çift.
+GFS 2026-11-08 18 UTC, 24 saat; 39,5° K, 33° D merkezli Lambert ızgarasında 9 km aralıklı 100 x 100 nokta, 45 düşey
+seviye, WSM6 / Kain-Fritsch / YSU / Noah fiziği. Aynı vakanın GPU FP32 ve CPU FP64 koşuları, üç saatte bir (9 çıktı
+zamanı) IEM METAR gözlemleriyle doğrulanmıştır. Alanın içinde (5 noktalık sınır bölgesinin dışında) 38 havalimanı
+vardır; bunların 26'sı bu dönemde rapor vermiştir (890 rapor, hiçbiri elenmemiştir) ve 3156 çift elde edilmiştir.
 
-| Değişken | n | yanlılık | MAE | RMSE | korelasyon |
-|---|---|---|---|---|---|
-| 2 m sıcaklık (°C) | 211 | +1,19 | 2,03 | 2,54 | 0,94 |
-| 2 m çiy noktası (°C) | 211 | -2,26 | 2,87 | 3,58 | 0,79 |
-| 10 m rüzgâr hızı (m/s) | 211 | +0,49 | 1,22 | 1,61 | 0,55 |
-| 10 m rüzgâr vektörü (m/s) | 180 | | | 2,58 | |
-| QNH (hPa) | 211 | -0,29 | 0,72 | 0,89 | 0,91 |
+| Değişken | n | yanlılık | MAE | RMSE | korelasyon | (CPU FP64: yanlılık / RMSE) |
+|---|---|---|---|---|---|---|
+| 2 m sıcaklık (°C) | 211 | +1,19 | 2,03 | 2,54 | 0,94 | +1,19 / 2,54 |
+| 2 m çiy noktası (°C) | 211 | -2,26 | 2,87 | 3,58 | 0,79 | -2,27 / 3,58 |
+| 2 m bağıl nem (%) | 211 | -11,9 | 14,3 | 18,0 | 0,80 | -11,9 / 18,0 |
+| 10 m rüzgâr hızı (m/s) | 211 | +0,49 | 1,22 | 1,61 | 0,55 | +0,48 / 1,61 |
+| 10 m rüzgâr vektörü (m/s) | 180 | | | 2,58 | | 2,57 |
+| 10 m rüzgâr yönü (derece) | 157 | +0,3 | 48,3 | | | +0,3 / MAE 48,4 |
+| QNH (hPa) | 211 | -0,29 | 0,72 | 0,89 | 0,91 | -0,29 / 0,89 |
 
-İki koşunun skorları ikinci ondalığa kadar aynıdır: tek bir istasyon ve zamanda tahminleri en çok 0,46 K (T2), 0,14
-m/s (rüzgâr) ve 0,01 hPa (QNH) ayrışır; bu, tahmin hatalarının çok altındadır.
+İki koşunun skorları en çok 0,01 (rüzgâr yönünün MAE'sinde 0,1°) farklıdır: tek bir istasyon ve zamanda tahminleri
+en çok 0,46 K (T2), 0,14 m/s (rüzgâr hızı) ve 0,01 hPa (QNH) ayrışır; bu, tahmin hatalarının çok altındadır. ABD
+dışındaki METAR'lar yağış miktarı içermediği için bu örnekte yağış skoru yoktur (yağış skorlarını birim testler
+denetler).
 
 ## Python'dan
 
