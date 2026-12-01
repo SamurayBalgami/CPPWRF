@@ -3321,10 +3321,7 @@ class WrfTranslator:
                     # the nest's FRC_URB2D is the parent cell's (interp_fcnm): proven with the old URBPARM classes only
                     self.error("WRF sf_urban_physics = 1 with nests and use_wudapt_lcz = 1 is not supported by CPPWRF.")
                     ok = False
-                else:
-                    # urban_var_init on the parent after the feedback (suite case UCN3)
-                    self.warn("WRF sf_urban_physics = 1 with nests: CPPWRF matches WRF in FP64 only (the FP32 build "
-                              "refuses it: no real*4 reference).")
+                # else: urban_var_init on the parent after the feedback (suite case UCN3, FP64 and FP32)
             if drag:
                 # check_a_mundo stops slucm_distributed_drag with use_wudapt_lcz = 1
                 self.error("WRF slucm_distributed_drag = .true. (distributed urban drag of the UCM) is not supported "
@@ -3367,9 +3364,7 @@ class WrfTranslator:
                     self.error(f"WRF {', '.join(diff)} differing between the domains with the lake model and nests is "
                                "not supported by CPPWRF (proven with the same lake options on every domain only).")
                     ok = False
-                else:
-                    self.warn("WRF sf_lake_physics = 1 with nests: CPPWRF matches WRF in FP64 only (the FP32 build "
-                              "refuses it: no real*4 reference).")
+                # else: suite cases LKN3, LKN3R, LKN3M, FP64 and FP32
             if lake != 1:
                 ok = False
             if sfs not in (2, 4):

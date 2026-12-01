@@ -37,3 +37,18 @@ STATUS = [
 ]
 
 DATA = {c[0]: 'port_b13_data.tar' for c in CASES}
+
+# LK1 in FP32 against WRF real*4 (wrfref flavor r4, tag v17fp32lu; data v17fp32lu_data.tar: run_LK1_r4 from
+# run_P4_cpu_sp's real*4 inputs): 3 steps (history every step), 1 h, 1 h restarted at 30 min (its wrfrst identical to
+# WRF's); each also a cuda_sp_id case
+_R4 = f"{WR}/run_LK1_r4"
+_FP32 = [
+    ("real_lk1_fp32_cpu", "cpu_sp", "configs/real_lk1_r8.ini", ["real.dir=" + f"{_R4}/steps"],
+     f"{_R4}/steps/wrfout_d01_{_D}", 180, _T),
+    ("real_lk1_fp32_cpu_1h", "cpu_sp", "configs/real_lk1_r8.ini", ["real.dir=" + _R4] + _1H, f"{_R4}/wrfout_d01_{_D}",
+     3600, _T),
+    ("real_lk1_fp32_cpu_1h_rst", "cpu_sp", "configs/real_lk1_r8.ini",
+     ["real.dir=" + _R4] + _1H + ["suite.restart_at=1800"], f"{_R4}/wrfout_d01_{_D}", 3600, _T),
+]
+CASES += _FP32
+DATA.update({c[0]: 'v17fp32lu_data.tar' for c in _FP32})

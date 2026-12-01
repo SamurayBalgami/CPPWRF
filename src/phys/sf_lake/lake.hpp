@@ -1279,17 +1279,22 @@ inline void lakeini_point(const LakeGrid& g, real tsk, int isltyp, LakeInitPoint
   fill(p.zi, p.zi + 16, real(0.0));
   fill(p.lake_icefrac, p.lake_icefrac + 11, real(0.0));
   p.snl2d = real(0.0);
-  // soil properties (5227-5255): sand / clay of the category (14 -> 15), the k loop vectorised (pow lanes)
+  // soil properties (5227-5255): sand / clay of the category (14 -> 15), the k loop vectorised (pow lanes). WRF -r8:
+  // 2 iterations per vector, every one of the 10 in a libmvec lane. WRF real*4 (the REAL stores make it 4 iterations
+  // per vector, each REAL(r8) pow two 2-lane calls): k = 1..8 in libmvec's lanes, k = 9, 10 in the scalar epilogue
+  // (gfortran -fopt-info-vec and the optimized dump of module_sf_lake.o, real*4)
   int isl = isltyp;
   if (isl == 14) isl = isl + 1;
   for (int k = 1; k <= nlevsoil; ++k) {
+    const int li = std::is_same_v<real, float> ? 0 : k - 1;
+    const int ln = std::is_same_v<real, float> ? (k <= (nlevsoil & ~3) ? 2 : 1) : nlevsoil;
     const r8 clay2d = rl(kClay[isl - 1]), sand2d = rl(kSand[isl - 1]);  // sand3d / clay3d: REAL
     const real watsat = real(0.489 - 0.00126 * sand2d);
     p.watsat[k] = watsat;
     const r8 bd2d = (1. - r8(watsat)) * 2.7e3;
     const r8 tkm2d = (8.80 * sand2d + 2.92 * clay2d) / (sand2d + clay2d);
-    p.tkmg[k] = real(vm::pow(tkm2d, 1. - r8(watsat), k - 1, nlevsoil));
-    p.tksatu[k] = real(r8(p.tkmg[k]) * vm::pow(0.57, r8(watsat), k - 1, nlevsoil));
+    p.tkmg[k] = real(vm::pow(tkm2d, 1. - r8(watsat), li, ln));
+    p.tksatu[k] = real(r8(p.tkmg[k]) * vm::pow(0.57, r8(watsat), li, ln));
     p.tkdry[k] = real((0.135 * bd2d + 64.7) / (2.7e3 - 0.947 * bd2d));
     p.csol[k] = real((2.128 * sand2d + 2.385 * clay2d) / (sand2d + clay2d) * 1.e6);
   }

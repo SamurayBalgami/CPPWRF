@@ -40,3 +40,16 @@ STATUS = [
 ]
 
 DATA = {c[0]: 'suite_data.tar,port_b14_data.tar' for c in CASES}
+
+# U4 in FP32 against WRF real*4 (wrfref flavor r4, tag v17fp32lu; data v17fp32lu_data.tar: run_U4_r4 from
+# run_P4_cpu_sp's real*4 inputs with the wrfinput attribute SF_URBAN_PHYSICS = 1 and WRF 4.8.0's URBPARM.TBL,
+# base_U4R4): 3 steps (history every step) and 1 h (restarts with the UCM are not ported); each also a cuda_sp_id case
+_R4 = f"{WR}/run_U4_r4"
+_FP32 = [
+    ("real_p4u_fp32_cpu", "cpu_sp", "configs/real_p4u_r8.ini", ["real.dir=" + f"{_R4}/steps"],
+     f"{_R4}/steps/wrfout_d01_{_D}", 180, _T),
+    ("real_p4u_fp32_cpu_1h", "cpu_sp", "configs/real_p4u_r8.ini", ["real.dir=" + _R4] + _1H,
+     f"{_R4}/wrfout_d01_{_D}", 3600, _T),
+]
+CASES += _FP32
+DATA.update({c[0]: 'v17fp32lu_data.tar' for c in _FP32})

@@ -1752,7 +1752,7 @@ class TestValidationAndWarnings(unittest.TestCase):
             t.translate()
             self.assertTrue(any("(RUC) with nests is supported with num_soil_layers = 9" in x for x in t.errors),
                             (phys, t.errors))
-        # 8. the lake model with nests: translated with the FP64-only warning when the lake options are the same on
+        # 8. the lake model with nests: translated (FP64 and FP32, no warning) when the lake options are the same on
         # every domain; the lake on d01 only (d02 has the Registry default 0) or other per-domain values are errors
         lk = ("&physics sf_surface_physics = 2, 2, sf_sfclay_physics = 1, 1, mp_physics = 6, 6, "
               "use_lakedepth = 0, 0, {lake} /\n")
@@ -1761,7 +1761,7 @@ class TestValidationAndWarnings(unittest.TestCase):
         out = t.translate()
         self.assertEqual(t.errors, [])
         self.assertEqual((out["phys"]["sf_lake_physics"], out["phys"]["use_lakedepth"]), (1, 0))
-        self.assertTrue(any("sf_lake_physics = 1 with nests" in x and "FP64 only" in x for x in t.warnings), t.warnings)
+        self.assertFalse(any("sf_lake_physics = 1 with nests" in x for x in t.warnings), t.warnings)  # FP32 proven too
         for lake, key in (("sf_lake_physics = 1", "sf_lake_physics"),
                           ("sf_lake_physics = 1, 1, lakedepth_default = 50., 10.", "lakedepth_default"),
                           ("sf_lake_physics = 1, 1, lake_min_elev = 5., 1.", "lake_min_elev")):
@@ -2738,12 +2738,11 @@ class TestWrfNamelistSemantics(unittest.TestCase):
             self.assertNotIn("sf_urban_physics", sec["phys"])
             self.assertTrue(any("sf_urban_physics option must be identical in each domain" in n
                                 for n in t.notices), (vals, t.notices))
-        for vals in ("0, 1", "1, 1"):  # the UCM on every domain: translated (FP64 only, suite case UCN3)
+        for vals in ("0, 1", "1, 1"):  # the UCM on every domain: translated (FP64 and FP32, suite case UCN3)
             t, sec = self.translate(self.NEST + f"&physics {sfc}sf_urban_physics = {vals} /\n")
             self.assertEqual(t.errors, [], vals)
             self.assertEqual(sec["phys"]["sf_urban_physics"], 1)
-            self.assertTrue(any("sf_urban_physics = 1 with nests" in w and "FP64 only" in w for w in t.warnings),
-                            (vals, t.warnings))
+            self.assertFalse(any("sf_urban_physics = 1 with nests" in w for w in t.warnings), (vals, t.warnings))
             t, _ = self.translate(self.NEST + f"&physics {sfc}sf_urban_physics = {vals}, use_wudapt_lcz = 1 /\n")
             self.assertTrue(any("use_wudapt_lcz = 1 is not supported" in e for e in t.errors), (vals, t.errors))
 

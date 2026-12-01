@@ -428,6 +428,10 @@ _FP32N = ("nmpn3", "nmpn3r", "tan3", "tan3r", "d6n3", "d6n3r", "d5n3")
 # RUC (RUCN3, the nest's real*4 9-level input from real.exe real*4 on met_N3), NSSL and P3 on nests: tag v17fp32s,
 # data v17fp32s_data.tar
 _FP32S = ("rucn3", "rucn3r", "nsn3", "nsn3r", "p3n3", "p3n3r")
+# the lake model (LKN3 / LKN3R, LKN3M: base_LKN3MR4, run_N3_cpu_sp's inputs with the nest's LAKEMASK changed as
+# base_LKN3M's) and the UCM (UCN3: base_UCN3R4, run_N3_cpu_sp's inputs with SF_URBAN_PHYSICS = 1 and WRF 4.8.0's
+# URBPARM.TBL) on nests: tag v17fp32lu, data v17fp32lu_data.tar
+_FP32LU = ("lkn3", "lkn3r", "lkn3m", "ucn3")
 
 
 def _r4(x):
@@ -442,6 +446,7 @@ def _r4(x):
 
 
 _fp32n = [(c[0].replace("_r8_fp64_cpu", "_fp32_cpu"), "cpu_sp", c[2], _r4(c[3]), _r4(c[4])) + tuple(c[5:])
-          for c in CASES if c[1] == "cpu_dp" and c[0].split("_")[1] in _FP32N + _FP32S and "_r8_fp64_cpu" in c[0]]
+          for c in CASES if c[1] == "cpu_dp" and c[0].split("_")[1] in _FP32N + _FP32S + _FP32LU and "_r8_fp64_cpu" in c[0]]
 CASES += _fp32n
-DATA.update({c[0]: 'v17fp32s_data.tar' if c[0].split("_")[1] in _FP32S else 'v17fp32n_data.tar' for c in _fp32n})
+DATA.update({c[0]: 'v17fp32s_data.tar' if c[0].split("_")[1] in _FP32S else
+             'v17fp32lu_data.tar' if c[0].split("_")[1] in _FP32LU else 'v17fp32n_data.tar' for c in _fp32n})
