@@ -3146,6 +3146,9 @@ class TestWrfNamelistSemantics(unittest.TestCase):
         self.assertEqual(t.errors, [])
         t, _ = self.translate(mv.replace("&physics ", "&physics usemonalb = .true., "))
         self.assertTrue(any("moving nest d02 with usemonalb" in e for e in t.errors), t.errors)
+        # the lake model: bl_init's lakeini on a moved nest's new points is not ported
+        t, _ = self.translate(mv.replace("&physics ", "&physics sf_lake_physics = 1, 1, use_lakedepth = 0, 0, "))
+        self.assertTrue(any("moving nest d02 with" in e and "sf_lake_physics = 1" in e for e in t.errors), t.errors)
         # a nest that does not move: no check
         t, _ = self.translate((self.NEST + self.MOVEPHYS.replace("mp_physics = 6, 6,", "mp_physics = 8, 8,")))
         self.assertFalse(any("moving nest" in e for e in t.errors), t.errors)

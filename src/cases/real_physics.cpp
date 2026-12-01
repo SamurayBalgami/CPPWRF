@@ -383,8 +383,9 @@ void init_real_physics(const io::Config& cfg, Model& m) {
   o.usemonalb = cfg.get_bool("phys.usemonalb", false);  // landuse_init and Noah: ALBBCK from the input
   o.sf_urban_physics = int(cfg.get_int("phys.sf_urban_physics", 0));  // 1: single-layer UCM (with Noah)
   o.use_wudapt_lcz = int(cfg.get_int("phys.use_wudapt_lcz", 0));      // 1: URBPARM_LCZ.TBL
-  // on nests: FP64 without use_wudapt_lcz only (nest_driver refuses the rest)
-  // the lake model (module_sf_lake.F); on nests: FP64 with the same lake options on every domain (nest_driver)
+  // on nests: without use_wudapt_lcz only (nest_driver refuses the rest)
+  // the lake model (module_sf_lake.F); on nests: the same lake options on every domain, in FP32 with Noah only
+  // (nest_driver)
   o.sf_lake_physics = int(cfg.get_int("phys.sf_lake_physics", 0));
   o.use_lakedepth = int(cfg.get_int("phys.use_lakedepth", 1));
   o.lakedepth_default = cfg.get_double("phys.lakedepth_default", 50.);
@@ -1076,6 +1077,7 @@ void phy_init_after_feedback(const io::Config& cfg, Model& m) {
 //    CANWAT = 0 (FNDSNOWH: SNOWH stays);
 //  - cu_init (start_of_simulation false: RAINC, RAINCV stay), kf_eta_init: RTHCUTEN, RQVCUTEN, RQCCUTEN, RQRCUTEN,
 //    RQICUTEN (P_QI), RQSCUTEN (P_QS) = 0, NCA = -100, W0AVG = 0.
+//  - not ported: bl_init's lakeini on the new points (module_physics_init.F:3867-3883, sf_lake_physics = 1)
 void check_phy_init_moved(const io::Config& cfg, const Model& m, const std::string& tag) {
   // phy_init on the new points runs for any physics (WRF calls it without column physics too); the column-physics
   // suite (PhysicsSuite) holds the fields it sets for the options below only
@@ -1088,13 +1090,13 @@ void check_phy_init_moved(const io::Config& cfg, const Model& m, const std::stri
   const long mp = cfg.get_int("phys.mp_physics", 0);
   if (!in(mp, {0, 6}) || !in(o.cu_physics, {0, 1}) || !in(o.bl_pbl_physics, {0, 1}) ||
       !in(o.sf_sfclay_physics, {0, 1}) || !in(o.sf_surface_physics, {0, 2}) || !in(o.rad.ra_lw_physics, {0, 4}) ||
-      !in(o.rad.ra_sw_physics, {0, 4}) || o.sf_urban_physics != 0 || su.urb_ || o.fractional_seaice != 0 ||
-      o.sst_update != 0 || o.tmn_update != 0 || o.usemonalb || o.topo_wind != 0 || o.slope_rad != 0 ||
-      o.topo_shading != 0 || o.gwd_opt != 0)
+      !in(o.rad.ra_sw_physics, {0, 4}) || o.sf_urban_physics != 0 || su.urb_ || o.sf_lake_physics != 0 ||
+      su.lake_ || o.fractional_seaice != 0 || o.sst_update != 0 || o.tmn_update != 0 || o.usemonalb ||
+      o.topo_wind != 0 || o.slope_rad != 0 || o.topo_shading != 0 || o.gwd_opt != 0)
     throw std::runtime_error(tag + ": moving nests: phy_init of a moved nest is ported for mp_physics 0 / 6, "
                              "cu_physics 0 / 1, bl_pbl_physics 0 / 1, sf_sfclay_physics 0 / 1, sf_surface_physics 0 / "
-                             "2, ra_lw / ra_sw_physics 0 / 4 without urban, fractional_seaice, sst_update, tmn_update, "
-                             "usemonalb, gwd_opt and the terrain options");
+                             "2, ra_lw / ra_sw_physics 0 / 4 without urban, the lake model, fractional_seaice, "
+                             "sst_update, tmn_update, usemonalb, gwd_opt and the terrain options");
   // phy_init's fg_init (module_physics_init.F:4961-4986) -> fddagdinit zeroes the nudging tendencies of the new
   // points (module_fdda_psufddagd.F:1516-1530); not ported
   if (o.fdda.grid_fdda != 0)

@@ -205,6 +205,8 @@ WrfHistory::WrfHistory(const io::Config& cfg, const Model& m, std::string out_di
     c.set("tmn_update", std::to_string(o.tmn_update));
     c.set("lagday", std::to_string(o.lagday));
     c.set("num_soil_layers", std::to_string(o.num_soil_layers));
+    c.set("sf_urban_physics", std::to_string(o.sf_urban_physics));  // the UCM fields (feedback), SF_URBAN_PHYSICS
+    c.set("use_wudapt_lcz", std::to_string(o.use_wudapt_lcz));
     c.set("sf_lake_physics", std::to_string(o.sf_lake_physics));  // package simple_lake, SF_LAKE_PHYSICS
     c.set("use_lakedepth", std::to_string(o.use_lakedepth));
     c.set("lakedepth_default", str(o.lakedepth_default)); c.set("lake_min_elev", str(o.lake_min_elev));

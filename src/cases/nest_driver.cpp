@@ -1238,15 +1238,17 @@ int run_nested(const io::Config& root_cfg, const std::string& out_dir) {
   if (root_cfg.has("cppwrf.allow_unverified")) root_cfg.mark_accessed("cppwrf.allow_unverified");
   for (const NestDomainSpec& sp : specs) io::check_option_tiers(sp.cfg, sp.tag + ": ");
   for (const NestDomainSpec& sp : specs) {
-    const long mp = sp.cfg.get_int("phys.mp_physics", 0);
     // Lin, WDM5 / WDM6, the aerosol-aware Thompson, Noah-MP, P3, NSSL and RUC on nests: FP64 against WRF -r8 / -r8d8
     // (LINN3, D6N3, D5N3, TAN3, NMPN3, P3N3, NSN3, RUCN3), FP32 against WRF real*4 (the same cases' FP32 ones)
     // the lake model: proven with the same lake options on every domain (lakeini on the parent after the feedback),
-    // FP64 against WRF -r8 (LKN3, LKN3R, LKN3M), FP32 against WRF real*4 (the same cases' FP32 ones); the lake on some
-    // domains only and other per-domain lake options are not proven
+    // FP64 against WRF -r8 (LKN3, LKN3R, LKN3M), FP32 against WRF real*4 (the same cases' FP32 ones, with Noah); the
+    // lake on some domains only, other per-domain lake options and in FP32 the lake over another LSM are not proven
     {
       const io::Config& c0 = specs[0].cfg;
       const bool lake = sp.cfg.get_int("phys.sf_lake_physics", 0) != 0 || c0.get_int("phys.sf_lake_physics", 0) != 0;
+      if (lake && std::is_same_v<real, float> && sp.cfg.get_int("phys.sf_surface_physics", 0) != 2)
+        throw std::runtime_error(sp.tag + ": the lake model (sf_lake_physics = 1) with nests is supported in FP32 with "
+                                 "the Noah LSM (sf_surface_physics = 2) only");
       if (lake && (sp.cfg.get_int("phys.sf_lake_physics", 0) != c0.get_int("phys.sf_lake_physics", 0) ||
                    sp.cfg.get_int("phys.use_lakedepth", 1) != c0.get_int("phys.use_lakedepth", 1) ||
                    sp.cfg.get_double("phys.lakedepth_default", 50.) != c0.get_double("phys.lakedepth_default", 50.) ||
@@ -1284,8 +1286,9 @@ int run_nested(const io::Config& root_cfg, const std::string& out_dir) {
   // fields of the same packages on both domains (nest_scalar_pairs, WrfHistory::feedback_physics).
   for (const NestDomainSpec& sp : specs) {
     const io::Config& c1 = specs[0].cfg;
+    // sf_urban_physics: check_a_mundo (module_check_a_mundo.F:1063-1077) resets every domain to the innermost's
     for (const char* k : {"phys.mp_physics", "phys.sf_surface_physics", "phys.sf_sfclay_physics", "phys.ra_lw_physics",
-                          "phys.ra_sw_physics", "phys.bl_pbl_physics"})
+                          "phys.ra_sw_physics", "phys.bl_pbl_physics", "phys.sf_urban_physics"})
       if (sp.cfg.get_int(k, 0) != c1.get_int(k, 0))
         throw std::runtime_error(sp.tag + ": " + k + " = " + std::to_string(sp.cfg.get_int(k, 0)) + " differs from d01's " +
                                  std::to_string(c1.get_int(k, 0)) + " (WRF runs one value on every domain)");

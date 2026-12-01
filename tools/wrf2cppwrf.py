@@ -3300,9 +3300,9 @@ class WrfTranslator:
             if aer_opt != 0:
                 self.error(f"WRF aer_opt = {aer_opt} is not supported; CPPWRF supports aer_opt = 0 only.")
 
-        # urban canopy: the single-layer UCM (sf_urban_physics = 1, module_sf_urban.F) with the Noah LSM on one domain,
-        # URBPARM.TBL (use_wudapt_lcz = 0) or URBPARM_LCZ.TBL (1); BEP (2), BEP+BEM (3), slucm_distributed_drag, nests
-        # and restarts with the UCM are not ported (src/phys/sf_urban)
+        # urban canopy: the single-layer UCM (sf_urban_physics = 1, module_sf_urban.F) with the Noah LSM on one domain
+        # with URBPARM.TBL (use_wudapt_lcz = 0) or URBPARM_LCZ.TBL (1), on two-way nests with URBPARM.TBL only; BEP (2),
+        # BEP+BEM (3), slucm_distributed_drag and restarts with the UCM are not ported (src/phys/sf_urban)
         sf_urban = self.get_opt("physics", "sf_urban_physics", 0)
         if sf_urban not in (0, 1):
             self.error(f"WRF sf_urban_physics = {sf_urban} ({'BEP' if sf_urban == 2 else 'BEP+BEM' if sf_urban == 3 else 'unknown'}"
@@ -3341,10 +3341,11 @@ class WrfTranslator:
                     sections["phys"]["use_wudapt_lcz"] = 1
 
         # lake model: sf_lake_physics = 1 (phys/module_sf_lake.F, src/phys/sf_lake) with Noah or Noah-MP on one
-        # real-data domain with a fixed time step; lakeini's options use_lakedepth (0, 1), lakedepth_default and
-        # lake_min_elev. The model also stops on inputs it cannot reproduce (LAKEFLAG = 0, LAKE_DEPTH from WPS with
-        # use_lakedepth = 1). SST update, skin SST and fractional sea ice with the lake (their lake branches in
-        # surface_driver), nests (the lake fields' nest interpolation) and the adaptive time step are not ported
+        # real-data domain or two-way nests (the same lake options on every domain; the FP32 build with Noah only)
+        # with a fixed time step; lakeini's options use_lakedepth (0, 1), lakedepth_default and lake_min_elev. The
+        # model also stops on inputs it cannot reproduce (LAKEFLAG = 0, LAKE_DEPTH from WPS with use_lakedepth = 1).
+        # SST update, skin SST and fractional sea ice with the lake (their lake branches in surface_driver), moving
+        # nests (lakeini on a moved nest's new points) and the adaptive time step are not ported
         lake_vals = self.get_opt_list("physics", "sf_lake_physics")[:max(1, self._max_dom)] or [0]
         lake = lake_vals[0]
         if any(v not in (0, 1) for v in lake_vals):
@@ -4024,13 +4025,13 @@ class WrfTranslator:
         """The physics start_domain's phy_init runs on a moved nest's new points (dyn_em/start_em.F:1007-1101 with
         grid%moved): CPPWRF ports it (src/cases/real_physics.cpp phy_init_moved / check_phy_init_moved) with the column
         physics suite for mp_physics 0 / 6, cu_physics 0 / 1, bl_pbl_physics 0 / 1, sf_sfclay_physics 0 / 1,
-        sf_surface_physics 0 / 2, ra_lw / ra_sw_physics 0 / 4, without urban, fractional_seaice, sst_update,
+        sf_surface_physics 0 / 2, ra_lw / ra_sw_physics 0 / 4, without urban, the lake model, fractional_seaice, sst_update,
         tmn_update, usemonalb, gwd_opt, the terrain options and grid_fdda (fg_init's fddagdinit). The model checks
         the same before the first step."""
         phys = sections.get("phys", {})
         allowed = {"mp_physics": (0, 6), "cu_physics": (0, 1), "bl_pbl_physics": (0, 1), "sf_sfclay_physics": (0, 1),
                    "sf_surface_physics": (0, 2), "ra_lw_physics": (0, 4), "ra_sw_physics": (0, 4)}
-        off = ("sf_urban_physics", "fractional_seaice", "sst_update", "tmn_update", "usemonalb", "topo_wind",
+        off = ("sf_urban_physics", "sf_lake_physics", "fractional_seaice", "sst_update", "tmn_update", "usemonalb", "topo_wind",
                "slope_rad", "topo_shading")
         for mid in sorted(self._moving_ids):
             tag = f"d{mid:02d}"
@@ -4055,7 +4056,7 @@ class WrfTranslator:
                 self.error(f"WRF moving nest {tag} with {', '.join(bad)} is not supported by CPPWRF: phy_init of a "
                            "moved nest is ported for mp_physics 0 / 6, cu_physics 0 / 1, bl_pbl_physics 0 / 1, "
                            "sf_sfclay_physics 0 / 1, sf_surface_physics 0 / 2, ra_lw / ra_sw_physics 0 / 4 without "
-                           "urban, fractional_seaice, sst_update, tmn_update, usemonalb, gwd_opt, the terrain options "
+                           "urban, the lake model, fractional_seaice, sst_update, tmn_update, usemonalb, gwd_opt, the terrain options "
                            "and grid_fdda.")
 
     def format_ini(self, sections: Dict[str, Dict[str, Any]]) -> str:

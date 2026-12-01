@@ -14,12 +14,16 @@ resumes across versions from WRF's wrfrst files.
   parent steps and 1 h) in CPU FP32 against WRF real*4 (wrfref flavor r4; data v17fp32lu_data.tar), each also a CUDA
   FP32 identity case. The FP32 build no longer refuses the lake model and the UCM on nests; the translator no longer
   warns that they match in FP64 only. Restarts with the UCM and the UCM with use_wudapt_lcz = 1 on nests stay
-  unsupported.
+  unsupported. On nests the FP32 build runs the lake model with the Noah LSM only (the cases above).
 
 ### Fixed
-- FP32 build, lake model: lakeini's soil conductivities took the -r8 build's libmvec lanes for every level; WRF real*4
-  vectorises the loop 4 iterations per vector, so levels 1-8 use the 2-lane pow and levels 9 and 10 the scalar one.
-- FP32 build, UCM: AKMS_URB used the von Karman constant in double; WRF's KARMAN is a REAL.
+- Moving nests with the lake model are refused (by the model and the translator): lakeini on the points a move
+  uncovers (bl_init) is not ported.
+- Nests whose INI configuration gives a domain another sf_urban_physics are refused (WRF runs one value on every
+  domain).
+- wrfout / wrfrst: without sf_urban_physics in namelist.input, the model's value now selects the UCM fields
+  (TRL_URB, TBL_URB, TGL_URB and the others fed back from a nest) and SF_URBAN_PHYSICS.
+- tests/verify/vm_data.txt lists v17fp32s_data.tar and v17fp32lu_data.tar (the full-suite data lists missed them).
 
 ## 1.7.0 (2026-12-01)
 

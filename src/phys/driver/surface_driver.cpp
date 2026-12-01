@@ -540,7 +540,7 @@ struct KLsmUrban {
     sh_u(i, j) = o.sh; lh_u(i, j) = o.lh; g_u(i, j) = o.g; rn_u(i, j) = o.rn;
     psim_u(i, j) = o.psim; psih_u(i, j) = o.psih; gz1oz0_u(i, j) = o.gz1oz0;
     u10_u(i, j) = o.u10; v10_u(i, j) = o.v10;
-    akms_u(i, j) = real(wrfc::karman) * o.ust / (o.gz1oz0 - o.psim);  // KARMAN: a REAL of module_sf_noahlsm
+    akms_u(i, j) = wrfc::karman * o.ust / (o.gz1oz0 - o.psim);
     cmr(i, j) = st.cmr; chr(i, j) = st.chr; cmc(i, j) = st.cmc; chc(i, j) = st.chc;
     is_urb(i, j) = 1;
   }

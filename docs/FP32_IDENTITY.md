@@ -104,7 +104,7 @@ references. See [STATUS.md](STATUS.md) for FP64 and [FP32_ACCURACY.md](FP32_ACCU
 | `dropin_au2dt_fp32_cpu` | Adaptive time step via the drop-in launcher | WRF real*4, 3 min | history | CPU suite case |
 
 The five two-way physics variants LINN3, D6N3, D5N3, TAN3 and NMPN3 above have unreleased CPU results.
-The branch defines 77 cases per identity backend. The [1.6.2 release proof](RELEASE_NOTES.md#162-verification)
+The branch defines 107 cases per identity backend. The [1.6.2 release proof](RELEASE_NOTES.md#162-verification)
 completed 63 CUDA FP32 identity checks.
 
 The P4 references are WRF real*4 runs made on a local Linux host, as run_P1/steps (both in fp32id_data.tar), and so
@@ -129,10 +129,11 @@ differs from a rerun of the same `wrf.exe` with the same inputs and namelist her
 is not used for the CPU FP32 cases.
 The LK1 / U4 and LKN3 / LKN3M / UCN3 references (v17fp32lu_data.tar) are WRF real*4 runs of wrfref (flavor r4) from
 P4's and N3's real*4 inputs with the lake model or the UCM switched on (U4 / UCN3 with SF_URBAN_PHYSICS = 1 in the
-inputs and WRF 4.8.0's URBPARM.TBL; LKN3M with the nest's LAKEMASK changed as in the FP64 case). Before them the CPU
-FP32 build differed in lakeini's soil conductivities: real*4 vectorises that loop 4 iterations per vector, so levels 1
-to 8 take libmvec's 2-lane pow and levels 9 and 10 the scalar pow (the -r8 build has all 10 in vector lanes), and in
-the UCM's AKMS_URB, where WRF's KARMAN is a REAL.
+inputs and WRF 4.8.0's URBPARM.TBL; LKN3M with the nest's LAKEMASK changed as in the FP64 case).
+The lake model and the UCM needed no change. WRF real*4 vectorises lakeini's soil conductivity loop 4 iterations per
+vector (levels 1 to 8 in libmvec's 2-lane pow, levels 9 and 10 in the scalar pow; the -r8 build has all 10 in vector
+lanes), but for every soil category the double results lie at least 775373 double ulps from a float rounding
+midpoint, so both give the same REAL.
 The RUC4 / N18 / P3MP and RUCN3 / NSN3 / P3N3 references (v17fp32s_data.tar) are WRF real*4 runs of wrfref (flavor
 r4) from P4's real*4 inputs (RUC4: real.exe real*4 on N3's met_em files, whose d01 is P4's domain) and from N3's.
 Before them the CPU FP32 build differed: P3 in cons3 / cons7 (gfortran folds (25.e-6)**3 and (5.e-6)**3 in the
@@ -286,5 +287,10 @@ C3 1.61 / 1.71, C4 3.32 / 3.80. The identity build is the default from 1.3.0.
   refinement), restarts other than those of LINN3R / D6N3R / TAN3R / NMPN3R / RUCN3R / NSN3R / P3N3R / LKN3R / RUC4 / N18 /
   P3MP / LK1 (the UCM has no restart); P3 with mp_physics 51 and NSSL with mp_physics 17 (column tests only). Each needs
   the same work: its WRF real*4 reference, the dumps, its vectorised loops, its REAL constants.
+- The lake model and the UCM in FP32: the cases above run at night (00-01 UTC, no shortwave on any lake or urban
+  point) over unfrozen lakes without snow, with the Noah LSM and the UCM's URBPARM.TBL. The UCM's daytime shortwave
+  and shadow branches, the LCZ tables (use_wudapt_lcz = 1), frozen or snow-covered lakes (phase change, the snow
+  layers) and the lake model with Noah-MP are not checked against WRF real*4 (the FP64 build checks them: U4L, LK2,
+  LK3, LKV, LKN and the column tests). On nests the FP32 build refuses the lake model over an LSM other than Noah.
 - Other compilers or libm versions for WRF real*4 (Intel, AVX2 builds use the 8-lane functions): not covered; the
   references are WRF real*4 built against glibc 2.41, and CPPWRF computes glibc 2.41's float functions on any host.

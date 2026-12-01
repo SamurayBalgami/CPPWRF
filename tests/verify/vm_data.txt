@@ -218,6 +218,12 @@ v17fer_data.tar
 v17god_data.tar
 # GODV: V3 with the Goddard 4-ice microphysics (WRF r8 from run_V3_r8's inputs, wrfrst at 15 min; feat/V17GOD)
 v17godv_data.tar
+# FP32 against WRF real*4 for RUC, NSSL and P3 (RUC4, N18, P3MP, RUCN3, NSN3, P3N3 and their restarted variants:
+# run_<CASE>_r4, wrfref flavor r4, tag v17fp32s; v1.7.0)
+v17fp32s_data.tar
+# FP32 against WRF real*4 for the lake model and the single-layer UCM (LK1, U4, LKN3, LKN3R, LKN3M, UCN3:
+# run_<CASE>_r4, wrfref flavor r4, tag v17fp32lu; feat/V17FP32LU)
+v17fp32lu_data.tar
 # M (239 x 179 x 44, 4 x P4: WPS 4.6.0 + WRF r8 real.exe on GFS 2026-10-12, P4's physics) with WRF r8's 10 min
 # reference, and the inputs of the large domain L (359 x 269 x 44, timed only; feat/MGPU3)
 mgpu3_bench_data.tar
