@@ -5,7 +5,7 @@ a verified configuration, of a configuration key or of an output file is a new m
 restart files (`restart_<step>.nc`) are not a stable interface: they are bound to the commit that wrote them; a run
 resumes across versions from WRF's wrfrst files.
 
-## Unreleased
+## 1.7.0 (2026-12-01)
 
 ### Added
 - The Goddard 4-ice microphysics (mp_physics = 7, NUWRF4ICESCHEME, module_mp_gsfcgce_4ice_nuwrf.F), CPU FP64,

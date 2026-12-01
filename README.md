@@ -1,6 +1,6 @@
 # CPPWRF
 
-Version 1.6.2 ([release notes](docs/RELEASE_NOTES.md)). The Zenodo concept DOI for all versions is
+Version 1.7.0 ([release notes](docs/RELEASE_NOTES.md)). The Zenodo concept DOI for all versions is
 [doi:10.5281/zenodo.24442751](https://doi.org/10.5281/zenodo.24442751). Project site:
 [cppwrf.org](https://cppwrf.org).
 
@@ -87,9 +87,10 @@ one T4's speed on 1.9 M and 4.3 M cell domains, history off); runs across severa
 not been tested yet ([docs/MPI.md](docs/MPI.md)). The BEP urban models and other missing schemes are listed in
 [docs/STATUS.md](docs/STATUS.md#not-yet-implemented) and in [docs/USER_GUIDE.md](docs/USER_GUIDE.md#rejected-options-and-why).
 
-This branch also contains unreleased FP64 Ferrier-Aligo (`mp_physics = 5`), Goddard 4-ice (`mp_physics = 7`)
-and Pleim-Xiu LSM (`sf_surface_physics = 7`), plus FP32 two-way nests with Lin, WDM5/6, aerosol-aware Thompson
-and Noah-MP. See [the changelog](CHANGELOG.md#unreleased) for restrictions and case results.
+Version 1.7.0 adds the Ferrier-Aligo (`mp_physics = 5`) and Goddard 4-ice (`mp_physics = 7`) microphysics and the
+Pleim-Xiu LSM (`sf_surface_physics = 7`) in FP64, FP32 identity for RUC, NSSL and P3 and for two-way nests with Lin,
+WDM5/6, aerosol-aware Thompson, Noah-MP, RUC, NSSL and P3, and two-GPU runs verified at v1.7. See the
+[changelog](CHANGELOG.md#170-2026-12-01) for restrictions and case results.
 
 ## How it is verified
 

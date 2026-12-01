@@ -1,7 +1,7 @@
 # CPPWRF: status and verification
 
-Version 1.6.2. See [RELEASE_NOTES.md](RELEASE_NOTES.md) for released results and the
-[Unreleased changelog](../CHANGELOG.md#unreleased) for changes on this branch.
+Version 1.7.0. See [RELEASE_NOTES.md](RELEASE_NOTES.md) for released results and the
+[changelog](../CHANGELOG.md#170-2026-12-01) for the changes in 1.7.0.
 
 For v1.6.2, CPU CI passed all 40 jobs at `b60770c2` (run `46355378550`). CUDA verification on GCP G4
 (RTX PRO 6000 Blackwell, sm_120, nvcc 13.1.115) at `bc9d2b4d`, with the release's device code, passed 510 CUDA
