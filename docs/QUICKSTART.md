@@ -9,7 +9,8 @@ docker run --rm -v "$PWD/out:/out" ghcr.io/xassemblianist/cppwrf:latest-cpu quic
 ```
 
 For NVIDIA GPUs, install NVIDIA Container Toolkit and use a CUDA 13.0-compatible driver (Linux 580.65.06 or later).
-The CUDA image is compiled for sm_75 (T4, RTX 20xx), sm_80, sm_86, sm_89, sm_90 and sm_120 GPUs.
+The CUDA image is compiled for the CUDA compute capabilities `sm_75` (T4, RTX 20xx), `sm_80` (A100), `sm_86`,
+`sm_89` (L4), `sm_90` and `sm_120` (RTX PRO 6000 Blackwell).
 
 ```bash
 docker run --rm --gpus all -v "$PWD/out:/out" ghcr.io/xassemblianist/cppwrf:latest-cuda quickstart
@@ -24,24 +25,31 @@ before the image name to use another archived cycle.
 The container runs as root, so on Linux the files in `out/` belong to root. To own them yourself, create `out`
 first and add `--user "$(id -u):$(id -g)"` before the image name.
 
-Add `--hours 6` after `quickstart` to request a six-hour forecast (any whole number from 1 to 24).
-Add `--mode cpu-fp32` or `--mode cpu-fp64` on the CPU image (default `cpu-fp64`). The CUDA image has
-`gpu-fp32` (default), `gpu-fp64` and `cpu-fp64`. These images ship with WPS 4.6.0 (with two upstream fixes, listed
-in `/opt/weather/notices/README.md`), the WRF 4.8.0 run tables, CPPWRF's replacement for `real.exe` and the plotting
-dependencies. The run has two domains at 15 km and 5 km.
+Options and contents:
+
+- **Forecast length:** add `--hours 6` after `quickstart` for a six-hour forecast (any whole number from 1 to 24).
+- **Build:** the CPU image has `--mode cpu-fp64` (default) and `--mode cpu-fp32`; the CUDA image has `gpu-fp32`
+  (default), `gpu-fp64` and `cpu-fp64`.
+- **Included software:** the WRF Preprocessing System (WPS) 4.6.0 with two upstream fixes (listed in
+  `/opt/weather/notices/README.md`), the WRF 4.8.0 run tables, CPPWRF's replacement for `real.exe` and the plotting
+  dependencies.
+- **The run:** two domains, at 15 km and 5 km.
 
 What the images have been checked for: the publishing workflow builds both images on a machine without a GPU, runs
-the small self-test case (`examples/selftest`) of the CPU image's two builds and the CUDA image's `cpu-fp64` build
+the small self-test case (`examples/selftest`) of the CPU image's two builds and of the CUDA image's `cpu-fp64` build
 without network access, and checks that the WPS programs find their libraries. The images themselves have not been
-run through the verification suite, and their GPU builds have not been run by the workflow.
+run through the verification suite, and the workflow does not run their GPU builds.
 
-The CPU image is Debian 13 with GCC 14 and glibc 2.41, the system of the WRF reference builds, and its builds use the same strict
-floating-point settings; bit identity with WRF 4.8.0 applies to the verified configurations of
-[STATUS.md](STATUS.md) and [FP32_IDENTITY.md](FP32_IDENTITY.md), not to every namelist. The FP32 builds carry glibc
-2.41's float functions, so their results do not depend on the image's libm. The CUDA image is Ubuntu 24.04 (glibc
-2.39), and the host code of its FP64 builds calls that libm: compare `gpu-fp64` or `cpu-fp64` there with
-`cppwrf-compare` against a reference before relying on bit identity. See
-[INSTALL.md](INSTALL.md#the-glibc-math-options-and-why-they-exist).
+Bit identity in the containers:
+
+- The CPU image is Debian 13 with GCC 14 and glibc 2.41, the system of the WRF reference builds, and its builds use
+  the same strict floating-point settings. Bit identity with WRF 4.8.0 applies to the verified configurations of
+  [STATUS.md](STATUS.md) and [FP32_IDENTITY.md](FP32_IDENTITY.md), not to every namelist.
+- The FP32 builds carry glibc 2.41's float functions, so their results do not depend on the image's math library
+  (libm).
+- The CUDA image is Ubuntu 24.04 (glibc 2.39), and the CPU-side code of its FP64 builds calls that libm. Compare
+  `gpu-fp64` or `cpu-fp64` there with a reference using `cppwrf-compare` before relying on bit identity. See
+  [INSTALL.md](INSTALL.md#the-glibc-math-options-and-why-they-exist).
 
 ## Without Docker
 
@@ -112,12 +120,12 @@ Copy those values to `num_metgrid_levels` and `num_land_cat` in `namelist.input`
 cppwrf-realexe --precision float
 ```
 
-`cppwrf-realexe` writes `wrfinput_d01`, `wrfinput_d02` and `wrfbdy_d01`, the files of WRF's real.exe. They are
-identical to real.exe's in CPPWRF's tests ([REAL.md](REAL.md)). The logs `rsl.out.0000` and `rsl.error.0000` end with
-`real_em: SUCCESS COMPLETE REAL_EM INIT`. WRF's own `real.exe` works here too.
+`cppwrf-realexe` writes the same files as WRF's `real.exe`: `wrfinput_d01`, `wrfinput_d02` and `wrfbdy_d01`. They are
+bit-identical to `real.exe`'s in CPPWRF's tests ([REAL.md](REAL.md)). The logs `rsl.out.0000` and `rsl.error.0000`
+end with `real_em: SUCCESS COMPLETE REAL_EM INIT`. WRF's own `real.exe` works here too.
 
-`num_metgrid_levels` and `num_land_cat` must be the met_em files' values, as for real.exe. `run.sh` reads them from the
-first met_em file.
+As for `real.exe`, `num_metgrid_levels` and `num_land_cat` must match the met_em files; `examples/quickstart/run.sh`
+reads them from the first met_em file.
 
 ## 3. cppwrf-wrf: the forecast
 
@@ -129,12 +137,12 @@ cppwrf-wrf --mode gpu-fp32           # or cpu-fp64 --threads $(nproc), gpu-fp64
 
 `cppwrf-wrf` reads `namelist.input` and writes WRF's files into the run directory:
 
-- `wrfout_d01_2026-10-12_00:00:00` ... `_03:00:00` and the same for `d02`, one file per hour as
-  `frames_per_outfile = 1` asks;
+- `wrfout_d01_2026-10-12_00:00:00` to `_03:00:00` and the same for `d02`, one file per hour because
+  `frames_per_outfile = 1`;
 - `rsl.out.0000` and `rsl.error.0000`, with WRF's `Timing for main` lines.
 
-The last line of the logs, and of the terminal, is `d01 2026-10-12_03:00:00 wrf: SUCCESS COMPLETE WRF`. Scripts
-that check wrf.exe's runs work unchanged:
+The last line of the logs and of the terminal is `d01 2026-10-12_03:00:00 wrf: SUCCESS COMPLETE WRF`, so scripts
+that check `wrf.exe` runs work unchanged:
 
 ```bash
 grep -q "SUCCESS COMPLETE WRF" rsl.out.0000 && echo done

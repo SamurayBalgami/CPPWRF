@@ -4,6 +4,7 @@
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24442751.svg)](https://doi.org/10.5281/zenodo.24442751)
 [![Site](https://img.shields.io/badge/site-cppwrf.org-006477)](https://cppwrf.org)
+[![Sponsor](https://img.shields.io/badge/sponsor-GitHub%20Sponsors-ea4aaa)](https://github.com/sponsors/Xassemblianist)
 
 CPPWRF is a C++20 / CUDA port of the WRF-ARW v4.8.0 weather model: the dynamical core, the physics, static and moving
 nests, `real.exe` and `ideal.exe`. One source tree builds for CPUs (OpenMP, MPI) and NVIDIA GPUs (CUDA), in FP64 or

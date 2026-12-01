@@ -39,85 +39,91 @@ The historical [release notes](RELEASE_NOTES.md) give the other runs and their s
 | Lake model | CLM lake model (sf_lake_physics = 1, module_sf_lake.F: lakeini and Lake) with Noah or Noah-MP, use_lakedepth 0 / 1, lakedepth_default, lake_min_elev; a real-data domain or two-way nests (FP64, the same lake options on every domain; the nest's lake state from the parent, lakeini on the parent after the feedback), fixed time step, inputs from WRF's real.exe with LAKEFLAG = 1 and no lake depth in use (use_lakedepth = 0 or LAKE_DEPTH_FLAG = 0); restart fields; not with sst_update, sst_skin or fractional_seaice: column test tests/phys/sf_lake (lakeini and Lake bit for bit with WRF's object, snow layers, lake ice); suite cases LK1, LK2, LK3, LKV, LKN (3 steps and 1 h), restart_lk1 and on nests LKN3, LKN3R (restarted), and LKN3M, at tolerance 0 on CPU and NVIDIA CUDA FP64 in the v1.6.2 suite | verified |
 | Nudging | grid (analysis) nudging, grid_fdda = 1 (PSUFDDAGD: guv, gt, gq, if_no_pbl_nudging_uv / t / q, if_zfac_* / k_zfac_*, fgdt, fgdtzero, if_ramping / dtramp_min, gfdda_end_h, gfdda_interval_m, per domain; wrffdda_d0N from real.exe or cppwrf_real; restarts, nests); spectral nudging, grid_fdda = 2 (domain 1; module_fdda_spnudging.F with WRF's FFTPACK5 rfftmi / rfftmf / rfftmb translated statement by statement; gph, xwavenum / ywavenum, if_no_pbl_nudging_ph, if_zfac_ph / k_zfac_ph, dk_zfac_*, ktrop) in the FP32 build against WRF real*4: suite cases SN4A-C (serial WRF, fdda.spnudging_serial_q = true) and SN5A-C (dmpar WRF, the default); refused in the FP64 builds, because WRF 4.8.0's -r8 build passes real(8) arrays to FFTPACK5's real(kind=4) routines and stops (WRF issue #2506); no nests, tiles or MPI ranks | verified |
 | Nudging | observation nudging, obs_nudge_opt = 1 (module_fddaobs_rtfdda.F: OBS_DOMAINd01 read by in4dob, errob, nudob for wind, temperature and moisture; obs_coef_*, obs_rinxy, obs_twindo, obs_ionf, obs_idynin / obs_dtramp, fdda_end, obs_no_pbl_nudge_*, obs_sfc_scheme_horiz / vert, obs_sfcfact / sfcfacr, obs_dpsmx, obs_max_sndng_gap, obs_nudgez*, obs_scl_neg_qv_innov, max_obs; per domain, nests, resumed from WRF wrfrst files; Lambert conformal grids, one tile / one MPI rank; not obs_nudge_pstr) | verified (the suite cases OB1, OB2, OB3, OB4, OB9, OBN, OB1R and the files test ob1 identical to WRF at tolerance 0 on the CPU, and in CUDA FP64 for OB1 ... OBN) |
-| Nesting | static one-way and two-way nests (interp_fcn_sint, bdy_interp1, copy_fcn feedback, sm121/smdsm smoothers, blend_terrain, adjust_tempqv); Noah-MP on two-way nests (the nest's NoahmpWRFinit, the Registry-driven feedback of the Noah-MP state, NoahmpWRFinit on the parent after the feedback, restart): CPU FP64 against WRF 4.8.0 -r8 with the Registry fix of the Noah-MP integer fields' nest interpolation (cropcat, pgsxy, IRNUMSI / MI / FI: interp_fcni / copy_fcni instead of the REAL interp_mask_field / copy_fcnm; stock -r8 aborts at the nest's start with heap corruption, wrfref flavor r8nmp), suite cases NMPN3 / NMPN3R; CPU FP32 against stock WRF 4.8.0 real*4 (4-byte integers through the REAL arguments: no overrun), opt_crop = opt_irr = 0, suite cases NMPN3 / NMPN3R FP32 (with crops or irrigation the FP32 build refuses Noah-MP nests) | verified |
-| Moving nests | prescribed moves (num_moves, move_id, move_interval, move_cd_x / move_cd_y of -1, 0, 1, corral_dist; WRF dmpar built with preset moves, med_nest_move: time_for_move2 and the corral check, shift_domain_em, med_interp_domain, start_domain of the moved nest) of a nest of domain 1 without nests of its own or siblings, parent_grid_ratio up to 3, the nest's interpolation window inside domain 1, the moving nest's physics mp_physics 0 / 6, cu_physics 0 / 1, bl_pbl_physics 0 / 1, sf_sfclay_physics 0 / 1, sf_surface_physics 0 / 2, ra_lw / ra_sw_physics 0 / 4 (without urban, fractional_seaice, sst_update, tmn_update, usemonalb, gwd_opt, the terrain options and grid_fdda); fixed time step, no tiles or MPI ranks, not resumed from a restart file: suite cases MV1 (four moves, 3 parent steps and 1 h) and MV2 (moves cancelled by the corral) identical to WRF on both domains at tolerance 0 on the CPU and in CUDA FP64, MV1 also in CPU FP32 against WRF real*4; time_to_move with prescribed moves is not ported | verified |
-| Vortex-following nests | `[domains] vortex_following = true` (WRF built with configure nesting 3, -DVORTEX_CENTER: time_for_move2's vortex branch, compute_500mb_height, vortex_interval, max_vortex_speed, track_level, time_to_move, corral_dist) with the restrictions of the moving-nests row and one nest (max_dom = 2), no restart file written within the run: differential test tests/nest/vortex; suite cases VX1 (moves at 1 and 2 min, 3 parent steps and 1 h) and VX2 (10 min, moves cancelled by the corral) identical to WRF dmpar (r8dmvortex) on both domains at tolerance 0 on the CPU and in CUDA FP64, VX1 also in CPU FP32 against WRF real*4 (r4dmvortex) | verified |
+| Nesting | Static one-way and two-way nests (interpolation, feedback, smoothing, terrain blending). Noah-MP on two-way nests (NMPN3, NMPN3R): CPU FP64 matches WRF 4.8.0 `-r8` with a Registry fix that interpolates Noah-MP's integer fields with the integer routines (`interp_fcni` / `copy_fcni`; stock `-r8` aborts at the nest's start with heap corruption); CPU FP32 matches stock WRF 4.8.0 real*4 with `opt_crop = opt_irr = 0` (with crops or irrigation the FP32 build refuses Noah-MP nests). | verified |
+| Moving nests | Prescribed moves (`num_moves`, `move_id`, `move_interval`, `move_cd_x` / `move_cd_y` of -1, 0, 1, `corral_dist`) of one nest of domain 1 without nests of its own or siblings, `parent_grid_ratio` up to 3, the nest's interpolation window inside domain 1. The moving nest's physics: `mp_physics` 0 / 6, `cu_physics` 0 / 1, `bl_pbl_physics` 0 / 1, `sf_sfclay_physics` 0 / 1, `sf_surface_physics` 0 / 2, `ra_lw` / `ra_sw_physics` 0 / 4 (without urban, `fractional_seaice`, `sst_update`, `tmn_update`, `usemonalb`, `gwd_opt`, the terrain options and `grid_fdda`). Fixed time step, no tiles or MPI ranks, not resumed from a restart file; `time_to_move` with prescribed moves is not ported. Compared with WRF dmpar built with preset moves: MV1 (four moves) and MV2 (moves cancelled by the corral) on both domains in CPU and CUDA FP64, MV1 also in CPU FP32 against WRF real*4. | verified |
+| Vortex-following nests | `[domains] vortex_following = true` (`vortex_interval`, `max_vortex_speed`, `track_level`, `time_to_move`, `corral_dist`) with the limits of the moving-nests row, one nest (`max_dom = 2`) and no restart file written within the run. Compared with WRF dmpar built with `-DVORTEX_CENTER` (differential test `tests/nest/vortex`; VX1 and VX2 on both domains in CPU and CUDA FP64, VX1 also in CPU FP32 against WRF real*4). | verified |
 | Namelist | physics_suite CONUS and tropical (the -1 options), in tools/wrf2cppwrf.py and in the WRF I/O schema | verified |
 | Diagnostics | accumulation buckets bucket_mm and bucket_J (I_RAINC, I_RAINNC, I_ACSWUPT ... I_ACLWDNBC) and the precipitation windows prec_acc_dt (PREC_ACC_C, PREC_ACC_NC, SNOW_ACC_NC, per domain), output_diagnostics = 1 (T2MIN ... RAINNCVSTD over auxhist3_interval, the auxhist3 files), with the column physics; radar reflectivity (do_radar_ref); nwp_diagnostics = 1 (diagnostic_output_nwp and cal_helicity: WSPD10MAX, UP_HELI_MAX, W_UP_MAX, W_DN_MAX, W_MEAN, GRPL_MAX, REFD_MAX, HAIL_MAXK1, HAIL_MAX2D over the history interval; specified boundaries, one patch, not with Thompson); p_lev_diags = 1 and z_lev_diags = 1 (module_diag_pld.F / module_diag_zld.F: U_PL ... Q_PL on auxhist23, U_ZL ... P_ZL on auxhist22, auxhistN_interval from the start, frames_per_auxhistN, auxhistN_outname, iofields +:h:N:; one domain with the column physics, not resumed) | verified |
 | I/O | reads wrfinput_d0N / wrfbdy_d01; writes WRF v4.8.0 wrfout_d0N and wrfrst_d0N files (WRF I/O schema, iofields_filename, history_outname / rst_outname, frames_per_outfile, use_netcdf_classic) and its own restart files; native binary output; cppwrf_real (real.exe) | verified |
 | Domain decomposition | One domain and its nests run as P x Q patches with separate memory for their points and halos. Patches can be tiles (`run.tiles`) or MPI ranks (`CPPWRF_MPI`, `run.ranks`). Halo exchanges, layout-independent reductions and one output writer give the same bits across the tested layouts, including up to 48 CPU ranks and CUDA FP64 on two Tesla T4 GPUs on one node. See [MPI.md](MPI.md) and [RELEASE_NOTES.md](RELEASE_NOTES.md). | verified |
 | Ideal cases | WRF's ideal.exe for em_hill2d_x, em_quarter_ss, em_squall2d_x/y, em_grav2d_x; CPPWRF's own analytic tests (rest state, warm bubble, Straka, inertia-gravity wave, 2-D squall line) | verified |
 
-Tier: **verified** means the named cases matched the applicable WRF reference at tolerance 0. References use
-WRF v4.8.0 real*8 (gfortran 14.2, glibc 2.41, one process, `-r8` or `-r8 -fdefault-double-8` as noted)
-or WRF v4.8.0 default real*4 (gfortran 14.2, glibc 2.41, one process). Spectral nudging is FP32 only. For the recorded CUDA
-coverage, see the release results above. CUDA cases added on this branch are listed in the unreleased changelog.
-A port may be merged before that proof at a lower tier: **column_verified** (the scheme's routines
-match WRF's Fortran bit for bit in a column driver, tests/phys) or **unverified** (ported and compiling only, where a
-column driver is impossible). Such options are listed in `data/option_tiers.txt`, the one table the model, cppwrf_real
-and tools/wrf2cppwrf.py read; the model stops on them unless `[cppwrf] allow_unverified = true` (namelist.input:
-`&cppwrf allow_unverified = .true. /`), and a run with the switch logs a warning per option and writes the global
-attribute `CPPWRF_UNVERIFIED_OPTIONS` (e.g. `mp_physics=4:column_verified`) into its wrfout and wrfrst files. The
-table has no row. A whole-model proof removes the option's row.
+Case names in this table (such as P4, N3, MV1) are defined in [Results](#results) below.
+
+**Verification tiers.** **verified** means the named cases matched the applicable WRF reference at tolerance 0. The
+references are WRF v4.8.0 real*8 (gfortran 14.2, glibc 2.41, one process, `-r8` or `-r8 -fdefault-double-8` as noted)
+or WRF v4.8.0 default real*4 (gfortran 14.2, glibc 2.41, one process). Spectral nudging is FP32 only. A port may be
+merged before that proof at a lower tier:
+
+- **column_verified:** the scheme's routines match WRF's compiled Fortran bit for bit in a column test (`tests/phys`);
+- **unverified:** ported and compiling only, where a column test is not possible.
+
+Such options are listed in `data/option_tiers.txt`, which the model, `cppwrf_real` and `tools/wrf2cppwrf.py` read.
+The model refuses them unless `[cppwrf] allow_unverified = true` (in `namelist.input`: `&cppwrf allow_unverified =
+.true. /`) is set; a run with the switch logs a warning per option and writes the global attribute
+`CPPWRF_UNVERIFIED_OPTIONS` (for example `mp_physics=4:column_verified`) into its wrfout and wrfrst files. The list
+is empty at present: a whole-model check removes an option from it.
 
 ## Verification method
 
-1. **Column and kernel tests** (`tests/phys`, `tests/dyn`, `tests/nest`, ctest label `diff`): each scheme
-   and kernel runs on the same inputs in C++ and in WRF v4.8.0's own compiled code: the test's Fortran driver
-   is linked to the objects of the WRF build that made the model references (`tests/phys/wrf_fortran.sh`;
-   `WRF_DIR` = the -r8 build for Kessler, WSM6, KF, Noah, Noah-MP, MYJ, the revised MM5 surface layer,
-   YSU, the diffusion kernels, the nest numerics and the physics suite driver; `WRF_R8D8_DIR` = -r8
-   -fdefault-double-8 for Thompson, MYNN and the cumulus replays). No WRF source is copied or compiled by
-   a test. Every output must be bit-identical in CPU FP64 (tolerance 0, compared as tests/verify/exact.py:
-   NaN equals only NaN, -0 differs from +0; an empty or truncated output fails). This covers Kessler
-   (one and several fall steps), WSM6 (hail_opt 0 and 1, effective radii), Thompson (its tables and the
-   table files it writes), YSU (ysu_topdown_pblmix 0 and 1, with and without the cloud tendencies), MYJ and
-   the Eta surface layer, the revised MM5 surface layer (isfflx 0/1, isftcflx 0-2, iz0tlnd 0-2, kim_tofd),
-   Noah (opt_thcnd 1 and 2) and its sea-ice path, Noah-MP, MYNN-EDMF and the MYNN surface layer (default
-   options; the other options are covered by the model runs, 2.), Kain-Fritsch (its tables bit by bit, both
-   triggers, three moisture sets), the diffusion and damping kernels (km_opt 1-4), the nest interpolation
-   (the model's KSintView3D and the host references; feedback, blending, the nest boundary and coupling are
-   covered by the nest model runs N1-N3), and the physics suite driver. Grell-Freitas-Li and New Tiedtke are
-   checked by replaying the model's own column inputs through WRF's objects (the scheme call; their pre- and
-   post-processing by the model runs P8 and P7). RRTMG has no ctest (its checks need WRF debug dumps); the
-   model runs P3 and P4 cover it. Run them with `cmake -DCPPWRF_DOUBLE=ON -DCPPWRF_ENABLE_CUDA=OFF
-   -DCPPWRF_DIFF_TESTS=ON` and `ctest -L diff`, with `WRF_DIR`, `WRF_R8D8_DIR` and `CPPWRF_WRF_RUNS` set;
-   without them a test is skipped (77). Every full VM suite runs them (`tools/gcp/run_diff_tests.sh`
-   with `diff_data.tar`: the WRF objects and the input subsets; a skipped test fails the suite);
-   `tools/gcp/gcp_difftests.sh --faults DIR` and `tools/colab/colab_suite.sh --diff-only [--tests REGEX]
-   [--faults DIR]` run them alone, with deliberate faults that must be caught. WRF's side is computed on the test
-   machine, so the Fortran drivers get glibc libmvec's vector log / log10 as on Intel
-   (`tests/phys/libmvec_intel.cpp`, linked by `wrf_fortran.sh`; see below): the tests give the same bits on Intel
-   and AMD CPUs.
-2. **Model runs against WRF** (`tests/verify/wrf_suite.py`): WRF v4.8.0 and CPPWRF are run from the same
-   wrfinput/wrfbdy files (119 x 89 x 44, 15 km, dt 60 s; nests 120 x 90 x 44 at 5 km). The CPU FP64 cases
-   compare CPPWRF's wrfout files with WRF's at tolerance 0 (tests/verify/exact.py: NaN equals only NaN, -0
-   differs from +0) in every variable the reference holds, every reference frame up to the case's time, types and
-   attributes, and check that the configuration sets the options of the reference run's namelist.input; so do the
-   CUDA FP64 cases. The CPU FP32 cases (`cpu_sp`) and their GPU twins (`cuda_sp_id`, the default CUDA FP32 identity
-   build) compare with WRF real*4's history files in the same way, at tolerance 0 (section "FP32 against WRF real*4"
-   below). The fast CUDA FP32 cases (`cuda`, `-DCPPWRF_CUDA_FP32_IDENTITY=OFF`) compare fields by relative L2 over the
-   domain. The comparators' own test
-   (tests/verify/selftest.py: one ulp, NaN, -0, a missing variable or frame must fail) runs before the VM suite.
-3. **WRF output files** (`tests/verify/run_wrf_files_test.sh`, ctest `wrf_files_vs_wrf`): the
-   wrfout and wrfrst files of the CPU FP64 runs, and the runs resumed from WRF's restart files,
-   compared with WRF's files at tolerance 0 (values, variables, attributes, global attributes).
-   With `CPPWRF_FILES_TRANSLATED=1` the CPPWRF configuration is generated from the WRF run's
-   `namelist.input` by `tools/wrf2cppwrf.py`.
-4. **Checkpoint dumps** (`tests/verify/wrf_dycore_dumps`): a WRF build that writes intermediate arrays
-   inside solve_em and the physics drivers, used to locate the first differing operation.
-5. **Quick start** (`tools/colab/colab_quickstart.sh`): the builds and runs of README.md and [USER_GUIDE.md](USER_GUIDE.md) from
-   a clean source tree on a Colab G4 runtime (CPU FP64, GPU FP32 and FP64 builds, ctest, the translator's tests, the
-   Straka and em_quarter_ss cases, `examples/quickstart/run.sh` from GFS through WPS and cppwrf_real to wrfout), with
-   the example's GPU FP64 wrfout files compared with the CPU FP64 ones at tolerance 0.
+1. **Column and kernel tests** (`tests/phys`, `tests/dyn`, `tests/nest`, ctest label `diff`):
+   - **How they run:** each scheme and kernel runs on the same inputs in C++ and in WRF v4.8.0's own compiled code.
+     The test's Fortran driver is linked to the objects of the WRF build that made the model references
+     (`tests/phys/wrf_fortran.sh`); no WRF source is copied or compiled by a test. `WRF_DIR` is the `-r8` build
+     (Kessler, WSM6, KF, Noah, Noah-MP, MYJ, the revised MM5 surface layer, YSU, the diffusion kernels, the nest
+     numerics, the physics suite driver); `WRF_R8D8_DIR` is the `-r8 -fdefault-double-8` build ("r8d8", see the note
+     below) for Thompson, MYNN and the cumulus replays.
+   - **Pass criterion:** every output is bit-identical in CPU FP64: tolerance 0 as in `tests/verify/exact.py` (NaN
+     equals only NaN, -0 differs from +0); an empty or truncated output fails.
+   - **What they cover:** Kessler (one and several fall steps), WSM6 (`hail_opt` 0 and 1, effective radii), Thompson
+     (its tables and the table files it writes), YSU (`ysu_topdown_pblmix` 0 and 1, with and without the cloud
+     tendencies), MYJ and the Eta surface layer, the revised MM5 surface layer (`isfflx` 0/1, `isftcflx` 0-2,
+     `iz0tlnd` 0-2, `kim_tofd`), Noah (`opt_thcnd` 1 and 2) and its sea-ice path, Noah-MP, MYNN-EDMF and the MYNN
+     surface layer (default options; the others are covered by the model runs, item 2), Kain-Fritsch (its tables bit by
+     bit, both triggers, three moisture sets), the diffusion and damping kernels (`km_opt` 1-4), the nest
+     interpolation (the model's KSintView3D and the host references; feedback, blending, the nest boundary and
+     coupling are covered by the nest runs N1-N3) and the physics suite driver. Grell-Freitas-Li and New Tiedtke are
+     checked by replaying the model's own column inputs through WRF's objects; their pre- and post-processing is
+     covered by the model runs P8 and P7. RRTMG has no ctest (its checks need WRF debug dumps); the model runs P3 and
+     P4 cover it.
+   - **Running them:** configure with `-DCPPWRF_DOUBLE=ON -DCPPWRF_ENABLE_CUDA=OFF -DCPPWRF_DIFF_TESTS=ON`, set
+     `WRF_DIR`, `WRF_R8D8_DIR` and `CPPWRF_WRF_RUNS`, and run `ctest -L diff`. Without those paths a test exits with
+     ctest's skip code 77. Every full VM suite runs them (`tools/gcp/run_diff_tests.sh` with `diff_data.tar`: the WRF
+     objects and the input subsets), and there a skipped test fails the suite. `tools/gcp/gcp_difftests.sh --faults
+     DIR` and `tools/colab/colab_suite.sh --diff-only [--tests REGEX] [--faults DIR]` run them alone, with deliberate
+     faults that must be caught.
+   - **Intel and AMD:** WRF's side is computed on the test machine, so the Fortran drivers are linked with glibc
+     libmvec's vector log / log10 as on Intel (`tests/phys/libmvec_intel.cpp`); the tests give the same bits on Intel
+     and AMD CPUs.
+2. **Model runs against WRF** (`tests/verify/wrf_suite.py`): WRF v4.8.0 and CPPWRF run from the same
+   wrfinput / wrfbdy files (119 x 89 x 44, 15 km, dt 60 s; nests 120 x 90 x 44 at 5 km).
+   - **CPU and CUDA FP64:** CPPWRF's wrfout files are compared with WRF's at tolerance 0 (`tests/verify/exact.py`) in
+     every variable the reference holds, every reference frame up to the case's time, types and attributes; the
+     suite also checks that the configuration sets the options of the reference run's `namelist.input`.
+   - **FP32 identity:** the CPU FP32 cases (suite group `cpu_sp`) and their GPU twins (`cuda_sp_id`, the default CUDA
+     FP32 build) are compared with WRF real*4's history files in the same way, at tolerance 0
+     ([FP32 against WRF real*4](#fp32-against-wrf-real4)).
+   - **Fast CUDA FP32** (group `cuda`, `-DCPPWRF_CUDA_FP32_IDENTITY=OFF`): fields are compared by relative L2 error
+     over the domain.
+   - The comparators' own test (`tests/verify/selftest.py`: one ulp, NaN, -0, a missing variable or frame must fail)
+     runs before the VM suite.
+3. **WRF output files** (`tests/verify/run_wrf_files_test.sh`, ctest `wrf_files_vs_wrf`): the wrfout and wrfrst files
+   of the CPU FP64 runs, and of runs resumed from WRF's restart files, are compared with WRF's files at tolerance 0
+   (values, variables, attributes, global attributes). With `CPPWRF_FILES_TRANSLATED=1` the CPPWRF configuration is
+   generated from the WRF run's `namelist.input` by `tools/wrf2cppwrf.py`.
+4. **Checkpoint dumps** (`tests/verify/wrf_dycore_dumps`): a WRF build that writes intermediate arrays inside
+   `solve_em` (WRF's time step) and the physics drivers, used to find the first operation that differs.
+5. **Quick start** (`tools/colab/colab_quickstart.sh`): the builds and runs of README.md and [USER_GUIDE.md](USER_GUIDE.md)
+   from a clean source tree on a Colab G4 runtime: CPU FP64, GPU FP32 and FP64 builds, ctest, the translator's tests,
+   the Straka and em_quarter_ss cases, and `examples/quickstart/run.sh` from GFS through WPS and cppwrf_real to
+   wrfout, with the example's GPU FP64 wrfout files compared with the CPU FP64 ones at tolerance 0.
 
-Bit identity on the CPU requires reproducing WRF's arithmetic exactly: the order of every sum and
-product, constant folding done by the Fortran compiler, the halo refresh schedule, and the vector math
-functions (glibc libmvec) that gfortran uses in vectorised loops. CPPWRF calls the same libmvec
-functions for the same loop iterations (`cppwrf::vm` in src/core/backend.hpp). The physics reference
-runs of the schemes with DOUBLE PRECISION variables (Thompson, MYNN, radar reflectivity, New Tiedtke,
-Grell-Freitas, WENO advection, NSSL, P3) use WRF built with `-fdefault-real-8 -fdefault-double-8`, so that these
-variables are 8-byte as in CPPWRF.
+Bit identity on the CPU requires repeating WRF's arithmetic exactly: the order of every sum and product, the
+constants the Fortran compiler folds, the halo refresh schedule, and the vector math functions (glibc libmvec) that
+gfortran uses in vectorised loops. CPPWRF calls the same libmvec functions for the same loop iterations (`cppwrf::vm`
+in src/core/backend.hpp). The schemes with `DOUBLE PRECISION` variables (Thompson, MYNN, radar reflectivity, New
+Tiedtke, Grell-Freitas, WENO advection, NSSL, P3) are compared with WRF built with `-fdefault-real-8
+-fdefault-double-8` ("r8d8"): with `-r8` alone, gfortran makes those variables 16-byte reals, while CPPWRF's are 8-byte.
 
 ## Results
 

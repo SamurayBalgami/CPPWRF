@@ -6,20 +6,21 @@ continues with a real forecast. The Turkish version is [tr/KURULUM.md](tr/KURULU
 
 ## 1. Choose the builds
 
-One source tree gives four installed flavours and five build configurations, counting fast CUDA FP32. They can be installed side by side, and
-`cppwrf-wrf --mode` picks one of them at run time.
+One source tree gives four installable builds, called *flavours*, plus an opt-in fast variant of `gpu-fp32`. They
+can be installed side by side, and `cppwrf-wrf --mode` (or `cppwrf-run --mode`) picks one of them at run time.
 
 | Flavour | CMake flags | Use |
 |---|---|---|
-| `cpu-fp64` | `-DCPPWRF_ENABLE_CUDA=OFF -DCPPWRF_DOUBLE=ON` | FP64 on x86-64 or aarch64 with OpenMP. |
-| `gpu-fp64` | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=ON` | FP64 on NVIDIA GPUs. |
-| `gpu-fp32` | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=OFF` | Default CUDA FP32 identity mode. |
-| `gpu-fp32` (fast) | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=OFF -DCPPWRF_CUDA_FP32_IDENTITY=OFF` | Opt-in fast FP32 with FMA and CUDA math. |
-| `cpu-fp32` | `-DCPPWRF_ENABLE_CUDA=OFF -DCPPWRF_DOUBLE=OFF` | FP32 on x86-64 or aarch64 with OpenMP. |
+| `cpu-fp64` | `-DCPPWRF_ENABLE_CUDA=OFF -DCPPWRF_DOUBLE=ON` | FP64 on the CPU with OpenMP. Bit-identical to WRF v4.8.0 real*8 in the verified configurations of [STATUS.md](STATUS.md). |
+| `gpu-fp64` | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=ON` | FP64 on one NVIDIA GPU. Bit-identical to WRF real*8 and to `cpu-fp64` in the verified configurations. |
+| `gpu-fp32` | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=OFF` | FP32 identity mode (the default) on one NVIDIA GPU. Bit-identical to `cpu-fp32`, and to WRF v4.8.0 real*4 in the verified cases of [FP32_IDENTITY.md](FP32_IDENTITY.md). |
+| `gpu-fp32` (fast) | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=OFF -DCPPWRF_CUDA_FP32_IDENTITY=OFF` | Opt-in fast FP32: FMA contraction and CUDA's math library. Compared with WRF by error norms, not bits ([FP32_ACCURACY.md](FP32_ACCURACY.md)). Installs as `gpu-fp32`. |
+| `cpu-fp32` | `-DCPPWRF_ENABLE_CUDA=OFF -DCPPWRF_DOUBLE=OFF` | FP32 on the CPU with OpenMP. Bit-identical to WRF v4.8.0 real*4 in the verified cases of [FP32_IDENTITY.md](FP32_IDENTITY.md). |
 
 See [STATUS.md](STATUS.md) and [FP32_IDENTITY.md](FP32_IDENTITY.md) for verified configurations and pinned WRF
-references. In the v1.3.0 paper benchmark (`9f9bb77`, RTX PRO 6000 Blackwell, history off), CUDA FP64 stepped
-2.83x to 5.50x as fast as stock GNU WRF v4.8.0 `-r8` on an EPYC 9B45 (48 hardware threads). In that benchmark,
+references. The verified CPUs are x86-64; aarch64 compiles but is not verified. In the v1.3.0 paper benchmark
+(`9f9bb77`, one RTX PRO 6000 Blackwell, history off), CUDA FP64 stepped 2.83x to 5.50x as fast as stock GNU WRF v4.8.0
+`-r8` at its best MPI / OpenMP layout on the same machine's 24-core / 48-thread EPYC 9B45. In that benchmark,
 FP32 identity took 2.1 to 18.0 % longer in steady stepping than fast FP32 (identity time / fast time - 1).
 
 ## 2. Packages
@@ -42,7 +43,7 @@ What CPPWRF needs:
 - **Python 3 with `numpy` and `netCDF4`** for the tools. The namelist translator itself needs only the standard
   library.
 - **For the GPU builds: the CUDA Toolkit 12.1 or later and an NVIDIA GPU of compute capability 7.0 (Volta) or
-  later.** The batched launches pass up to 32 KB of kernel parameters, which older toolkits and GPUs (4 KB) reject.
+  later.** CPPWRF's batched GPU launches pass up to 32 KB of kernel parameters, which older toolkits and GPUs (limited to 4 KB) reject.
   - The whole CUDA build is known to compile with CUDA 12.4, 13.0 and 13.1.
   - Verified CUDA configurations ran on sm_75 (Tesla T4), sm_80 (A100), sm_89 (L4) and sm_120 (RTX PRO 6000 Blackwell).
   - sm_120 needs CUDA 12.8 or later.
@@ -71,7 +72,7 @@ cmake --build build-gpu -j "$(nproc)"
 ctest --test-dir build-cpu -L unit --output-on-failure      # reference-dependent checks can skip
 ```
 
-A CUDA build compiles for a long time. On a machine with little memory, use fewer jobs (`-j 4`): nvcc takes a few
+CUDA builds take a long time to compile. On a machine with little memory, use fewer jobs (`-j 4`): nvcc takes a few
 GB per job on the large physics sources.
 
 ### CMake options
@@ -81,7 +82,7 @@ GB per job on the large physics sources.
 | `CPPWRF_ENABLE_CUDA` | `ON` when nvcc is found | The CUDA backend (one GPU) instead of OpenMP on the CPU. |
 | `CPPWRF_DOUBLE` | `OFF` | `ON`: FP64. `OFF`: FP32. |
 | `CMAKE_CUDA_ARCHITECTURES` | `native` | The GPUs to compile for. `native` means the GPU of the build machine. For binaries that run elsewhere, list them, e.g. `80;86;89;90;120`. |
-| `CPPWRF_NATIVE` | `ON` | `-march=native`. Use `OFF` for binaries that must run on other CPUs. The values are the same either way. |
+| `CPPWRF_NATIVE` | `ON` | `-march=native`. Use `OFF` for binaries that must run on other CPUs. The results are the same either way. |
 | `CPPWRF_PORTABLE_LIBMVEC` | `ON` | See "The glibc-math options" below. |
 | `CPPWRF_LIBMVEC_VENDOR` | `intel` | `intel` or `amd`: see "The glibc-math options" below. |
 | `CPPWRF_CUDA_GLIBC_MATH` | `ON` | See "The glibc-math options" below. |
@@ -90,37 +91,43 @@ GB per job on the large physics sources.
 
 ### The glibc-math options and why they exist
 
-WRF's results depend on the exact rounding of its math functions. Three options make CPPWRF repeat that rounding:
+WRF's results depend on the exact rounding of its math functions. Four CMake options control how CPPWRF repeats that
+rounding:
 
 - **`CPPWRF_PORTABLE_LIBMVEC`.** gfortran calls glibc's vector math library, libmvec, in vectorised loops. libmvec's
   `log` and `log10` use an approximate reciprocal instruction whose last bit differs between Intel and AMD CPUs. The
-  WRF references were made on Intel. `ON` computes these two functions as libmvec does on Intel, on every CPU, so
-  verified CPU cases can reproduce the Intel-based references on AMD CPUs. `OFF` uses the machine's own libmvec. It then matches a WRF built and
-  run on the same machine, but not the Intel-made references.
+  WRF references were made on Intel. `ON` (default) computes these two functions as libmvec does on the vendor chosen
+  by `CPPWRF_LIBMVEC_VENDOR` (Intel by default), on every CPU, so the verified CPU cases reproduce the Intel-made
+  references on AMD CPUs too. `OFF` uses the machine's own libmvec for the CPU's double `log` / `log10`: it then
+  matches a WRF built and run on the same machine, but not the Intel-made references.
 - **`CPPWRF_LIBMVEC_VENDOR`** (`intel` by default, or `amd`). This picks the vendor whose approximate-reciprocal
   results the portable functions use. The choice applies on the CPU and GPU. AMD Zen 3, Zen 4 and Zen 5 share one table.
   The tested Intel generations (Comet Lake, Emerald Rapids and Granite Rapids) share another.
-  See [AMD libmvec mode](STATUS.md) for CPU case results. NVIDIA CUDA table checks cover both modes. HIP is compile-only
+  See [AMD libmvec mode](STATUS.md#amd-mode-cppwrf_libmvec_vendoramd) for CPU case results. NVIDIA CUDA table checks cover both modes. HIP is compile-only
   and whole-model CUDA FP64 with AMD tables remains unverified.
   Older generations were not tested. With `CPPWRF_PORTABLE_LIBMVEC=OFF` only the CPU's double `log` / `log10` follow the
   running CPU instead; the FP32 `powf`, the GPU and `ctest -L diff` keep the vendor's tables, so use OFF only on a
   CPU of the chosen vendor (CMake warns).
-- **`CPPWRF_CUDA_GLIBC_MATH`** (CUDA FP64 builds only). `ON` runs ports of glibc's `exp`, `log`, `pow` and the other
+- **`CPPWRF_CUDA_GLIBC_MATH`** (CUDA FP64 builds only; `ON` by default). `ON` runs ports of glibc's `exp`, `log`, `pow` and the other
   math functions on the GPU instead of CUDA's math library. The exact tests use this setting. See [STATUS.md](STATUS.md) for reference results. `OFF` uses CUDA's math library, which agrees with WRF to roundoff only.
 - **`CPPWRF_CUDA_FP32_IDENTITY`** (CUDA FP32 builds only; needs `CPPWRF_CUDA_GLIBC_MATH=ON`). `ON` (default) turns
   FMA contraction off in every kernel and runs glibc 2.41's float functions on the GPU, so `gpu-fp32` gives the same
   bits as `cpu-fp32`. `OFF` is the opt-in fast mode (FMA contraction, CUDA's math library; [FP32_ACCURACY.md](FP32_ACCURACY.md)).
 
 The FP32 builds do not call the host's libm for float functions: the executables carry glibc 2.41's (checked equal on
-every float input, and on 2^32 argument pairs and the special values for powf and atan2f), so `cpu-fp32` gives WRF real*4's bits with other glibc versions too (proven with binaries built on Ubuntu 24.04,
-glibc 2.39).
+every float input, and on 2^32 argument pairs and the special values for powf and atan2f), so `cpu-fp32` gives WRF real*4's bits in the verified cases with other glibc versions too (checked with binaries
+built on Ubuntu 24.04, glibc 2.39).
 
-The CMake files also refuse flags that change results: `-ffast-math`, `-Ofast`, `-ffp-contract=fast`, x87 arithmetic
-(`-mfpmath=387`, `-m32`, `-fexcess-precision=fast`; the builds are SSE2 x86-64 or aarch64), and on the GPU
-`--use_fast_math`, `-ftz=true`, `-prec-div=false`, `-prec-sqrt=false` and, in the FP64 and FP32 identity builds,
-`--fmad=true`; in the flags of every configuration the build can compile (`CMAKE_<LANG>_FLAGS_<CONFIG>` included). They
-set `-ffp-contract=off` and nvcc's `--fmad=false` (FP64 and default FP32) themselves. [USER_GUIDE.md](USER_GUIDE.md) ("Required Flags and Determinism") explains each
-one.
+The CMake files set `-ffp-contract=off` and nvcc's `--fmad=false` (FP64 and default FP32) themselves, and refuse
+flags that change results, in the flags of every configuration the build can compile (`CMAKE_<LANG>_FLAGS_<CONFIG>`
+included):
+
+- **CPU:** `-ffast-math`, `-Ofast`, `-ffp-contract=fast`, and x87 arithmetic (`-mfpmath=387`, `-m32`,
+  `-fexcess-precision=fast`; the builds are SSE2 x86-64 or aarch64).
+- **GPU:** `--use_fast_math`, `-ftz=true`, `-prec-div=false`, `-prec-sqrt=false` and, in the FP64 and FP32 identity
+  builds, `--fmad=true`.
+
+[USER_GUIDE.md](USER_GUIDE.md#required-flags-and-determinism) explains each one.
 
 ## 4. Install
 
@@ -134,7 +141,7 @@ The layout is:
 | Path | Contents |
 |---|---|
 | `bin/cppwrf-<flavour>` | The model of each installed flavour. `bin/cppwrf` links to the last one installed. |
-| `bin/cppwrf_real` | real.exe |
+| `bin/cppwrf_real` | the real.exe replacement (called by `cppwrf-realexe`) |
 | `bin/cppwrf-run`, `bin/cppwrf-wrf`, `bin/cppwrf-realexe`, `bin/cppwrf-check`, `bin/cppwrf-compare`, `bin/cppwrf-bench`, `bin/cppwrf-fit`, `bin/cppwrf-post`, `bin/cppwrf-verify-obs` | The user tools |
 | `share/cppwrf/data` | The RRTMG tables and the WRF I/O schema that the binaries read |
 | `share/cppwrf/tools`, `share/cppwrf/python`, `share/cppwrf/verify` | The namelist translator, the `cppwrf` Python package, the comparison code |
@@ -159,7 +166,7 @@ The Docker images bundle the tables, and the one-command quick start stages them
 $HOME/cppwrf/share/cppwrf/examples/selftest/run.sh cpu-fp64     # and gpu-fp64, gpu-fp32 for the GPU builds
 ```
 
-The self-test runs a tiny em_quarter_ss case (10 x 10 x 10 points, 5 steps) through `cppwrf-wrf`. It then hashes
+The self-test runs a tiny idealized supercell case (`em_quarter_ss`, 10 x 10 x 10 points, 5 steps) through `cppwrf-wrf`. It then hashes
 the values of the last frame (SHA-256 over U, V, W, PH, T, MU, P, QVAPOR, QCLOUD and QRAIN as float64). The FP64
 flavours must print exactly:
 
