@@ -55,7 +55,7 @@ Apptainer images) does both steps in one command:
   and other surface input sources, prepare the inputs with WRF's `real.exe`. See [REAL.md](REAL.md#not-covered).
 - **Build.** The launcher prefers an available GPU build and prints its choice. Use `--mode` for precision-specific
   options. Spectral nudging needs FP32. Ferrier-Aligo, Goddard 4-ice, Pleim-Xiu LSM, NWP and level diagnostics,
-  `tslist` and lake nests need FP64. If switching precision, use `--real always` to remake
+  `tslist` need FP64 (the lake model on FP32 nests needs Noah). If switching precision, use `--real always` to remake
   CPPWRF-generated inputs. The real step writes `cppwrf_work/real.rsl.*` logs after a successful initialization.
 - **Errors.** Unsupported namelist settings stop the launch. Missing inputs give a message of the form
   `no model input in <dir>: wrfinput_d01 and wrfbdy_d01 missing and met_em.d01.<date>.nc (metgrid.exe's output) not there`.
@@ -86,8 +86,9 @@ running.
 - **Options without a port** stop the run at start-up with the option, the value and what is supported. They are:
   - moving nests outside the supported prescribed and vortex-following modes for a single nest of domain 1 ([NESTING.md](NESTING.md));
   - vertical nest refinement, ndown.exe;
-  - the urban models other than the single-layer UCM with Noah; the lake model on FP32 nests, with land surface models
-    other than Noah or Noah-MP, or with WRF's lake depth in use;
+  - the urban models other than the single-layer UCM with Noah; the lake model on FP32 nests with a land surface model
+    other than Noah, with land surface models other than Noah or Noah-MP, or with WRF's lake depth in use; the lake
+    model and the UCM on moving nests;
   - spectral nudging in FP64, on nests or with domain decomposition; observation nudging on grids other than Lambert conformal, with tiles or MPI ranks;
   - stochastic physics and chemistry;
   - I/O forms other than NetCDF;

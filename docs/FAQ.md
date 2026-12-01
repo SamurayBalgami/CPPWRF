@@ -84,8 +84,8 @@ silently. `physics_suite` and its `-1` values (take the suite's scheme) work as 
 - moving nests beyond a single nest of domain 1 (prescribed moves and vortex following of a nest of domain 1 are
   ported), vertical nest refinement, `ndown.exe`;
 - the urban canopy models other than the single-layer UCM (`sf_urban_physics = 1` with Noah); the lake model
-  (`sf_lake_physics = 1`) with land surface models other than Noah / Noah-MP, on nests in FP32, or with WRF's lake
-  depth in use (`LAKE_DEPTH_FLAG = 1` and `use_lakedepth = 1`);
+  (`sf_lake_physics = 1`) with land surface models other than Noah / Noah-MP, on FP32 nests with an LSM other than Noah, or with
+  WRF's lake depth in use (`LAKE_DEPTH_FLAG = 1` and `use_lakedepth = 1`); the lake model and the UCM on moving nests;
 - the schemes outside the ported list; Ferrier-Aligo, Goddard 4-ice and the Pleim-Xiu LSM only in FP64 on one domain;
 - Noah-MP's options outside the listed values;
 - spectral nudging in FP64, on nests or with domain decomposition; observation nudging on grids other than Lambert

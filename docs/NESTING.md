@@ -90,7 +90,7 @@ from run_nested in the same place) ports, in WRF's order:
    `phy_init` on the new points (set_tiles with imask_nostag; moved: IVGTYP, landuse_init, the effective radii,
    bl_init's accumulations, Noah's LSMINIT, kf_eta_init; THC), ported with the column physics suite for
    mp_physics 0 / 6, cu_physics 0 / 1, bl_pbl_physics 0 / 1, sf_sfclay_physics 0 / 1, sf_surface_physics 0 / 2,
-   ra 0 / 4, without urban, fractional_seaice, sst_update, tmn_update, usemonalb, gwd_opt, the terrain options and
+   ra 0 / 4, without urban, the lake model, fractional_seaice, sst_update, tmn_update, usemonalb, gwd_opt, the terrain options and
    grid_fdda (fg_init's fddagdinit); other physics, or none, is an error before the first step (translator and model);
    `ctopo = ctopo2 = 1` (topo_wind = 0) over the whole nest; `set_physical_bc2d / 3d` (the nest's edge points copied
    into the halo) of u, v, w, ph, t (both levels), mu_1, mu_2, the base state, php, al, alt, tke, moist, scalar and
