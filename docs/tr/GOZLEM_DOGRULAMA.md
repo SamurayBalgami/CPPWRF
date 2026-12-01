@@ -3,7 +3,7 @@
 `cppwrf-verify-obs`, bir koşunun wrfout dosyalarını alanındaki ve dönemindeki yer gözlemleriyle karşılaştırır: 2 m
 sıcaklık, çiy noktası ve nem, 10 m rüzgâr, basınç ve yağış; skorlar değişken, tahmin süresi ve istasyon başına
 hesaplanır. Gözlemleri kendisi indirir (NOAA NCEI'nin ISD arşivi ya da Iowa Environmental Mesonet'in METAR arşivi)
-veya sizin CSV dosyanızı okur. İngilizcesi ve tüm ayrıntılar: [../VERIFY_OBS.md](../VERIFY_OBS.md).
+veya sizin CSV dosyanızı okur. İngilizce sürüm ve tüm ayrıntılar için bkz. [VERIFY_OBS.md](../VERIFY_OBS.md).
 
 ```bash
 cppwrf-verify-obs kosu/wrfout_d01_*                                  # alandaki bütün havalimanlarının METAR'ları
@@ -85,7 +85,7 @@ değeri verilir. Yağış için birikim süresi (1, 3, 6, 12, 24 saat) ve eşik 
 RMSE'si hesaplanır. `--compare`, ikinci bir koşuyu tam olarak aynı tahmin-gözlem çiftleri üzerinde değerlendirir.
 
 Çıktılar (`-o DIZIN`): `summary.md`, `scores_*.csv`, `contingency.csv`, `pairs.csv`, `stations.csv`, `scores.json`
-ve `plots/` altında tahmin süresine göre skor grafikleri ile istasyon başına yanlılık haritaları.
+ve `plots/` altında tahmin süresine göre skor grafikleri ile istasyon bazında yanlılık haritaları.
 
 ## Örnek: 9 km Türkiye örnek vakası, GPU FP32 ile CPU FP64
 

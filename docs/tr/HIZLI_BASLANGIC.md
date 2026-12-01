@@ -28,7 +28,7 @@ Kapsayıcı root olarak çalışır; Linux'ta `out/` içindeki dosyalar root'a a
 Altı saatlik tahmin için `quickstart` komutundan sonra `--hours 6` ekleyin (1 ile 24 arasında tam sayı).
 CPU imgesi `--mode cpu-fp64` (varsayılan) ve `--mode cpu-fp32` kiplerini içerir. CUDA imgesinde
 `gpu-fp32` (varsayılan), `gpu-fp64` ve `cpu-fp64` bulunur. İmgeler WPS 4.6.0 (iki resmî düzeltmeyle; liste
-`/opt/weather/notices/README.md` dosyasında), WRF 4.8.0 koşu tabloları, CPPWRF'in `real.exe` karşılığı ve harita
+`/opt/weather/notices/README.md` dosyasında), WRF 4.8.0 koşu tabloları, CPPWRF'nin `real.exe` karşılığı ve harita
 için gereken Python paketleriyle gelir. Koşu iki alan içerir (15 km ve 5 km'lik iç alan).
 
 İmgelerin nasıl denetlendiği: yayın iş akışı iki imgeyi GPU'suz bir makinede derler, CPU imgesindeki iki derlemenin
@@ -47,8 +47,8 @@ güvenmeden önce oradaki `gpu-fp64` veya `cpu-fp64` sonuçlarını `cppwrf-comp
 
 Bu sayfa, GFS analizinden 3 saatlik bir tahminin haritasına dört adımda ulaşır: WPS, `cppwrf-realexe` (real.exe
 yerine), `cppwrf-wrf` (wrf.exe yerine) ve bir çizim. Elinizde hazır bir WRF koşu dizini varsa yalnızca 3. adım
-yenidir: `wrf.exe`'yi nerede çalıştırıyorsanız `cppwrf-wrf`'yi orada çalıştırın. İngilizcesi
-[../QUICKSTART.md](../QUICKSTART.md)'dir.
+yenidir: `wrf.exe`'yi nerede çalıştırıyorsanız `cppwrf-wrf`'yi (ya da tek komutla `cppwrf run`'ı) orada çalıştırın.
+İngilizce sürüm için bkz. [QUICKSTART.md](../QUICKSTART.md).
 
 ## Gerekenler
 
@@ -141,7 +141,7 @@ Son satır `d01 2026-10-12_03:00:00 wrf: SUCCESS COMPLETE WRF` olur. WRF koşula
 grep -q "SUCCESS COMPLETE WRF" rsl.out.0000 && echo bitti
 ```
 
-CPPWRF'in desteklemediği bir seçenek, koşuyu en başta durdurur. İleti seçeneğin adını, değerini ve desteklenen
+CPPWRF'nin desteklemediği bir seçenek, koşuyu en başta durdurur. İleti seçeneğin adını, değerini ve desteklenen
 değerleri söyler; çıkış durumu sıfırdan farklıdır. Böyle bir seçenek hiçbir zaman sessizce yok sayılmaz.
 
 Varsayılan `gpu-fp32` derlemesi özdeşlik kipini kullanır. Hızlı kip için
@@ -153,7 +153,7 @@ Varsayılan `gpu-fp32` derlemesi özdeşlik kipini kullanır. Hızlı kip için
 python3 "$CPPWRF/examples/quickstart/plot.py" ~/hb/run      # ~/hb/run/slp_t2_d01.png
 ```
 
-Çizim, `cppwrf` Python paketini kullanır (../PYTHON.md):
+Çizim, `cppwrf` Python paketini kullanır ([PYTHON.md](../PYTHON.md)):
 
 ```python
 import cppwrf

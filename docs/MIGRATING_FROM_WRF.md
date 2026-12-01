@@ -1,8 +1,8 @@
 # Migrating from WRF to CPPWRF
 
-CPPWRF is a port of WRF-ARW v4.8.0, not a new model. It reads your `namelist.input` and WRF's input files and writes
-WRF's output files. The verification results below describe the configurations that match WRF. This page says what stays the same, which options are
-ported, what differs, and how to check CPPWRF against your own WRF runs.
+CPPWRF is a port of WRF-ARW v4.8.0, not a new model. It reads your `namelist.input` and WRF's input files, writes
+WRF's output files, and matches WRF bit for bit in the verified configurations described below. This page says what
+stays the same, which options are ported, what differs, and how to check CPPWRF against your own WRF runs.
 
 ## What is identical
 
@@ -24,7 +24,7 @@ ported, what differs, and how to check CPPWRF against your own WRF runs.
   for the fast CUDA FP32 build's error norms.
 
 - **The run directory:** `cppwrf-wrf` and `cppwrf-realexe` are drop-in replacements for `wrf.exe` and `real.exe`
-  (below). They keep WRF's file names and places, the `rsl.out.0000` / `rsl.error.0000` logs with `Timing for main`
+  (below): they run in an existing WRF run directory without converting any file. They keep WRF's file names and places, the `rsl.out.0000` / `rsl.error.0000` logs with `Timing for main`
   lines, `SUCCESS COMPLETE WRF`, and a nonzero exit status on failure.
 
 ## From wrf.exe to cppwrf-wrf
@@ -36,7 +36,7 @@ ported, what differs, and how to check CPPWRF against your own WRF runs.
 | `mpirun -np N ./wrf.exe` | `cppwrf-wrf --mode cpu-fp64 --threads N`, or `cppwrf-wrf --mode gpu-fp32` / `gpu-fp64` |
 | `grep SUCCESS rsl.out.0000` | the same |
 | `restart = .true.` with `wrfrst_d01_<date>` in the directory | the same |
-| a namelist option WRF has | `cppwrf-check namelist.input`: ported, ignored or not ported, per option |
+| checking a namelist's options | `cppwrf-check namelist.input`: each option ported, ignored or not ported |
 
 In a batch script, the change is one line:
 
@@ -55,7 +55,7 @@ Apptainer images) does both steps in one command:
   and other surface input sources, prepare the inputs with WRF's `real.exe`. See [REAL.md](REAL.md#not-covered).
 - **Build.** The launcher prefers an available GPU build and prints its choice. Use `--mode` for precision-specific
   options. Spectral nudging needs FP32. Ferrier-Aligo, Goddard 4-ice, Pleim-Xiu LSM, NWP and level diagnostics,
-  `tslist` and lake nests need FP64 on this branch. If switching precision, use `--real always` to remake
+  `tslist` and lake nests need FP64. If switching precision, use `--real always` to remake
   CPPWRF-generated inputs. The real step writes `cppwrf_work/real.rsl.*` logs after a successful initialization.
 - **Errors.** Unsupported namelist settings stop the launch. Missing inputs give a message of the form
   `no model input in <dir>: wrfinput_d01 and wrfbdy_d01 missing and met_em.d01.<date>.nc (metgrid.exe's output) not there`.
@@ -72,12 +72,13 @@ running.
 ## What differs
 
 - **Spectral nudging (`grid_fdda = 2`).** It runs in CPPWRF's FP32 builds only (`cpu-fp32`, `gpu-fp32`), with [verified cases](FP32_IDENTITY.md) against both the serial and one-rank
-  dmpar WRF v4.8.0 default real*4 builds (gfortran 14.2, glibc 2.41). WRF 4.8.0's -r8 build passes real(8) arrays to FFTPACK5's real(kind=4) routines
-  (external/fftpack/fftpack5), so its spectral nudging gives NaN tendencies and wrf.exe stops; CPPWRF's FP64 builds
-  refuse the option with that reason. The water-vapor differences are filtered as in WRF's dmpar build. WRF's serial
-  build leaves them unfiltered (its `#ifdef DM_PARALLEL` q block calls the empty STUBMPI transposes); for that build's
-  result set the CPPWRF-only key `fdda.spnudging_serial_q = true` (`cppwrf-wrf --set fdda.spnudging_serial_q=true`).
-  Spectral nudging runs on domain 1, without tiles or MPI ranks.
+  dmpar WRF v4.8.0 default real*4 builds (gfortran 14.2, glibc 2.41). WRF 4.8.0's `-r8` build passes 8-byte arrays to FFTPACK5's 4-byte routines
+  (`external/fftpack/fftpack5`), so its spectral nudging gives NaN tendencies and wrf.exe stops; CPPWRF's FP64 builds
+  refuse the option for that reason. The water-vapor differences are filtered as in WRF's MPI (dmpar) build. WRF's
+  serial build leaves them unfiltered, because the transposes its `DM_PARALLEL` block calls are empty stubs there; to
+  get that build's result, set the CPPWRF-only key `fdda.spnudging_serial_q = true`
+  (`cppwrf-wrf --set fdda.spnudging_serial_q=true`). Spectral nudging runs on domain 1, without tiles (`run.tiles`)
+  or MPI ranks.
 - **Parallelism.** A CPPWRF process uses OpenMP threads on the CPU, or one GPU. MPI ranks (`-DCPPWRF_MPI=ON`,
   [MPI.md](MPI.md)) are verified on one machine only, so a domain must fit in one machine's memory, or in its GPUs'
   (`cppwrf-fit` estimates it). The CPU result does not depend on
@@ -95,21 +96,21 @@ running.
   [STATUS.md](STATUS.md) keeps the list current.
 - **Restart files.** CPPWRF reads and writes WRF's `wrfrst` files. It can also write its own `restart_<step>.nc`
   (`cppwrf-wrf --native-restart`), which keep every bit of its state.
-- **Before the drop-ins** (CPPWRF up to 1.0.0), a run needed `tools/wrf2cppwrf.py namelist.input -o run.ini` and
-  wrote into `out/`, with a nested run's files in `out/d0N`. That way still works ([USER_GUIDE.md](USER_GUIDE.md), "Translating
-  WRF Namelists"), and the files are the same.
-- **real.exe:** `cppwrf-realexe` writes real*8 files by default, as WRF's `-r8` build does. That is what gives WRF
-  real*8's results. `--precision float` writes WRF's default single-precision files.
+- **The manual interface.** Before the drop-in commands (CPPWRF up to 1.0.0), a run translated the namelist with
+  `tools/wrf2cppwrf.py namelist.input -o run.ini` and wrote into `out/` (a nested run's files in `out/d0N`). That way
+  still works ([USER_GUIDE.md](USER_GUIDE.md), "Translating WRF Namelists") and writes the same files.
+- **real.exe precision.** `cppwrf-realexe` writes double-precision (real*8) files by default, as WRF's `-r8` build
+  does; that is what reproduces WRF real*8's results. `--precision float` writes WRF's default single-precision files.
 
 ## Choosing the mode
 
 | You want | Mode |
 |---|---|
-| Forecasts and ensembles in FP32 | `gpu-fp32` (default identity mode). |
-| Opt-in fast mode | `gpu-fp32` built with `-DCPPWRF_CUDA_FP32_IDENTITY=OFF`. |
-| FP64 on an NVIDIA GPU | `gpu-fp64`. |
-| FP64 on a CPU | `cpu-fp64`. |
-| Compare GPU and CPU output | Run the same case and precision on both, then use `cppwrf-compare`. |
+| Forecasts and ensembles in FP32, with WRF real*4's arithmetic | `gpu-fp32` (default identity mode: bit-identical to `cpu-fp32`, and to stock WRF real*4 in the verified cases of [FP32_IDENTITY.md](FP32_IDENTITY.md)). |
+| The fastest GPU run | `gpu-fp32` built with `-DCPPWRF_CUDA_FP32_IDENTITY=OFF`: FMA contraction and CUDA's math library, compared with WRF by error norms ([FP32_ACCURACY.md](FP32_ACCURACY.md)). |
+| WRF real*8's results on a GPU | `gpu-fp64`: bit-identical to WRF real*8 in the verified configurations. Fast on data-center GPUs; consumer GeForce cards run FP64 at 1/32 to 1/64 of their FP32 rate. |
+| WRF real*8's results without a GPU | `cpu-fp64`: bit-identical to WRF real*8 in the verified configurations; about as fast as WRF real*8 on the same CPU (0.79x to 1.20x in the v1.3.0 benchmark cases). |
+| To check a GPU result | Run the same case and precision on the CPU, then `cppwrf-compare`. FP64 builds must match bit for bit, and default `gpu-fp32` matches `cpu-fp32`. |
 
 In the v1.3.0 paper benchmark (`9f9bb77`, Colab G4 RTX PRO 6000 Blackwell, history off), identity takes 2.1 to 18.0 % longer in steady stepping than fast mode. See [PERF.md](PERF.md) for timings against WRF.
 

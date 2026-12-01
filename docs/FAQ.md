@@ -4,7 +4,7 @@
 
 In verified configurations, CPU and CUDA FP64 match WRF v4.8.0 real*8 (gfortran 14.2, glibc 2.41, one process, `-r8` or `-r8 -fdefault-double-8` as noted) at tolerance 0. CPU and CUDA FP32 identity
 match WRF v4.8.0 default real*4 (gfortran 14.2, glibc 2.41, one process) in the [FP32 case list](FP32_IDENTITY.md).
-The comparison distinguishes signed zeros and matches NaNs with NaNs. WRF's output can vary with its own compiler
+The comparison is exact: signed zeros must match (-0 and +0 differ), and NaN must be in the same places. WRF's output can vary with its own compiler
 flags or MPI layout.
 
 For v1.7.0 at `1884e3fa`, CPU CI passed 40/40 jobs
@@ -50,7 +50,8 @@ CPUs are x86-64 Intel and AMD processors. A portable build (`-DCPPWRF_NATIVE=OFF
 
 ### How big a domain fits?
 
-On the GPU, the domain has to fit in the GPU's memory. Measured peaks with full P4 physics on an RTX PRO 6000 Blackwell
+On the GPU, the domain has to fit in the GPU's memory. Measured peaks with full physics (the P4 set: WSM6, Kain-Fritsch, YSU, revised MM5 surface layer, Noah, RRTMG) on
+an RTX PRO 6000 Blackwell
 in the v1.3.0 paper benchmark (`9f9bb77`), from the history-off `mem_used_peak_mib` medians in `runs.csv`:
 
 | Domain | FP32 (identity, default) | FP32 (fast) | FP64 |
@@ -59,22 +60,23 @@ in the v1.3.0 paper benchmark (`9f9bb77`), from the history-off `mem_used_peak_m
 | the same with a 120 x 90 x 44 nest | 7.0 GiB (7191 MiB) | 7.0 GiB (7187 MiB) | 10.4 GiB (10667 MiB) |
 | 359 x 269 x 44 (4.25 M cells) | 16.5 GiB (16935 MiB) | 16.5 GiB (16931 MiB) | 27.5 GiB (28115 MiB) |
 
-Part of each peak is a stack reserve. CUDA reserves a kernel's local arrays for every thread the GPU can hold.
+Part of each peak is a stack reserve: CUDA reserves a kernel's local arrays for every thread the GPU can hold at
+once, so a larger GPU reserves more.
 The benchmark's `CPPWRF_MEMINFO` warm-up logs give 3018 MiB in FP32 and 2965 MiB in FP64 on the RTX PRO 6000.
 See [GPU memory](USER_GUIDE.md#gpu-memory) for the work buffer limits.
-From the difference between the two single-domain P4 cases (C2 and C1), peak memory grows by about 2.9 KiB per cell
+From the difference between the two single-domain grids above (359 x 269 x 44 and 119 x 89 x 44), peak memory grows by about 2.9 KiB per cell
 in FP32 and 5.2 KiB in FP64.
 
 `cppwrf-fit namelist.input` estimates the memory and the run time of your namelist on your machine. On the CPU, the
-limit is the machine's RAM. All verified MPI and tile layouts ran on one node. The CUDA FP64 checks covered up to
+limit is the machine's RAM. All verified MPI and tile (`run.tiles`) layouts ran on one node. The CUDA FP64 checks covered up to
 two GPUs. See [MPI.md](MPI.md).
 
 ### Can I use my WRF namelist?
 
 Yes, as it is. Run `cppwrf-check namelist.input` in your run directory. It lists every option as ported, ignored
-(no effect, in WRF too or for CPPWRF), or not ported, with the reason and a suggestion. Then run `cppwrf-wrf` instead
+(no effect in this configuration, in WRF or in CPPWRF), or not ported, with the reason and a suggestion. Then run `cppwrf-wrf` instead
 of `wrf.exe`. An option without a port always stops the run at start-up with a clear message; it is never ignored
-silently. `physics_suite` and the `-1` options work as in WRF.
+silently. `physics_suite` and its `-1` values (take the suite's scheme) work as in WRF.
 
 ### What is not ported?
 
@@ -107,7 +109,7 @@ Yes:
 
 ### Does the CPU result depend on the number of threads?
 
-No. Every kernel writes its own grid points, and the few sums over the domain use a fixed order whatever the thread
+No. Every kernel writes its own grid points, and the few sums over the domain use a fixed order regardless of the thread
 count. `cpu-fp64` with 1 thread and with 48 threads gives the same bits.
 
 ### Can I restart a run?

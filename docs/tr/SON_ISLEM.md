@@ -1,9 +1,9 @@
-# cppwrf-post: tahminci alanları, NetCDF ve GRIB2 olarak
+# cppwrf-post: NetCDF ve GRIB2 biçiminde tahminci alanları
 
 `cppwrf-post`, wrfout dosyalarından bir tahmincinin baktığı alanları üretir: 2 m sıcaklık ve nem, 10 m rüzgâr,
 deniz seviyesi basıncı, yağış, bulutluluk, kararsızlık indisleri, basınç seviyelerindeki ve yerden belirli
 yüksekliklerdeki alanlar. Her çıktı zamanı için bir dosya yazar: CF-1.8 NetCDF, GRIB2 ya da ikisi birden.
-İngilizcesi ve tüm ayrıntılar: [../POST.md](../POST.md).
+İngilizce sürüm ve tüm ayrıntılar için bkz. [POST.md](../POST.md).
 
 ```bash
 cppwrf-post kosu/wrfout_d01_*                                # bulunduğunuz dizine NetCDF
@@ -13,19 +13,19 @@ cppwrf-post --list-fields                                    # bütün alanlar, 
 cppwrf-post --print-config > post.ini                        # varsayılan ayarlar, düzenlenecek bir dosya olarak
 ```
 
-`cppwrf` Python paketinin parçasıdır ([../PYTHON.md](../PYTHON.md)); `numpy` ve `netCDF4` yeterlidir. `.yaml`
+`cppwrf` Python paketinin parçasıdır ([PYTHON.md](../PYTHON.md)); `numpy` ve `netCDF4` yeterlidir. `.yaml`
 ayar dosyası için PyYAML, JPEG 2000 / CCSDS paketlemeli GRIB2 için ecCodes'un Python bağlayıcıları (`pip install
-eccodes`) gerekir. Basit paketlemeli GRIB2'yi CPPWRF kendi kodlayıcısıyla yazar, başka bir şeye ihtiyaç duymaz.
+eccodes`) gerekir. Basit paketlemeli GRIB2'yi CPPWRF kendi kodlayıcısıyla yazar, ek bağımlılık gerektirmez.
 
 ## Hesaplama yöntemi (wrf-python)
 
 Her türetilmiş alan wrf-python 1.3.4.1'in hesapladığı gibi hesaplanır: Fortran yordamları numpy'a aktarılmıştır
-(`python/cppwrf/post/wrfpy.py`; her fonksiyon aktardığı yordamın adını verir) ve wrf-python'ın `getvar`'ının
-verdiği argümanlarla çağrılır. Yeni bir formül yoktur; tek istisna wrf-python'da bulunmayan yağış türüdür (aşağıda).
+(`python/cppwrf/post/wrfpy.py`; her işlev aktardığı yordamın adını verir) ve wrf-python'ın `getvar` işlevindeki
+argümanlarla çağrılır. Yeni bir formül yoktur; tek istisna wrf-python'da bulunmayan yağış türüdür (aşağıda).
 
 wrf-python'ın kendisiyle karşılaştırma (`tools/post/compare_wrfpython.py`), 9 km Türkiye örnek vakasının dört wrfout
 dosyasında (100 x 100 x 45 nokta, 9 km): GPU FP32 koşusunun üç tek duyarlıklı dosyasında **bütün alanlar bit bit
-aynıdır**; GPU FP64 koşusunun çift duyarlıklı dosyasında en büyük göreli fark 1e-11'dir (numpy'ın işlem sırasından
+özdeştir**; GPU FP64 koşusunun çift duyarlıklı dosyasında en büyük göreli fark 1e-11'dir (numpy'ın işlem sırasından
 gelen yuvarlama). Daha büyük tek fark, `COSALPHA` / `SINALPHA` ile döndürülen 10 m rüzgârdadır (varsayılan):
 wrf-python `uvmet10` için projeksiyonun koni formülünü kullanır, ikisi en çok 7,7e-7 m/s ayrışır.
 `options.wind_rotation: uvmet` wrf-python'ın değerlerini aynen verir.
@@ -46,7 +46,7 @@ mutlak vortisite, yansıtıcılık. Yerin altında kalan seviyeler (basınç yü
 Yerden yükseklikler (varsayılan 80, 100, 120 m, rüzgâr türbini göbek yükseklikleri):
 U, V, hız, yön (istenirse T, RH, P).
 
-Her alanın yöntemi, birimi ve GRIB2 kimliği [../POST.md](../POST.md)'deki tablolardadır.
+Her alanın yöntemi, birimi ve GRIB2 kimliği [POST.md](../POST.md)'deki tablolardadır.
 
 **Yağış türü** (CPPWRF'nin kuralı; wrf-python'da yok): aralıktaki toplam en az 0,1 mm ise, donmuş oran f = (kar +
 graupel + dolu) / ızgara ölçekli yağış. f >= 0,9: kar (5) ya da graupel ve dolu kardan fazlaysa graupel (9);
@@ -97,7 +97,7 @@ fields:
 levels:
   pressure: [1000, 850, 700, 500, 250]
   height: [80, 100, 120, 150]
-units:
+units:                    # NetCDF birimleri (GRIB2 her zaman WMO birimlerini kullanır)
   T2: degC
 options:
   precip_hours: 3         # PRECIP_3H vb.

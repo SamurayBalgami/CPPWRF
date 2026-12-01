@@ -1,8 +1,8 @@
 # CPPWRF kurulumu
 
-Bu belge, temiz bir Debian ya da Ubuntu sisteminde CPPWRF'i derleyip kurmayı ve kurulumun doğru çalıştığını
-denetlemeyi anlatır. Ayrıntılı İngilizce sürümü [../INSTALL.md](../INSTALL.md)'dir. Gerçek veriyle ilk tahmin için
-[HIZLI_BASLANGIC.md](HIZLI_BASLANGIC.md)'ye geçin.
+Bu belge, temiz bir Debian ya da Ubuntu sisteminde CPPWRF'yi kurmayı (kaynaktan derleme, hazır sürüm paketi ya da
+kapsayıcı) ve kurulumu öz denetimle doğrulamayı anlatır. Ayrıntılı İngilizce sürüm için bkz.
+[INSTALL.md](../INSTALL.md). Gerçek veriyle ilk tahmin için [HIZLI_BASLANGIC.md](HIZLI_BASLANGIC.md) belgesine geçin.
 
 ## Hangi derleme?
 
@@ -68,7 +68,8 @@ cmake --build build-gpu -j "$(nproc)"
 ctest --test-dir build-cpu -L unit --output-on-failure
 ```
 
-CUDA derlemesi uzun sürer ve iş başına birkaç GB bellek ister. Bellek azsa `-j 4` ya da daha az kullanın.
+CUDA derlemesi uzun sürer ve iş başına birkaç GB bellek gerektirir. Bellek kısıtlıysa `-j 4` ya da daha düşük bir
+değer kullanın.
 
 ### Önemli CMake seçenekleri
 
