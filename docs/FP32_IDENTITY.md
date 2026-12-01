@@ -70,6 +70,18 @@ references. See [STATUS.md](STATUS.md) for FP64 and [FP32_ACCURACY.md](FP32_ACCU
 | `real_p3n3_fp32_cpu` | P3N3: N3 with P3 (mp_physics 50) on both domains | WRF real*4 run_P3N3_r4/steps (3 parent steps, history every parent step) | 8 frames x 406 variables | identical |
 | `real_p3n3_fp32_cpu_1h` | P3N3 | WRF real*4 run_P3N3_r4 (1 h) | 14 frames x 406 variables | identical |
 | `real_p3n3r_fp32_cpu_1h` | P3N3R: P3N3 restarted at 30 min from its own wrfrst files | WRF real*4 run_P3N3_r4 (1 h, wrfrst at 30 min) | 14 frames x 406 variables, and the wrfrst files at 30 min | identical |
+| `real_lk1_fp32_cpu` | LK1: P4 with the CLM lake model (sf_lake_physics 1, use_lakedepth 0) | WRF real*4 run_LK1_r4/steps | 4 frames x 241 variables | identical |
+| `real_lk1_fp32_cpu_1h` | LK1 | WRF real*4 run_LK1_r4 (1 h) | 7 frames x 241 variables | identical |
+| `real_lk1_fp32_cpu_1h_rst` | LK1 restarted at 30 min from its own wrfrst file | WRF real*4 run_LK1_r4 (1 h, wrfrst at 30 min) | 7 frames x 241 variables, and the wrfrst file (667 variables) | identical |
+| `real_p4u_fp32_cpu` | U4: P4 with the single-layer UCM (sf_urban_physics 1, URBPARM.TBL) | WRF real*4 run_U4_r4/steps | 4 frames x 219 variables | identical |
+| `real_p4u_fp32_cpu_1h` | U4 | WRF real*4 run_U4_r4 (1 h) | 7 frames x 219 variables | identical |
+| `real_lkn3_fp32_cpu` | LKN3: N3 with the lake model on both domains | WRF real*4 run_LKN3_r4/steps (3 parent steps, history every parent step) | 8 frames x 438 variables | identical |
+| `real_lkn3_fp32_cpu_1h` | LKN3 | WRF real*4 run_LKN3_r4 (1 h) | 14 frames x 438 variables | identical |
+| `real_lkn3r_fp32_cpu_1h` | LKN3R: LKN3 restarted at 30 min from its own wrfrst files | WRF real*4 run_LKN3_r4 (1 h, wrfrst at 30 min) | 14 frames x 438 variables, and the wrfrst files at 30 min | identical |
+| `real_lkn3m_fp32_cpu` | LKN3M: LKN3 with lake points of one domain only under the nest | WRF real*4 run_LKN3M_r4/steps | 8 frames x 438 variables | identical |
+| `real_lkn3m_fp32_cpu_1h` | LKN3M | WRF real*4 run_LKN3M_r4 (1 h) | 14 frames x 438 variables | identical |
+| `real_ucn3_fp32_cpu` | UCN3: N3 with the UCM on both domains | WRF real*4 run_UCN3_r4/steps | 8 frames x 394 variables | identical |
+| `real_ucn3_fp32_cpu_1h` | UCN3 | WRF real*4 run_UCN3_r4 (1 h) | 14 frames x 394 variables | identical |
 | `real_kesskf_fp32_cpu` | KESSKF: P4 with Kessler (mp_physics 1) | WRF real*4 run_KESSKF_cpu_sp/steps | 4 frames x 194 variables | identical |
 | `real_kesskf_fp32_cpu_1h` | KESSKF | WRF real*4 run_KESSKF_cpu_sp (1 h) | 7 frames x 216 variables | identical |
 | `real_acm7_fp32_cpu` | ACM7: P4 with the ACM2 PBL over the Pleim-Xiu surface layer | WRF real*4 run_ACM7_cpu_sp/steps | 4 frames x 197 variables | identical |
@@ -115,6 +127,12 @@ The older WRF real*4 run_P4 of port_fp32r4_data.tar, the reference of the fast C
 differs from a rerun of the same `wrf.exe` with the same inputs and namelist here from the first 10 minutes on
 (U at 176903 of 469920 points), with or without glibc's FMA variants; it was made by another run of WRF real*4 and
 is not used for the CPU FP32 cases.
+The LK1 / U4 and LKN3 / LKN3M / UCN3 references (v17fp32lu_data.tar) are WRF real*4 runs of wrfref (flavor r4) from
+P4's and N3's real*4 inputs with the lake model or the UCM switched on (U4 / UCN3 with SF_URBAN_PHYSICS = 1 in the
+inputs and WRF 4.8.0's URBPARM.TBL; LKN3M with the nest's LAKEMASK changed as in the FP64 case). Before them the CPU
+FP32 build differed in lakeini's soil conductivities: real*4 vectorises that loop 4 iterations per vector, so levels 1
+to 8 take libmvec's 2-lane pow and levels 9 and 10 the scalar pow (the -r8 build has all 10 in vector lanes), and in
+the UCM's AKMS_URB, where WRF's KARMAN is a REAL.
 The RUC4 / N18 / P3MP and RUCN3 / NSN3 / P3N3 references (v17fp32s_data.tar) are WRF real*4 runs of wrfref (flavor
 r4) from P4's real*4 inputs (RUC4: real.exe real*4 on N3's met_em files, whose d01 is P4's domain) and from N3's.
 Before them the CPU FP32 build differed: P3 in cons3 / cons7 (gfortran folds (25.e-6)**3 and (5.e-6)**3 in the
@@ -265,8 +283,8 @@ C3 1.61 / 1.71, C4 3.32 / 3.80. The identity build is the default from 1.3.0.
   (mp_physics 28) with aerosol input fields or wif_input_opt 2, the MYNN options other than the defaults
   (MYNNX1 / MYNNX2, SPP), WDM6 with hail_opt 1, the other microphysics, cumulus, PBL, surface and radiation schemes,
   nests other than N1 / N3 / MON3 / MV1 / VX1 and the N3 physics variants above (more than two domains, vertical
-  refinement), restarts other than those of LINN3R / D6N3R / TAN3R / NMPN3R / RUCN3R / NSN3R / P3N3R / RUC4 / N18 /
-  P3MP; P3 with mp_physics 51 and NSSL with mp_physics 17 (column tests only). Each needs
+  refinement), restarts other than those of LINN3R / D6N3R / TAN3R / NMPN3R / RUCN3R / NSN3R / P3N3R / LKN3R / RUC4 / N18 /
+  P3MP / LK1 (the UCM has no restart); P3 with mp_physics 51 and NSSL with mp_physics 17 (column tests only). Each needs
   the same work: its WRF real*4 reference, the dumps, its vectorised loops, its REAL constants.
 - Other compilers or libm versions for WRF real*4 (Intel, AVX2 builds use the 8-lane functions): not covered; the
   references are WRF real*4 built against glibc 2.41, and CPPWRF computes glibc 2.41's float functions on any host.
