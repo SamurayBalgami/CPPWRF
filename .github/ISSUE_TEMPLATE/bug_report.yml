@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Thank you for the report. A small case that shows the problem in a few steps helps the most.
-        Security problems go by e-mail instead (SECURITY.md).
+        Report vulnerabilities through [GitHub private vulnerability reporting](https://github.com/Xassemblianist/CPPWRF/security/advisories/new) or email [omer@cppwrf.org](mailto:omer@cppwrf.org).
   - type: input
     id: version
     attributes:

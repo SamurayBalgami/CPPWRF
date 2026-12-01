@@ -12,7 +12,7 @@ cppwrf-verify-obs run/wrfout_d01_* --obs-source file --obs-file mgm.csv
 cppwrf-verify-obs gpu/wrfout_d01_* --compare cpu/wrfout_d01_* --labels gpu-fp32,cpu-fp64
 ```
 
-It is part of the `cppwrf` Python package (docs/PYTHON.md) and needs `numpy` and `netCDF4` only; the plots are
+It is part of the `cppwrf` Python package ([PYTHON.md](PYTHON.md)) and needs `numpy` and `netCDF4` only; the plots are
 plain SVG.
 
 ## Observations
@@ -120,9 +120,9 @@ In `-o DIR` (default `verify`):
 | `plots/lead_<var>.svg` | RMSE (solid) and bias (dashed) against lead time, one line per run |
 | `plots/map_bias_<var>.svg` | the bias per station on a map of the domain |
 
-## Example: the WEB2 Turkey case, GPU FP32 against CPU FP64
+## Example: the Türkiye 9 km sample case, GPU FP32 against CPU FP64
 
-The WEB2 sample run: GFS 2026-11-08 18 UTC, 24 h, 100 x 100 points of 9 km centred on 39.5 N 33 E (Lambert), 45
+The Türkiye 9 km sample run: GFS 2026-11-08 18 UTC, 24 h, 100 x 100 points of 9 km centred on 39.5 N 33 E (Lambert), 45
 levels, WSM6 / Kain-Fritsch / YSU / Noah; the GPU FP32 and CPU FP64 runs of the same case, every third hour (9
 times) verified against the METARs of IEM:
 

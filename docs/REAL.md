@@ -3,9 +3,9 @@
 `cppwrf_real` makes `wrfinput_d0N` and `wrfbdy_d01` (and `wrflowinp_d0N` with `sst_update = 1`, `wrffdda_d0N`
 with `grid_fdda = 1` or `2`) from
 WPS `met_em` files, as WRF v4.8.0's
-`real.exe` does. Its output files are identical to real.exe's: every value (tolerance 0, for the
-default single-precision build and the `-r8` build), the variable list and order, dimensions, types,
-attributes and global attributes. The one exception is `TITLE`, which names the program.
+`real.exe` does. The verified cases below match WRF v4.8.0's one-process `real.exe` (gfortran 14.2, glibc 2.41, default
+real*4 or `-r8`) at tolerance 0. The file checks cover the variable list and order, dimensions, types
+and attributes. The `TITLE` attribute names the program.
 
 ## Usage
 
@@ -87,21 +87,17 @@ temperature closest to 30 cm, sea ice turned into land ice) is compared with rea
 (`tools/gcp/real_variant.py`: the P1 domain, also with `real_data_init_type = 2`, the two-domain nest N3s and the
 Arctic V2 domain with sea ice), every file identical.
 
-`ctest -R real_vs_wrf_runs` compares 22 further WRF real.exe runs of the reference workflow (`runs:run_*_r8` in
-CMakeLists.txt; data `port_gem10_data.tar`, `port_gem13_data.tar` and `port_v111_data.tar` of
-tests/verify/ctest_data.txt, the data of the CI job that runs the ctest tests), every file identical:
-
-- `G10*`: `lagrange_order = 1`, `default_soiltype` 14, met_em files with VAR_SSO / FLAG_VAR_SSO, the plain P1 met_em;
-- `G13*`: sea ice with SST, `ISLAKE = -1`, SPECHUMD (`use_sh_qv`), no GHT, top-down levels, `sfcprs2`, the met_em
-  pass-through fields, soil water;
-- `V111*`: TAVGSFC (also with `use_tavg_for_tsk`, `sfcp_to_sfcp`, the slab and `ISLAKE = -1`) and the surface pressure
-  from PMSL (without PSFC, also with TAVGSFC, and without SOILHGT).
+`ctest -R real_vs_wrf_runs` checks another 22 WRF `-r8` runs. The `G10*` and `G13*` cases cover inputs such as
+Lagrange interpolation, alternative default soil types, VAR_SSO fields, sea ice, SPECHUMD and levels in top-down
+order. The `V111*` cases include surface pressure and TAVGSFC inputs. The reference runs are listed in
+[CMakeLists.txt](../CMakeLists.txt).
 
 ## Not covered
 
 The following real.exe paths are not ported. `cppwrf_real` stops with an error when the namelist
 selects one:
 
-- `sf_surface_physics` other than 0, 1, 2 and 4 (RUC, PX, CLM and SSiB soil handling);
+- `surface_input_source` other than 3, or lake and urban initialization. Use WRF's `real.exe` for these inputs.
+- `sf_surface_physics` other than 0, 1, 2 and 4 (RUC, PX, CLM and SSiB soil handling). For RUC and PX model runs, prepare the inputs with WRF's `real.exe`;
 - `chem_opt` and `tracer_opt` (the 4-D chemistry and tracer arrays);
 - `vert_refine_method` and `vert_refine_fact` other than 1 (ndown).

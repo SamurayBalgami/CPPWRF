@@ -23,7 +23,7 @@ Her türetilmiş alan wrf-python 1.3.4.1'in hesapladığı gibi hesaplanır: For
 (`python/cppwrf/post/wrfpy.py`; her fonksiyon aktardığı yordamın adını verir) ve wrf-python'ın `getvar`'ının
 verdiği argümanlarla çağrılır. Yeni bir formül yoktur; tek istisna wrf-python'da bulunmayan yağış türüdür (aşağıda).
 
-wrf-python'ın kendisiyle karşılaştırma (`tools/post/compare_wrfpython.py`), WEB2 Türkiye vakasının dört wrfout
+wrf-python'ın kendisiyle karşılaştırma (`tools/post/compare_wrfpython.py`), 9 km Türkiye örnek vakasının dört wrfout
 dosyasında (100 x 100 x 45 nokta, 9 km): GPU FP32 koşusunun üç tek duyarlıklı dosyasında **bütün alanlar bit bit
 aynıdır**; GPU FP64 koşusunun çift duyarlıklı dosyasında en büyük göreli fark 1e-11'dir (numpy'ın işlem sırasından
 gelen yuvarlama). Daha büyük tek fark, `COSALPHA` / `SINALPHA` ile döndürülen 10 m rüzgârdadır (varsayılan):
@@ -63,7 +63,7 @@ Her wrfout zamanı için bir dosya, örneğin `wrfpost_d01_2026-11-09_12:00:00.n
   (`compliance-checker --test cf:1.8`) hatasız ve uyarısız geçer.
 - **GRIB2:** her alan ve seviye için bir mesaj; WMO Kod Tablosu 4.2 parametreleri ve Tablo 4.5 seviye türleri,
   birikimler ve en büyük rüzgâr için Şablon 4.8, ızgara Şablonları 3.30 / 3.20 / 3.10 / 3.0, alan başına ayarlanabilir
-  duyarlıklı basit paketleme (Şablon 5.0). Yirmi beş zamanlık bir WEB2 koşusunun 3540 mesajının tamamı ecCodes ile
+  duyarlıklı basit paketleme (Şablon 5.0). Yirmi beş zamanlık bir Türkiye örnek koşusunun 3540 mesajının tamamı ecCodes ile
   çözülmüş; parametre, seviye, zaman aralığı ve ızgara doğru, değerler NetCDF'tekilerle paketleme duyarlılığı
   içinde aynı, ecCodes'un hesapladığı enlem / boylamlar XLAT / XLONG ile 2e-5 derece içinde çıkmıştır. xarray +
   cfgrib dosyaları okur (`filter_by_keys` ile seviye türü seçerek).
@@ -99,7 +99,7 @@ grib2:
 
 ## Hız
 
-Dosyalar zaman zaman işlenir, bellek tek bir zamanınki kadar kalır. Intel i7-10750H'de 24 saatlik bir WEB2 koşusu
+Dosyalar zaman zaman işlenir, bellek tek bir zamanınki kadar kalır. Intel i7-10750H'de 24 saatlik bir Türkiye örnek koşusu
 (100 x 100 x 45 nokta, 25 saatlik zaman, bütün varsayılan alanlar, NetCDF ve GRIB2): tek süreçle 31-35 s (230 MB
 bellek), `-j 4` ile 16 s.
 

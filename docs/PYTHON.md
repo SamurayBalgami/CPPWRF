@@ -88,7 +88,7 @@ With a Dataset they return DataArrays on its coordinates, with `WrfoutData` nump
 
 ## Post-processing: `cppwrf.post`
 
-`cppwrf-post`'s fields (docs/POST.md) from Python: wrf-python's diagnostics ported to numpy, written as CF NetCDF
+`cppwrf-post`'s fields ([POST.md](POST.md)) from Python: wrf-python's diagnostics ported to numpy, written as CF NetCDF
 and / or GRIB2.
 
 ```python
@@ -103,7 +103,7 @@ F.slp(), F.td2(), F.cape_2d(), F.srh(3000), F.uv10_earth()        # as wrf-pytho
 
 ## Verification against observations: `cppwrf.verify_obs`
 
-`cppwrf-verify-obs` (docs/VERIFY_OBS.md) from Python: ISD, IEM METAR or CSV observations, scores per variable,
+`cppwrf-verify-obs` ([VERIFY_OBS.md](VERIFY_OBS.md)) from Python: ISD, IEM METAR or CSV observations, scores per variable,
 lead time and station.
 
 ```python

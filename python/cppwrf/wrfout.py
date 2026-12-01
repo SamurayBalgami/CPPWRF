@@ -20,10 +20,11 @@ _COORDS = (("XLAT", "XLONG"), ("XLAT_U", "XLONG_U"), ("XLAT_V", "XLONG_V"))
 def wrfout_files(paths: Paths, domain: int = 1) -> List[str]:
     """The files: a directory (its wrfout_d0N_* files), a glob pattern, a file or a list of them."""
     if isinstance(paths, str):
-        if os.path.isdir(paths):
-            files = glob.glob(os.path.join(paths, f"wrfout_d{domain:02d}_*"))
+        path = os.path.expanduser(paths)
+        if os.path.isdir(path):
+            files = glob.glob(os.path.join(path, f"wrfout_d{domain:02d}_*"))
         else:
-            files = glob.glob(paths) or ([paths] if os.path.exists(paths) else [])
+            files = glob.glob(path) or ([path] if os.path.exists(path) else [])
     else:
         files = [p for x in paths for p in wrfout_files(x, domain)]
     if not files:

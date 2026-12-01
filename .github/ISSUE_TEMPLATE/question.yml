@@ -5,7 +5,10 @@ body:
   - type: markdown
     attributes:
       value: |
-        docs/INSTALL.md, docs/QUICKSTART.md, docs/FAQ.md and docs/MIGRATING_FROM_WRF.md answer many questions.
+        [Install](https://github.com/Xassemblianist/CPPWRF/blob/main/docs/INSTALL.md),
+        [quick start](https://github.com/Xassemblianist/CPPWRF/blob/main/docs/QUICKSTART.md) and
+        [FAQ](https://github.com/Xassemblianist/CPPWRF/blob/main/docs/FAQ.md) answer many questions.
+        Project contact is [omer@cppwrf.org](mailto:omer@cppwrf.org).
   - type: textarea
     id: question
     attributes:

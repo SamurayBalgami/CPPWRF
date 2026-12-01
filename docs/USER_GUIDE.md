@@ -1,7 +1,7 @@
 # CPPWRF User Guide
 
 CPPWRF is a C++20 / CUDA port of the WRF-ARW model v4.8.0: the dynamical core, the physics schemes listed below,
-static nests, `real.exe` (`cppwrf_real`) and `ideal.exe`. It reads WRF's inputs (`namelist.input`, `wrfinput_d0N`,
+static and moving nests, `real.exe` (`cppwrf_real`) and `ideal.exe`. It reads WRF's inputs (`namelist.input`, `wrfinput_d0N`,
 `wrfbdy_d01`, `wrflowinp_d0N`, WRF's `run/` tables) and writes WRF's `wrfout_d0N`, `wrfrst_d0N` and `auxhist3`
 files. This guide takes you from WRF's inputs to `wrfout` files: building, the end-to-end example, the translator
 of `namelist.input`, every supported option with its WRF name, the options that are rejected and why, GPU builds,
@@ -40,49 +40,29 @@ determinism, restarts, nests and the output streams.
 
 ## 1. What CPPWRF Is
 
-CPPWRF follows WRF v4.8.0 statement by statement: the same formulas, operation order, loop bounds, staggering, halo
-updates, branches, constants and defaults. Every result is checked against WRF itself (docs/STATUS.md):
+CPPWRF follows WRF v4.8.0 statement by statement. In verified configurations, the CPU and CUDA FP64 builds
+match WRF v4.8.0 real*8 (gfortran 14.2, glibc 2.41, one process, `-r8` or `-r8 -fdefault-double-8` as noted) at tolerance 0.
+CPU and default CUDA FP32 identity match WRF v4.8.0 default real*4 (gfortran 14.2, glibc 2.41, one process) in the [FP32 case list](FP32_IDENTITY.md).
+Fast CUDA FP32 uses FMA contraction and CUDA math. See [FP32_ACCURACY.md](FP32_ACCURACY.md) for its error norms.
 
-- **CPU, FP64** (`-DCPPWRF_DOUBLE=ON`, OpenMP): bit-identical to WRF v4.8.0 real*8 (`configure -r8`) run in one
-  process, in every variable and output time of the wrfout and wrfrst files. For v1.6.0 at `8e8b1fc`, CPU CI passed
-  519 FP64 checks and 48 FP32 checks, all 567 against WRF at tolerance 0. CPU CI also passed 43 WRF output file
-  checks, 14 ideal file checks, `ctest -L diff` 34/34 and CTest 48/48. For v1.3.0 at `318159a`, CPU CI reported
-  483 FP64 passes, including the legacy Straka RMS check. The suite covers real-data domains in the mid-latitudes,
-  the tropics, the Arctic and the Alps, the physics suites, nests, restarts, 24 h and 72 h forecasts, WRF's default
-  namelist and WRF's idealized cases.
-- **GPU, FP64** (CUDA): bit-identical to WRF and to the CPU build. For v1.6.0 at `8e8b1fc`, all 446 CUDA FP64
-  checks passed against WRF at tolerance 0 on two Tesla T4 GPUs (sm_75) on Kaggle. For v1.5.0 at `40628eb`, all 423
-  passed on the RTX PRO 6000 Blackwell of a Colab G4. Earlier G4 runs reported 423 passes for v1.4.0 and v1.3.0, 422 for v1.2.3, 356 for v1.2.2 and 338 for v1.1.0 to v1.2.1. Earlier subsets
-  ran on NVIDIA L4 and A100.
-- **CPU and GPU, FP32** (`-DCPPWRF_DOUBLE=OFF`): bit-identical to stock WRF v4.8.0 real*4 (gfortran, the default
-  real*4 build) on 26 configurations, the 48 `cpu_sp` and 48 `cuda_sp_id` cases of the suite (P1-P4, P9, Noah-MP,
-  Thompson, MYNN, WDM6, Morrison, the nests N1 / N3, the moving nests MV1 / VX1 and more). The CUDA FP32 build defaults to this identity mode
-  (`CPPWRF_CUDA_FP32_IDENTITY=ON`). The FP32 executables carry glibc 2.41's float functions, so the result does not
-  depend on the host's libm (docs/FP32_IDENTITY.md).
-- **GPU, FP32 (fast mode)**: opt-in (`-DCPPWRF_CUDA_FP32_IDENTITY=OFF`, FMA contraction and CUDA's math library; 2 to
-  17 % faster than the identity build in the paper benchmark). Its distance from WRF real*8 is that of stock WRF
-  real*4 for most physics suites, and in the first hour of single runs with ACM2 / Pleim-Xiu, Morrison or the skin
-  SST up to about twice it, as a rounding draw rather than a defect (docs/FP32_ACCURACY.md). Use FP32 for forecasts
-  and ensembles on GPUs with slow FP64; use FP64 when the answer must be WRF real*8's (verification, comparisons with
-  WRF runs, continuing a WRF run).
-
-Every WRF option is either ported identically or rejected with an error. All verified MPI layouts ran on a single
-node, including CUDA FP64 and FP32 identity on two GPUs. See [MPI.md](MPI.md). The missing features include moving nests in decomposed runs, `ndown.exe`,
-I/O forms other than NetCDF, and the schemes listed under [Rejected Options and Why](#rejected-options-and-why).
+For v1.6.2, CPU CI passed 40/40 jobs at `b60770c2` (run `46355378550`). GCP G4 at `bc9d2b4d` (RTX PRO 6000
+Blackwell, sm_120, nvcc 13.1.115, same device code as the release) passed 510 CUDA FP64 and 63 CUDA FP32 identity
+checks at tolerance 0 and 47 fast FP32 checks at suite tolerances. See [STATUS.md](STATUS.md) for coverage on this
+branch and [MPI.md](MPI.md) for the layouts verified on one node.
 
 The design (one source for CPU and GPU kernels, the physics driver, the nests) is described in
-docs/PHYSICS_SUITE.md, docs/PHYSICS_DRIVER.md, docs/NESTING.md and docs/NEST_NUMERICS.md.
+[PHYSICS_SUITE.md](PHYSICS_SUITE.md), [PHYSICS_DRIVER.md](PHYSICS_DRIVER.md), [NESTING.md](NESTING.md) and [NEST_NUMERICS.md](NEST_NUMERICS.md).
 
 ---
 
 ## 2. Quick Start
 
 ```bash
-git clone <repository> cppwrf && cd cppwrf
-# CPU build, FP64 (Debian / Ubuntu: apt install build-essential cmake libnetcdf-dev python3-netcdf4 python3-numpy)
+git clone https://github.com/Xassemblianist/CPPWRF.git cppwrf && cd cppwrf
+# CPU build, FP64 (Debian / Ubuntu: apt install build-essential cmake libnetcdf-dev zlib1g-dev python3-netcdf4 python3-numpy)
 cmake -S . -B build-cpu -DCMAKE_BUILD_TYPE=Release -DCPPWRF_ENABLE_CUDA=OFF -DCPPWRF_DOUBLE=ON
 cmake --build build-cpu -j "$(nproc)"
-ctest --test-dir build-cpu --output-on-failure
+ctest --test-dir build-cpu -L unit --output-on-failure
 
 # an analytic case that needs no input: the Straka density current (900 s); output in out/straka
 build-cpu/cppwrf configs/straka.ini
@@ -116,23 +96,23 @@ the GPU FP64 output of the example equals the CPU FP64 output bit for bit.
 One source tree gives five builds; build directories are independent.
 
 ```bash
-# CPU, FP64: the configuration that is bit-identical to WRF real*8
+# CPU, FP64
 cmake -S . -B build-cpu -DCMAKE_BUILD_TYPE=Release -DCPPWRF_ENABLE_CUDA=OFF -DCPPWRF_DOUBLE=ON
 cmake --build build-cpu -j "$(nproc)"
 
-# GPU, FP32 (default: identity mode, bit-identical to CPU FP32 and to WRF real*4 on docs/FP32_IDENTITY.md)
+# GPU, FP32 (default identity mode)
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=OFF
 cmake --build build -j "$(nproc)"
 
-# GPU, FP64: bit-identical to WRF real*8 and to the CPU FP64 build
+# GPU, FP64
 cmake -S . -B build-gpu-dp -DCMAKE_BUILD_TYPE=Release -DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=ON
 cmake --build build-gpu-dp -j "$(nproc)"
 
-# CPU, FP32: bit-identical to WRF real*4 on the cases of docs/FP32_IDENTITY.md
+# CPU, FP32
 cmake -S . -B build-cpu-sp -DCMAKE_BUILD_TYPE=Release -DCPPWRF_ENABLE_CUDA=OFF -DCPPWRF_DOUBLE=OFF
 cmake --build build-cpu-sp -j "$(nproc)"
 
-# GPU, FP32 fast mode (opt-in: FMA contraction, CUDA's math; 2 to 17 % faster, docs/FP32_ACCURACY.md)
+# GPU, FP32 fast mode (opt-in: FMA contraction, CUDA's math, docs/FP32_ACCURACY.md)
 cmake -S . -B build-gpu-sp-fast -DCMAKE_BUILD_TYPE=Release -DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=OFF \
   -DCPPWRF_CUDA_FP32_IDENTITY=OFF
 cmake --build build-gpu-sp-fast -j "$(nproc)"
@@ -140,7 +120,7 @@ cmake --build build-gpu-sp-fast -j "$(nproc)"
 
 Each build makes `cppwrf` (the model), `src/init_real/cppwrf_real` (real.exe) and the unit tests. A build tree
 reads `data/` (the RRTMG tables and the WRF I/O schema) from the source tree it was built from; `cmake --install`
-copies the data next to the installed binaries, which find it from their own location (docs/INSTALL.md), and the
+copies the data next to the installed binaries, which find it from their own location ([INSTALL.md](INSTALL.md)), and the
 environment variable `CPPWRF_DATA_DIR` overrides both.
 
 ### CMake Options
@@ -152,9 +132,9 @@ environment variable `CPPWRF_DATA_DIR` overrides both.
 | `CMAKE_CUDA_ARCHITECTURES` | `native` | The GPU of the build machine; e.g. `80;89;120` for other GPUs |
 | `CPPWRF_NATIVE` | `ON` | Release builds: `-march=native`; `OFF` for portable binaries (same values either way) |
 | `CPPWRF_PORTABLE_LIBMVEC` | `ON` | glibc's vector `log` / `log10` as on Intel CPUs, on every x86-64 CPU (the WRF references are Intel-made) |
-| `CPPWRF_LIBMVEC_VENDOR` | `intel` | Whose approximate reciprocals (`rcpps` / `rsqrtps`) the portable vector functions reproduce, on the CPU and the GPU: `intel` (WRF as it runs on Intel CPUs, where the references are made) or `amd` (plain WRF as it runs on AMD Zen 3 ... Zen 5 CPUs) |
-| `CPPWRF_CUDA_GLIBC_MATH` | `ON` | CUDA FP64: glibc's math functions on the device (bit-identical to WRF); `OFF`: CUDA's math library |
-| `CPPWRF_CUDA_FP32_IDENTITY` | `ON` | CUDA FP32 only: `ON` (default) gives the CPU FP32 build's results bit for bit (WRF real*4's on docs/FP32_IDENTITY.md's cases): no FMA contraction, glibc's float and double math on the device. `OFF`: the opt-in fast FP32 build (FMA contraction, CUDA's math; 2 to 17 % faster in the paper benchmark; docs/FP32_ACCURACY.md) |
+| `CPPWRF_LIBMVEC_VENDOR` | `intel` | Select `intel` or `amd` reciprocal tables. See [STATUS.md](STATUS.md) for CPU cases and NVIDIA table checks. HIP is compile-only. |
+| `CPPWRF_CUDA_GLIBC_MATH` | `ON` | CUDA FP64: glibc's math functions on the device (used for the exact reference checks); `OFF`: CUDA's math library |
+| `CPPWRF_CUDA_FP32_IDENTITY` | `ON` | CUDA FP32 only: `ON` (default) gives the CPU FP32 build's results bit for bit (WRF real*4's on [FP32_IDENTITY.md](FP32_IDENTITY.md)'s cases): no FMA contraction, glibc's float and double math on the device. `OFF`: the opt-in fast FP32 build (FMA contraction, CUDA's math; [FP32_ACCURACY.md](FP32_ACCURACY.md)) |
 | `CPPWRF_MPI` | `OFF` | `ON`: the program runs as MPI ranks under `mpirun` (needs an MPI library with its C API, e.g. MPICH or Open MPI; section 7, "Tiles and MPI ranks"); `OFF`: no MPI header or library is used |
 | `CPPWRF_DIFF_TESTS` | `OFF` | Register the differential tests against WRF's compiled Fortran (need a WRF build, `WRF_DIR`) |
 
@@ -179,12 +159,12 @@ enforce them:
   `FCOPTIM = -O2 -ftree-vectorize -funroll-loops`, `-fdefault-real-8` (`-fdefault-real-8 -fdefault-double-8`
   for Thompson and MYNN), no `-march`, no OpenMP, with gfortran 14.2 and glibc 2.41 (Debian 13). Another
   gfortran version vectorises other loops (glibc libmvec), and `-march=native` lets gfortran contract FMAs.
-- **Machine:** any x86-64 CPU with SSE4.1, FMA and AVX2. glibc's vector `log` / `log10` round differently on AMD
+- **Machine:** a portable build can use x86-64 (SSE2) or aarch64. The x86-64 reference builds use glibc 2.41. glibc's vector `log` / `log10` round differently on AMD
   EPYC than on Intel (an approximate reciprocal, `rcpps`), so WRF differs between the two; the references are
   Intel-made, and CPPWRF computes these two functions as libmvec does on Intel on every CPU (CMake option
   `CPPWRF_PORTABLE_LIBMVEC`, default ON; OFF calls the machine's libmvec, which reproduces Intel-made references
   only on Intel). To match a WRF that was built and run without any preload on an AMD CPU, build with
-  `-DCPPWRF_LIBMVEC_VENDOR=amd`: the same functions then give AMD's bits, on any x86-64 CPU and on the GPU. The
+  `-DCPPWRF_LIBMVEC_VENDOR=amd`: see [STATUS.md](STATUS.md) for the CPU comparisons and NVIDIA table checks. HIP remains compile-only. The
   tested CPUs have only two tables, one for Intel (Comet Lake, Emerald Rapids, Granite Rapids) and one for AMD
   (Zen 3, Zen 4, Zen 5). Older generations (AMD Zen 2 and earlier, Intel before Comet Lake) were not tested. The
   suite's references stay Intel-made, so an AMD-mode build fails the suite where these functions matter. A
@@ -195,13 +175,11 @@ enforce them:
   has no floating-point sums over the domain: the w_damping CFL maxima of the adaptive time step and the
   `diag.csv` sums use `Reducer`, which sums each level in a fixed order
   and then the levels in order, whatever the thread count.
-- **CUDA:** nvcc's defaults (`-prec-div=true`, `-prec-sqrt=true`, `-ftz=false`). The FP64 build
-  (`-DCPPWRF_DOUBLE=ON`) is bit-identical to WRF's real*8 build and to the CPU build: `--fmad=false` in every
+- **CUDA:** nvcc's defaults (`-prec-div=true`, `-prec-sqrt=true`, `-ftz=false`). The exact FP64 cases in [STATUS.md](STATUS.md) use `--fmad=false` in every
   kernel and glibc's libm / libmvec algorithms on the device (`CPPWRF_CUDA_GLIBC_MATH`, default ON; OFF uses
-  CUDA's math library, which agrees with WRF to roundoff). Together with the other changes that made the FP64 build
-  bit-identical, it changed the FP64 stepping time by -4 to +7 % (docs/STATUS.md); `OFF` alone was not timed. The
+  CUDA's math library, which agrees with WRF to roundoff). See [STATUS.md](STATUS.md) for the FP64 verification results and timing conditions. The
   default FP32 build (`CPPWRF_CUDA_FP32_IDENTITY=ON`, default) has `--fmad=false` everywhere and glibc's float and
-  double functions on the device: the CPU FP32 build's results, bit for bit (docs/FP32_IDENTITY.md). The opt-in fast
+  double functions on the device: the CPU FP32 build's results, bit for bit ([FP32_IDENTITY.md](FP32_IDENTITY.md)). The opt-in fast
   FP32 build (`-DCPPWRF_CUDA_FP32_IDENTITY=OFF`) uses CUDA's math library and contracts FMAs (`--fmad=true`) in the
   dynamics, in Kessler, WSM3 / 5 / 6 and WDM6 (physics_coupling.cpp), in the schemes with their own source files
   (KF, multi-scale KF, YSU, MYJ, QNSE, the revised MM5 / Eta / QNSE surface layers, Noah, Noah-MP) and in
@@ -250,18 +228,15 @@ The script runs, in `~/qs`:
 2. **cppwrf_real** (`~/qs/run`): sets `num_metgrid_levels` and `num_land_cat` from the met_em files (real.exe stops
    when they differ), then
    `cppwrf_real --namelist namelist.input --met-dir ~/qs/wps --out-dir .` writes `wrfinput_d01`, `wrfinput_d02` and
-   `wrfbdy_d01`, as WRF's real.exe would (identical files, docs/REAL.md). WRF's own `real.exe` can be used instead.
+   `wrfbdy_d01`, as WRF's real.exe would (identical files, [REAL.md](REAL.md)). WRF's own `real.exe` can be used instead.
 3. **cppwrf**: links the files of WRF's `run/` directory next to the inputs (as for wrf.exe), translates the
    namelist (`tools/wrf2cppwrf.py namelist.input -o run.ini --format wrfout`) and runs
    `cppwrf run.ini --set output.dir=~/qs/out`: `out/d01/wrfout_d01_2026-10-12_00:00:00` ... `_03:00:00` and
    `out/d02/wrfout_d02_*` (a nested run writes each domain's files to `output.dir/d0N`; one file per hour, as
    `frames_per_outfile = 1`).
 
-The same `run.ini` runs in every build: `CPPWRF_BUILD=build-gpu-dp` (or `build`) runs the model on the GPU. On the
-Colab G4 runtime (AMD EPYC 9B45, RTX PRO 6000 Blackwell) the 3-hour run of both domains took 222 to 273 s of stepping
-on 48 CPU threads in FP64, 42 s on the GPU in FP64 and 15 s in fast FP32 (`-DCPPWRF_CUDA_FP32_IDENTITY=OFF`; the
-whole script 5 to 7 minutes, most of it the CPU run and the GFS download), and the GPU FP64 output was bit-identical
-to the CPU FP64 output in every variable of every wrfout file. WRF's default namelist sets `restart_interval = 7200` (minutes): no wrfrst file is due within the
+Choose the build precision supported by the case. See [PERF.md](PERF.md) for measured timings.
+WRF's default namelist sets `restart_interval = 7200` (minutes): no wrfrst file is due within the
 run, but CPPWRF writes its own `restart_<step>.nc` at the last step of every domain (0.5 and 1.3 GB here;
 `--set restart.interval=0` turns restart files off).
 
@@ -335,7 +310,7 @@ Options that change nothing in a CPPWRF run (WPS and real.exe options such as `n
 quilting) are listed as `[INFO]` in the configuration's header. `restart = .true.` is not translated: a restart is
 `--set run.restart_file=<wrfrst file>` (section 9).
 
-An option merged below the verified tier (`data/option_tiers.txt`, docs/STATUS.md) gives a `[WARNING]` naming its
+An option merged below the verified tier (`data/option_tiers.txt`, [STATUS.md](STATUS.md)) gives a `[WARNING]` naming its
 tier; the model runs it only with `&cppwrf allow_unverified = .true. /` in the namelist, which the translator passes
 on as `[cppwrf] allow_unverified = true` (wrf.exe skips the `&cppwrf` group; `cppwrf_real` reads it too).
 
@@ -362,7 +337,7 @@ does not know is an error at start-up (`unknown configuration key ...`), so a ty
 | `CPPWRF_TILES=PxQ` | run the domain as P x Q tiles (overrides `run.tiles`; section 7, "Tiles and MPI ranks") |
 | `CPPWRF_RANKS=PxQ` | an MPI run's layout: P patches along x times Q along y, P Q = the rank count (overrides `run.ranks`; default: the most square layout with P <= Q) |
 | `CPPWRF_RANK_DEVICES=d0,d1,...` | GPU builds under MPI: the device of rank r is `d[r % n]` (default: every rank on the current GPU) |
-| `CPPWRF_GPU_AWARE_MPI=auto\|on\|off` | GPU builds under MPI: the halo exchanges hand device buffers to MPI (`on`), stage through pinned host buffers (`off`), or `auto` (default): device buffers when the MPI library reports that it takes device memory (overrides `run.gpu_aware_mpi`; docs/MPI.md section 4) |
+| `CPPWRF_GPU_AWARE_MPI=auto\|on\|off` | GPU builds under MPI: the halo exchanges hand device buffers to MPI (`on`), stage through pinned host buffers (`off`), or `auto` (default): device buffers when the MPI library reports that it takes device memory (overrides `run.gpu_aware_mpi`; [MPI.md](MPI.md) section 4) |
 | `CPPWRF_HALO_STATS=1` | decomposed runs: each worker's halo exchanges, plans, messages and bytes sent at its end |
 | `CPPWRF_TILE_DEVICES=d0,d1,...` | GPU builds: the device of tile t is `d[t % n]` (default: all tiles on the current GPU) |
 | `CPPWRF_TILE_CHECK=1` | CPU builds: compare every launch of every time step of the tiles with a run without tiles (slow; the first point that differs names the launch, the field and the stale fields) |
@@ -396,7 +371,7 @@ CPPWRF also has analytic test cases of its own (not WRF initializations), checke
 
 ## 5. Supported WRF Options
 
-Every option below is ported from WRF v4.8.0 and verified against WRF (docs/STATUS.md lists the cases); the INI
+Every option below is ported from WRF v4.8.0 and verified against WRF ([STATUS.md](STATUS.md) lists the cases); the INI
 key of each is in section 8. Options of `namelist.input` that this table does not name keep WRF's default, and a
 non-default value is an error unless it only concerns WPS / real.exe or I/O quilting.
 
@@ -415,7 +390,7 @@ non-default value is an error unless it only concerns WPS / real.exe or I/O quil
 | `output_diagnostics`, `auxhist3_interval`, `io_form_auxhist3`, `frames_per_auxhist3`, `auxhist3_outname` | 0, 1 (with column physics, not with the adaptive time step) |
 | `auxinput4_interval`, `io_form_auxinput4`, `auxinput4_inname` | with `sst_update = 1` (wrflowinp); each domain's interval a multiple of its time step (else WRF stops at the first read: "Could not find matching time in input file"; the translation and the model refuse it) |
 | **&fdda** | |
-| `grid_fdda` | 0, 1 (analysis nudging toward `wrffdda_d0N`, per domain; real-data runs with column physics, not with the adaptive time step), 2 (spectral nudging, domain 1 only, FP32 builds only: see docs/MIGRATING_FROM_WRF.md) |
+| `grid_fdda` | 0, 1 (analysis nudging toward `wrffdda_d0N`, per domain; real-data runs with column physics, not with the adaptive time step), 2 (spectral nudging, domain 1 only, FP32 builds only: see [MIGRATING_FROM_WRF.md](MIGRATING_FROM_WRF.md)) |
 | `gfdda_inname`, `gfdda_interval_m`, `gfdda_end_h`, `io_form_gfdda` | the file name (`wrffdda_d<domain>` is real.exe's; WRF's default is `gfdda_d<domain>`), minutes between the analyses (> 0, a multiple of the domain's time step: as `auxinput4_interval`), the end of the nudging in hours; 2. WRF stops with `gfdda_begin_*`, `gfdda_end_y/d/m/s` or `gfdda_interval_y/d/h/s`, and so does the translation |
 | `guv`, `gt`, `gq`, `fgdt`, `fgdtzero`, `if_no_pbl_nudging_uv/t/q`, `if_zfac_uv/t/q`, `k_zfac_uv/t/q`, `if_ramping`, `dtramp_min` | any (per domain but `if_ramping`, `dtramp_min`); `guv`, `gt`, `gq` >= 0 |
 | `obs_nudge_opt` | 0, 1 (observation nudging of wind, temperature and moisture toward `OBS_DOMAIN<id>01` in the case directory (`fdda.obs_file` names another file; WRF's OBSGRID / little_r format), per domain; real-data runs with column physics on a Lambert conformal grid, one process without tiles or MPI ranks, not with the adaptive time step) |
@@ -455,9 +430,9 @@ non-default value is an error unless it only concerns WPS / real.exe or I/O quil
 | `bl_mynn_*`, `tke_budget`, `icloud_bl` | `tkeadvect`, `cloudpdf` -2..2, `mixlength` 0..2, `closure` 2.5 / 2.6 / 3.0, `edmf` 0 / 1, `edmf_mom`, `edmf_tke`, `cloudmix`, `mixqt`, `ess`, `mixscalars`, `output` 0 / 1, `tke_budget` 0 / 1, `icloud_bl` 0 / 1 |
 | `sf_sfclay_physics` | 0, 1 (revised MM5; `isfflx` 0, 1, `isftcflx` 0-2, `iz0tlnd` 0-2, `kim_tofd`, `tofd_factor`), 2 (Eta), 4 (QNSE, with the QNSE PBL; `fractional_seaice` 0, `isfflx` 1), 5 (MYNN; `sf_mynn_sfcflux_land` 0-3, `sf_mynn_sfcflux_water` 0-4), 7 (Pleim-Xiu, with ACM2 over Noah or the Pleim-Xiu LSM, `fractional_seaice` 0, `isfflx` 1) |
 | `grav_settling` | 0, 1, 2 |
-| `sf_surface_physics`, `num_soil_layers` | 0 (not with a surface layer or PBL scheme: CPPWRF's column physics runs over a land surface model), 1 (5-layer thermal diffusion, 5 layers; `ifsnow`), 2 (Noah, 4 layers; `opt_thcnd` 1, 2), 3 (RUC, 6 or 9 levels: real data from WRF's real.exe, one domain, `sf_sfclay_physics` 1 or 2, a microphysics with cloud water, USGS or MODIS land use), 4 (Noah-MP v5.1.2 with the `&noah_mp` values of the `[phys]` table below, one domain), 7 (Pleim-Xiu, 2 layers: real data from WRF's real.exe, one domain, FP64 only, with `sf_sfclay_physics = 7` and ACM2; `pxlsm_smois_init` 0, 1, `pxlsm_modis_veg` 0, 1, `pxlsm_soil_nudge` 0; `num_land_cat` 20, 21, 61 (MODIS), 24, 28 (USGS), 40, 50 (NLCD), `num_soil_cat` 16); `num_soil_layers` is set from `sf_surface_physics` as WRF's check_a_mundo does (another namelist value: a translator note) |
-| `sf_urban_physics`, `use_wudapt_lcz` | 0, 1 (single-layer urban canopy model with Noah, one domain, no restart; URBPARM.TBL / URBPARM_LCZ.TBL with their default options in the run directory); 0, 1 |
-| `sf_lake_physics`, `use_lakedepth`, `lakedepth_default`, `lake_min_elev` | 0, 1 (CLM lake model with Noah or Noah-MP, one real-data domain or two-way nests in FP64 with the same lake options on every domain, fixed time step; verified against WRF: the suite cases LK1, LK2, LK3, LKV, LKN, restart_lk1, LKN3, LKN3R and LKN3M, docs/STATUS.md); 0, 1 (1 needs LAKE_DEPTH_FLAG = 1 in the input, and the model stops on such input: use 0); any; any (used only with LAKEFLAG = 0 input, which the model stops on) |
+| `sf_surface_physics`, `num_soil_layers` | 0 (not with a surface layer or PBL scheme: CPPWRF's column physics runs over a land surface model), 1 (5-layer thermal diffusion, 5 layers; `ifsnow`), 2 (Noah, 4 layers; `opt_thcnd` 1, 2), 3 (RUC, 6 or 9 levels: real data from WRF's real.exe, one domain or FP64 two-way nests with nine levels and revised MM5, `sf_sfclay_physics` 1 or 2 on one domain, a microphysics with cloud water, USGS or MODIS land use), 4 (Noah-MP v5.1.2 with the `&noah_mp` values of the `[phys]` table below, including two-way nests in FP64 and, on this branch, FP32 with crop and irrigation off), 7 (Pleim-Xiu, 2 layers: real data from WRF's real.exe, one domain, FP64 only, with `sf_sfclay_physics = 7` and ACM2; `pxlsm_smois_init` 0, 1, `pxlsm_modis_veg` 0, 1, `pxlsm_soil_nudge` 0; `num_land_cat` 20, 21, 61 (MODIS), 24, 28 (USGS), 40, 50 (NLCD), `num_soil_cat` 16); `num_soil_layers` is set from `sf_surface_physics` as WRF's check_a_mundo does (another namelist value: a translator note) |
+| `sf_urban_physics`, `use_wudapt_lcz` | 0, 1 (single-layer urban canopy model with Noah, one domain or FP64 two-way nests with `use_wudapt_lcz = 0`, no restart; URBPARM.TBL / URBPARM_LCZ.TBL with their default options in the run directory); 0, 1 |
+| `sf_lake_physics`, `use_lakedepth`, `lakedepth_default`, `lake_min_elev` | 0, 1 (CLM lake model with Noah or Noah-MP, one real-data domain or two-way nests in FP64 with the same lake options on every domain, fixed time step; verified against WRF: the suite cases LK1, LK2, LK3, LKV, LKN, restart_lk1, LKN3, LKN3R and LKN3M, [STATUS.md](STATUS.md)); 0, 1 (1 needs LAKE_DEPTH_FLAG = 1 in the input, and the model stops on such input: use 0); any; any (used only with LAKEFLAG = 0 input, which the model stops on) |
 | `rdmaxalb`, `usemonalb`, `rdlai2d`, `fractional_seaice`, `sst_update` | any; any; Noah; 0, 1; 0, 1 |
 | `sst_skin`, `tmn_update`, `lagday` | 0, 1 (skin SST over water, module_sf_sstskin.F); 0, 1 (TMN from the daily mean TSK, module_sf_tmnupdate.F); with `tmn_update = 1` any number of days but 1 (WRF stops there); one value for all domains, Noah (`sf_surface_physics = 2`) only |
 | `ra_lw_physics`, `ra_sw_physics`, `radt` | 0, 1 (RRTM LW / Dudhia SW, paired with each other or with RRTMG), 4 (RRTMG) |
@@ -477,7 +452,7 @@ an error, never silently:
 | vortex following without `--vortex-following` (the translator cannot tell the build), `time_to_move` with prescribed moves, vortex following with more than one nest, moves of a nest of a nest, of a nest with nests or siblings, or in a decomposed run (prescribed moves are ported, section 6), vertical nest refinement, nests with their own start or end time (a missing `start_*` / `end_*` entry of a nest is WRF's Registry default, not domain 1's value; with `run_*` a nest whose `end_*` is before domain 1's stop time stops early in WRF), ndown.exe | not ported |
 | nests in ideal cases; Noah-MP with nests in the FP32 build with `opt_crop` or `opt_irr` other than 0 | not ported; Noah-MP nests run in FP64 against WRF 4.8.0 -r8 with the Registry fix of the Noah-MP integer fields' nest interpolation (stock -r8 aborts at the nest's start) and in FP32 against stock WRF real*4 (which passes the INTEGER cropcat, pgsxy and IRNUM* through the same REAL arguments without an overrun); with crops or irrigation real*4 interpolates those integers' bits as REAL (no reference) |
 | `io_form_*` other than 2, `nocolons`, auxiliary history / input streams other than auxhist3 (output_diagnostics), auxhist22 / auxhist23 (z_lev_diags / p_lev_diags) and wrflowinp | CPPWRF reads and writes NetCDF; WRF writes no other stream by default |
-| `restart = .true.` in the namelist | resume with `run.restart_file` (section 9) |
+| `restart = .true.` in a direct `wrf2cppwrf.py` translation | Use `cppwrf-wrf` or `cppwrf-run` to resume from WRF's NetCDF restart files. See [Restart Files](#restart-files--resuming-simulations) for the INI interface. |
 | `non_hydrostatic = .false.`, `rk_ord` 2, `use_theta_m = 0`, `h_sca_adv_order` / `v_sca_adv_order` different from `h_mom_adv_order` / `v_mom_adv_order` on any domain, `spec_exp` != 0 | not ported |
 | `km_opt` 5 (SMS-3DTKE) | not ported |
 | `mp_physics` other than 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 14, 16, 17, 18, 28, 50, 51 (97: the legacy Goddard 3-ice scheme, 9: Milbrandt-Yau, 15: Ferrier-Aligo with advected rime factor, 95: the old Eta Ferrier, 19 / 21 / 22: NSSL single-moment and without hail, 24: WSM7, 26: WDM7, 40: Morrison with aerosols, 52 / 53: P3 with two ice categories / three-moment ice, 106: WSM6R) | not ported |
@@ -486,7 +461,7 @@ an error, never silently:
 | `do_radar_ref = 1` with `mp_physics = 3 / 4`, WSM3 / WSM5 in the ideal cases | not ported (WSM5's refl10cm_wsm5 is DOUBLE PRECISION, quad in a -r8 WRF; WSM3 has no reflectivity) |
 | `mp_physics = 14 / 16` (WDM5 / WDM6) in the ideal cases or with `do_radar_ref = 1`; WDM6 without surface-layer, land-surface, PBL or cumulus physics | not ported (refl10cm_wdm5 / _wdm6 are DOUBLE PRECISION, quad in a -r8 WRF; WDM6 reads the land mask XLAND of the column physics) |
 | `mp_physics = 18 / 17` with a non-default `nssl_*` option (`nssl_2moment_on 0`, `nssl_hail_on 0 / 2`, `nssl_density_on 1`, `nssl_ccn_on 0`, `nssl_3moment`, `nssl_cccn`, `nssl_alpha*`, `nssl_cno*`, `nssl_rho_*`, `nssl_icdx*`, `nssl_ssat_output`), the `&nssl_mp_params` group, nests in FP32, the ideal cases or a domain decomposition in x | not ported (the kernel is ported for the default settings; NSSL's gather batches follow WRF's tile rows) |
-| `mp_physics = 50 / 51` with nests, in the ideal cases or with `do_radar_ref = 1` | not ported (TH_OLD / QV_OLD of a nest, REFD_MAX) |
+| `mp_physics = 50 / 51` with nests in FP32, in the ideal cases or with `do_radar_ref = 1` | not ported (TH_OLD / QV_OLD of a nest, REFD_MAX) |
 | `mp_physics = 5` (Ferrier-Aligo) with nests, in the FP32 build, with the adaptive time step, `do_radar_ref = 1` / `nwp_diagnostics = 1`, RRTMG with `icloud = 0`, in the ideal cases or without surface-layer, land-surface, PBL or cumulus physics | not ported (its RHgrd depends on the domain id and fer_hires_init's constants are module values; no real*4 reference; fer_hires_init's DTPH; WRF computes no REFL_10CM for it; RRTMG's FER_MP_HIRES branch passes qc / qi outside its icloud test; SR goes to the column physics) |
 | `mp_physics = 7` (Goddard 4-ice) with nests, in the FP32 build, with the adaptive time step, `nwp_diagnostics = 1`, radiation other than RRTMG LW and SW, `swint_opt = 2`, in the ideal cases or without surface-layer, land-surface, PBL or cumulus physics | not ported (no nest interpolation of its RE_*_GSFC / ACPHYS* and not proven on nests; no real*4 reference; diagnostic_output_nwp has no NUWRF4ICESCHEME case; the Goddard radiation (5) is not ported, the others are not proven with it; FARMS with mp_physics 7 is an error in WRF; its CCN reads the land mask XLAND of the column physics) |
 | `progn = 1`, `do_radar_ref = 1` with `mp_physics = 10`, `mp_physics = 10` in the ideal cases | not ported (prognostic droplet number needs module_mixactivate; Morrison's 10 cm reflectivity is DOUBLE PRECISION, quad in a -r8 WRF) |
@@ -515,7 +490,7 @@ an error, never silently:
 | a wind across a symmetric wall (ideal cases) | WRF's solution breaks down within a minute there (the wall keeps the normal velocity while the sign of `muu` flips) |
 | real-data runs with `periodic_*`, `open_*` or `symmetric_*` sides | WRF's channel set-up is not ported; WRF stops with the others |
 
-The translator prints the reason with each error. docs/STATUS.md ("Not yet implemented") keeps the list current.
+The translator prints the reason with each error. [STATUS.md](STATUS.md) ("Not yet implemented") keeps the list current.
 
 ---
 
@@ -529,7 +504,7 @@ forces the nest boundary as WRF's `med_nest_force` does (`bdy_interp1`, SINT), a
 `cu_rad_feedback`, `bmj_rad_feedback` and `prec_acc_dt` may differ between domains; the other physics options are the same on every
 domain, as the translator checks. Each domain's files go to `output.dir/d0N`. A nested configuration from the translator has a `[domains]` section and one
 `[d0N]` section per nest (section 8). Every domain writes its own `wrfout_d0N` and `wrfrst_d0N` files, identical to
-WRF's (cases N1, N2, N3, N3sib, N3gc of docs/STATUS.md). docs/NESTING.md and docs/NEST_NUMERICS.md describe the port.
+WRF's (cases N1, N2, N3, N3sib, N3gc of [STATUS.md](STATUS.md)). [NESTING.md](NESTING.md) and [NEST_NUMERICS.md](NEST_NUMERICS.md) describe the port.
 
 **Moving nests (prescribed moves).** `num_moves`, `move_id`, `move_interval`, `move_cd_x`, `move_cd_y` and
 `corral_dist` run as a dmpar wrf.exe (one MPI rank) built with "preset moves" (configure's nesting option 2,
@@ -547,7 +522,7 @@ fractional_seaice, sst_update, tmn_update, usemonalb, gwd_opt, the terrain optio
 the model check these before the first step), in a run without tiles or MPI ranks, without the adaptive time step
 and not resumed from a restart file, on the CPU and the GPU. The suite cases MV1 (four moves, 3 parent steps and 1 h)
 and MV2 (moves cancelled by the corral) are identical to WRF's dmpar runs (one MPI rank, preset moves) on both domains
-at tolerance 0 on the CPU and in CUDA FP64, MV1 also in CPU FP32 against WRF real*4 (docs/STATUS.md).
+at tolerance 0 on the CPU and in CUDA FP64, MV1 also in CPU FP32 against WRF real*4 ([STATUS.md](STATUS.md)).
 `time_to_move` with prescribed moves is rejected.
 
 **Vortex-following nests.** A wrf.exe built with vortex following (configure's nesting option 3,
@@ -558,10 +533,10 @@ vortex_following = true` and the non-default `track_level` (Pa, one value),
 `vortex_interval` (minutes between centre searches), `max_vortex_speed` (m/s, the search box around the last centre),
 `time_to_move` (minutes before the first move) and `corral_dist` per nest. After each parent step the centre is
 searched again when the vortex alarm rings, and the nest moves by one parent cell toward it while it is at least one
-parent cell from the nest's centre (docs/NESTING.md, "Vortex-following nests"). The output, the restrictions and the
+parent cell from the nest's centre ([NESTING.md](NESTING.md), "Vortex-following nests"). The output, the restrictions and the
 physics are those of the prescribed moves above, with one nest (`max_dom = 2`) and no restart file written within the
 run. The suite cases VX1 and VX2 are identical to WRF's dmpar runs built with vortex following (one MPI rank) on
-both domains at tolerance 0 on the CPU and in CUDA FP64, VX1 also in CPU FP32 against WRF real*4 (docs/STATUS.md).
+both domains at tolerance 0 on the CPU and in CUDA FP64, VX1 also in CPU FP32 against WRF real*4 ([STATUS.md](STATUS.md)).
 
 ---
 
@@ -572,30 +547,22 @@ RRTMG and the nests share their kernels with the CPU build (`parallel_for` / `co
 The RRTM longwave runs on host threads. The input, the configuration and the output files are the same as for the
 CPU build.
 
-- **FP64** (`-DCPPWRF_DOUBLE=ON`): bit-identical to WRF real*8 and to the CPU FP64 build. The CMake files compile
-  every FP64 kernel with `--fmad=false` (no fused multiply-add, as gfortran on x86-64 without `-march`) and run
-  glibc's libm / libmvec algorithms on the device (`CPPWRF_CUDA_GLIBC_MATH`); these changes together moved the FP64
-  stepping time by -4 to +7 % (docs/STATUS.md). Verified on L4 (sm_89), RTX PRO 6000 Blackwell (sm_120) and A100 (sm_80).
-- **FP32** (`-DCPPWRF_DOUBLE=OFF`, default `CPPWRF_CUDA_FP32_IDENTITY=ON`): the identity build, giving the CPU FP32
-  build's results bit for bit, and so WRF real*4's on the cases of docs/FP32_IDENTITY.md. No FMA contraction and
-  glibc 2.41's float functions on the device. It installs as the `gpu-fp32` flavour.
+- **FP64** (`-DCPPWRF_DOUBLE=ON`) uses `--fmad=false` and the device glibc math ports in the exact
+  comparisons with WRF v4.8.0 (gfortran 14.2, glibc 2.41, one process, `-r8` with case-specific flags).
+  Verified CUDA configurations ran on Tesla T4 (sm_75), L4 (sm_89), A100 (sm_80) and RTX PRO 6000 Blackwell
+  (sm_120, including CUDA 13.1.115 for v1.6.2). See [STATUS.md](STATUS.md).
+- **FP32** (`-DCPPWRF_DOUBLE=OFF`) defaults to identity mode. The [FP32 case list](FP32_IDENTITY.md) gives the
+  verified cases against the WRF v4.8.0 default real*4 reference (gfortran 14.2, glibc 2.41, one process).
 - **FP32 fast mode** (`-DCPPWRF_DOUBLE=OFF -DCPPWRF_CUDA_FP32_IDENTITY=OFF`): opt-in, with CUDA's math library and
   FMA contraction (except in RRTMG's batch kernels, Thompson, Morrison, P3, NSSL and the physics drivers with the
-  schemes compiled in them; list in [Required Flags and Determinism](#required-flags-and-determinism)). In the paper
-  benchmark it was 2 to 17 % faster than the identity build. Its difference from WRF real*8 is of the size of stock
-  WRF real*4's (docs/FP32_ACCURACY.md: the measurement, its method and tools/verify/fp32_accuracy.py, which compares
+  schemes compiled in them; list in [Required Flags and Determinism](#required-flags-and-determinism)). In the v1.3.0 paper benchmark (`9f9bb77`, Colab G4 RTX PRO 6000 Blackwell, history off), identity takes 2.1 to 18.0 % longer in steady stepping (identity time / fast time - 1). Its difference from WRF real*8 is of the size of stock
+  WRF real*4's ([FP32_ACCURACY.md](FP32_ACCURACY.md): the measurement, its method and tools/verify/fp32_accuracy.py, which compares
   any two sets of wrfout files). It also installs as the `gpu-fp32` flavour.
-- **Memory:** a kernel's local arrays are reserved by CUDA for every thread the GPU can hold at once, so that part
-  of the footprint grows with the GPU (the largest frame is 10.8-12.4 KB per thread in FP64 and 4.2-11 KB in FP32:
-  0.4 GB on an RTX 2060, 3 GB on an RTX PRO 6000). The large per-column arrays of the column physics live in a
-  work buffer of at most 1/8 of the device memory instead. `CPPWRF_MEMINFO=1` prints the footprint. A 6 GB GPU
-  runs every verified physics suite on a 120 x 90 x 45 domain in FP32 and FP64 ("GPU memory" below has the
-  measured minimum per suite).
-- **Determinism:** the GPU build has no atomics in floating-point sums and gives the same bits in every run.
+- **Memory.** [GPU memory](#gpu-memory) describes the buffers and how to measure them for your case.
 
 ### Tiles and MPI ranks (domain decomposition)
 
-One domain, and its nests, can run as P x Q *patches* (docs/MPI.md has the design). A patch is a rectangle of the
+One domain, and its nests, can run as P x Q *patches* ([MPI.md](MPI.md) has the design). A patch is a rectangle of the
 horizontal grid with its own memory: its points plus a halo of 3 points, not the whole domain. A patch is run by a
 *worker*, of one of two kinds that share all of the decomposition code (src/core/tiles.hpp):
 
@@ -627,7 +594,7 @@ reductions (maxima; sums in the order of a run with one patch) and in the output
 every file**, from fields gathered one at a time, so the files are those of a run with one patch, in `output.dir`.
 A point is always computed by one worker from the values a run with one patch has, so **the result is the same
 bits for every worker count and layout**: CPU FP64 = one-process WRF real*8, CUDA FP64 the same; WRF's own MPI
-runs do not have this property (docs/PERF.md). Nested runs decompose every domain into the same P x Q patches of
+runs do not have this property ([PERF.md](PERF.md)). Nested runs decompose every domain into the same P x Q patches of
 its own grid; the nest forcing and the feedback read, from the other domain's fields, the box over the worker's
 patch.
 Without `run.tiles` and outside `mpirun` nothing of this runs.
@@ -635,11 +602,11 @@ Without `run.tiles` and outside `mpirun` nothing of this runs.
 Limits: a worker's memory is its patch's fields; a real-data start reads only the patch's window of wrfinput's
 3-D variables, but the 2-D variables, the wrfbdy records, a restart file's fields (one at a time) and the ideal
 cases' initial arrays are whole on every worker while they are read, the lateral boundary slabs are whole edges,
-and the writer holds the output frame it writes (memory that does not shrink with the worker count). CUDA graphs are off with several workers (the exchanges synchronise them from the host). A
+and the writer holds the output frame it writes (memory that does not shrink with the worker count). CUDA tiles launch without graphs. MPI ranks can use graph segments between halo exchanges. A
 patch must be at least 3 points wide; a 2-D (x-z) domain has one patch along y (`run.ranks = Nx1`), a y-z domain
-one along x. `CPPWRF_TILE_CHECK` is for tiles without nests. Proved: the layouts and cases of docs/MPI.md, section
-5, on one machine, and two GPUs of one node (docs/MPI.md, section 6); runs on several nodes have not been made
-(docs/MPI.md, section 7).
+one along x. `CPPWRF_TILE_CHECK` is for tiles without nests. Proved: the layouts and cases of [MPI.md](MPI.md), section
+5, on one machine, and two GPUs of one node ([MPI.md](MPI.md), section 6); runs on several nodes have not been made
+([MPI.md](MPI.md), section 7).
 
 The suite's cases `*_tPxQ` (tests/verify/cases/85_tiles.py) run other cases as tiles against the same WRF
 references; `tools/colab/colab_tiles.sh` runs suite cases with several tile layouts and the check on a Colab
@@ -650,7 +617,7 @@ the run with one rank; `tools/bench/colab_bench.sh --scaling` measures the stron
 ### Ensembles (several members in one process)
 
 An `[ensemble]` section runs several members, each a whole single-domain run of the configuration with its own
-overrides, in one process (docs/ENSEMBLE.md):
+overrides, in one process ([ENSEMBLE.md](ENSEMBLE.md)):
 
 ```ini
 [ensemble]
@@ -693,7 +660,7 @@ nested; a `[d0N]` key reaches that domain's configuration and is checked there.
 | `[run]` | `check_nonfinite_every_step` | bool | `false` | Look for NaN / Inf after every step (default: on the `output.diag_interval` steps); the message names the first non-finite field and point | none |
 | `[run]` | `tiles` | string | `"1"` | `PxQ` (or `P`): the domain as P x Q tiles, host threads of one process (section 7, "Tiles and MPI ranks") | none |
 | `[run]` | `ranks` | string | `""` | `PxQ`: the layout of an MPI run's ranks (P Q = the rank count; default the most square with P <= Q) | `nproc_x`, `nproc_y` |
-| `[cppwrf]` | `allow_unverified` | bool | `false` | Run options below the verified tier (`data/option_tiers.txt`: column_verified, unverified); without it such an option stops the run, naming the option, value and tier. With it: a warning per option and the global attribute `CPPWRF_UNVERIFIED_OPTIONS` (`mp_physics=4:column_verified;...`) in every wrfout / wrfrst file (docs/STATUS.md) | `&cppwrf allow_unverified = .true.` (read by the translator and cppwrf_real; wrf.exe skips the group) |
+| `[cppwrf]` | `allow_unverified` | bool | `false` | Run options below the verified tier (`data/option_tiers.txt`: column_verified, unverified); without it such an option stops the run, naming the option, value and tier. With it: a warning per option and the global attribute `CPPWRF_UNVERIFIED_OPTIONS` (`mp_physics=4:column_verified;...`) in every wrfout / wrfrst file ([STATUS.md](STATUS.md)) | `&cppwrf allow_unverified = .true.` (read by the translator and cppwrf_real; wrf.exe skips the group) |
 | `[run]` | `restart_any_commit` | bool | `false` | Resume from a CPPWRF `restart_*.nc` file written by another commit | none |
 | `[real]` | `dir` | string | *required (real)* | Directory containing `wrfinput_d01` and `wrfbdy_d01` | WRF run directory |
 | `[real]` | `wrfinput` | string | `"wrfinput_d01"` | Name of initial condition NetCDF file | `wrfinput_d01` |
@@ -723,7 +690,7 @@ nested; a `[d0N]` key reaches that domain's configuration and is checked there.
 | `[dyn]` | `km_opt` | integer | `1` | Eddy viscosity closure (1 = constant, 2 = 1.5-order TKE, 3 = 3D Smagorinsky, 4 = 2D Smagorinsky) | `km_opt` |
 | `[dyn]` | `c_s`, `c_k` | double | `0.25`, `0.15` | Smagorinsky and TKE closure constants | `c_s`, `c_k` |
 | `[dyn]` | `mix_isotropic` | integer | `0` | Isotropic mixing length flag (0 = anisotropic, 1 = isotropic) | `mix_isotropic` |
-| `[dyn]` | `mix_upper_bound` | double | `0.1` | Upper bound on eddy diffusivityCourant number | `mix_upper_bound` |
+| `[dyn]` | `mix_upper_bound` | double | `0.1` | Upper bound on eddy diffusivity Courant number | `mix_upper_bound` |
 | `[dyn]` | `mix_full_fields` | boolean | `false` | Apply diffusion to full fields instead of perturbation fields | `mix_full_fields` |
 | `[dyn]` | `tke_drag_coefficient`, `tke_heat_flux`, `tke_upper_bound` | double | `0.0`, `0.0`, `1000.0` | Surface drag, heat flux, and upper bound for prognostic TKE (`km_opt = 2`) | `tke_drag_coefficient`, `tke_heat_flux`, `tke_upper_bound` |
 | `[dyn]` | `moist_mix2_off`, `scalar_mix2_off`, `tke_mix2_off` | boolean | `false` | Disable 2nd-order diffusion on moisture, scalars, or TKE | `moist_mix2_off`, `scalar_mix2_off`, `tke_mix2_off` |
@@ -750,11 +717,11 @@ nested; a `[d0N]` key reaches that domain's configuration and is checked there.
 | `[phys]` | `morr_rimed_ice` | integer | `1` | mp_physics = 10: 1 = hail, 0 = graupel as the rimed ice (WRF: any value other than 1 means graupel) | `morr_rimed_ice` |
 | `[phys]` | `hail_opt`, `use_mp_re` | integer | `0`, `1` | WSM6 / WDM6 graupel/hail switch (0/1) and microphysics effective radii coupling to RRTMG (0/1) | `hail_opt`, `use_mp_re` |
 | `[phys]` | `ccn_conc` | float | `1.0e8` | WDM5 / WDM6: the CCN number (m-3) of the start (when the input has no QNCCN), of the first step and of the inflow boundaries | `ccn_conc` |
-| `[phys]` | `do_radar_ref` | integer | `0`, `1` | 10-cm radar reflectivity REFL_10CM (dBZ) in the history: WSM6 and Thompson (8, 28) at the steps that end on a history time (as WRF's diag_flag), 0 with other microphysics; not in restart files (0 after a restart until the next history time) | `do_radar_ref` |
+| `[phys]` | `do_radar_ref` | integer | `0`, `1` | 10-cm radar reflectivity REFL_10CM (dBZ) in the history: WSM6, Thompson (8, 28) and Goddard 4-ice (7) at the steps that end on a history time (as WRF's diag_flag), 0 with other microphysics; not in restart files (0 after a restart until the next history time) | `do_radar_ref` |
 | `[phys]` | `mp_tend_lim` | double | `10.0` | Heating rate limiter for microphysics ($K/s$) | `mp_tend_lim` |
 | `[phys]` | `wif_input_opt` | integer | `0` | mp_physics = 28: 0 and 1 run alike (real.exe needs 1), 2 (black-carbon aerosols) is an error | `wif_input_opt` |
 | `[phys]` | `force_read_thompson` | bool | `false` | Thompson: `qr_acr_qg_V4.dat`, `qr_acr_qsV2.dat` and `freezeH2O.dat` must be in `table_dir` (else an error, as WRF stops) instead of being computed | `force_read_thompson` |
-| `[phys]` | `sf_sfclay_physics` | integer | `1` | Surface layer formulation (0 = off, 1 = Revised MM5 / sfclayrev, 2 = Eta / MYJ, 4 = QNSE with the QNSE PBL, 5 = MYNN, 7 = Pleim-Xiu with ACM2 and Noah) | `sf_sfclay_physics` |
+| `[phys]` | `sf_sfclay_physics` | integer | `1` | Surface layer formulation (0 = off, 1 = Revised MM5 / sfclayrev, 2 = Eta / MYJ, 4 = QNSE with the QNSE PBL, 5 = MYNN, 7 = Pleim-Xiu with ACM2 and Noah or Pleim-Xiu LSM) | `sf_sfclay_physics` |
 | `[phys]` | `isfflx`, `kim_tofd`, `tofd_factor` | int/bool/double | `1`, `false`, `0.003` | Surface heat/moisture flux switch and turbulent orographic form drag options | `isfflx`, `kim_tofd`, `tofd_factor` |
 | `[phys]` | `sf_surface_physics`, `num_soil_layers`, `rdmaxalb`, `usemonalb`, `rdlai2d` | int/bool | `2`, `4`, `true`, `false`, `false` | Land surface model (0 = off, 1 = 5-layer thermal diffusion (slab; not with `fractional_seaice = 1`), 2 = Unified Noah, 3 = RUC, 4 = Noah-MP v5.1.2; with nests: FP64 against WRF with the Registry fix of its integer fields' nest interpolation, FP32 against stock WRF real*4 with `opt_crop` = `opt_irr` = 0; 7 = Pleim-Xiu (FP64, one domain)), soil layers (4; 5 for the slab; 6 or 9 for RUC; 2 for Pleim-Xiu), snow albedo source, background albedo from wrfinput `ALBBCK` instead of LANDUSE.TBL / VEGPARM.TBL (snow-covered points start with `SNOALB`), Noah LAI from wrfinput `LAI` instead of VEGPARM.TBL | `sf_surface_physics`, `num_soil_layers`, `rdmaxalb`, `usemonalb`, `rdlai2d` |
 | `[phys]` | `dveg`, `opt_*`, `soiltstep` | int/double | WRF defaults | Noah-MP sub-options when `sf_surface_physics = 4`, WRF's defaults first: `dveg` 4 (1-9), `opt_crs` 1 (2), `opt_btr` 1 (2, 3), `opt_runsrf` / `opt_runsub` 3 (1, 2, 4, 6, 7), `opt_sfc` 1 (2), `opt_frz` 1 (2), `opt_inf` 1 (2), `opt_rad` 3 (1, 2), `opt_alb` 2 (1), `opt_snf` 1 (2-5), `opt_tbot` 2 (1), `opt_stc` 1 (2, 3), `opt_gla` 1 (2), `opt_rsf` 1 (2-4), `opt_tksno` 1 (2-5), `opt_compact` 2 (1), `opt_scf` 1 (2), `opt_wetland` 0 (1), `soiltstep` 0.0 (>= 0); `opt_soil` 1, `opt_pedo` 1, `opt_crop` 0, `opt_irr` 0, `opt_irrm` 0, `opt_infdv` 0, `opt_tdrn` 0 only) | `&noah_mp` options |
@@ -774,7 +741,7 @@ nested; a `[d0N]` key reaches that domain's configuration and is checked there.
 | `[phys]` | `topo_wind`, `slope_rad`, `topo_shading`, `shadlen` | int/double | `0`, `0`, `0`, `25000.` | YSU topographic wind correction (1: Jimenez-Dudhia from VAR_SSO, 2: from VAR), slope-dependent surface shortwave, terrain shadows and their search length (m); real data, one domain or two-way nests (FP64, the same values on every domain) | `topo_wind`, `slope_rad`, `topo_shading`, `shadlen` |
 | `[phys]` | `cu_rad_feedback` | bool | `false` | Cumulus clouds in the radiation (WRF's icloud_cu): Kain-Fritsch's `CLDFRA_DP` + `CLDFRA_SH` over the resolved cloud fraction and `QC_CU` / `QI_CU` times that fraction, Grell-Freitas' averaged `QC_CU` / `QI_CU` added to qc / qi before `cal_cldfra1`; no effect with Tiedtke / New Tiedtke; per domain (`[d0N] phys_cu_rad_feedback`) | `cu_rad_feedback` |
 | `[phys]` | `cugd_avedx` | int | `1` | Grell-3D (cu_physics = 5): 1, or 3 for G3DRV's high-resolution branch (the forcing averaged over 3 x 3 columns, the subsidence spread to the neighbours, sub_spread 1/8) | `cugd_avedx` |
-| `[phys]` | `bmj_rad_feedback` | bool | `false` | BMJ (cu_physics = 2): its convective cloud fraction `CCLDFRA` and condensates `QCCONV` / `QICONV` (`CONVCLD`; module_cu_bmj.F BMJDRV), added to the radiation's qc / qi and combined with `CLDFRA` (module_radiation_driver.F); unverified tier; per domain (`[d0N] phys_bmj_rad_feedback`) | `bmj_rad_feedback` |
+| `[phys]` | `bmj_rad_feedback` | bool | `false` | BMJ (cu_physics = 2): its convective cloud fraction `CCLDFRA` and condensates `QCCONV` / `QICONV` (`CONVCLD`; module_cu_bmj.F BMJDRV), added to the radiation's qc / qi and combined with `CLDFRA` (module_radiation_driver.F); per domain (`[d0N] phys_bmj_rad_feedback`) | `bmj_rad_feedback` |
 | `[phys]` | `bucket_mm`, `bucket_j`, `prec_acc_dt`, `prec_acc_opt` | double/bool | `-1`, `-1`, `0`, `prec_acc_dt > 0` | WRF's accumulation buckets and precipitation windows (diagnostic_output_calc; with the column physics): at each step that starts at a whole hour of the run, `RAINC` / `RAINNC` above `bucket_mm` lose `bucket_mm` and count `I_RAINC` / `I_RAINNC`; with `bucket_mm > 0` and `bucket_j > 0` the radiation accumulations `ACSWUPT` ... `ACLWDNBC` likewise (`I_ACSWUPT` ...); `PREC_ACC_C`, `PREC_ACC_NC`, `SNOW_ACC_NC` over `prec_acc_dt` minutes (per domain: `[d0N] phys_prec_acc_dt`); `prec_acc_opt`: the PREC_ACC fields on every domain (some domain's `prec_acc_dt > 0`) | `bucket_mm`, `bucket_J`, `prec_acc_dt` |
 | `[phys]` | `output_diagnostics`, `auxhist3_interval` | int | `0`, `0` | WRF's climate diagnostics (clwrf_output_calc; with the column physics): over windows of `auxhist3_interval` minutes (per domain: `[d0N] phys_auxhist3_interval`) the minima, maxima, times of the extremes, means and standard deviations of T2, Q2, SKINTEMP, U10 / V10 (wind speed), RAINCV and RAINNCV (`T2MIN` ... `RAINNCVSTD`, restart fields) | `output_diagnostics`, `auxhist3_interval` |
 | `[phys]` | `table_dir` | string | `"."` | Path to directory containing physics tables (`LANDUSE.TBL`, `NoahmpTable.TBL`, etc.) | WRF run directory |
@@ -788,9 +755,9 @@ nested; a `[d0N]` key reaches that domain's configuration and is checked there.
 | `[restart]` | `native` | bool | `true` | Also write CPPWRF's own `restart_<step>.nc` files next to the WRF `wrfrst` files (`cppwrf-wrf` sets false) | - |
 | `[diags]` | `p_lev_diags`, `press_levels`, `use_tot_or_hyd_p`, `extrap_below_grnd`, `p_lev_missing` | int / list / int / int / double | `0`, -, `2`, `1`, `-999` | WRF's pressure-level diagnostics (module_diag_pld.F): P_PL, U_PL, V_PL, T_PL, RH_PL, GHT_PL, S_PL, TD_PL, Q_PL at `press_levels` (Pa) on the auxhist23 stream (with `output.auxhist23`); the namelist's `p_lev_diags` and `num_press_levels` must agree | `&diags` options of the same names |
 | `[diags]` | `z_lev_diags`, `z_levels`, `z_lev_missing` | int / list / double | `0`, -, `-999` | WRF's height-level diagnostics (module_diag_zld.F): Z_ZL, U_ZL ... P_ZL at `z_levels` (m above sea level; below 1: \|z\| above the ground) on the auxhist22 stream (with `output.auxhist22`) | `&diags` options of the same names |
-| `[output]` | `auxhist22`, `auxhist23`, `auxhist22_interval`, `auxhist23_interval` | bool / int | `false`, `0` | The auxhist22 / auxhist23 files (`auxhistN_outname`, `frames_per_auxhistN` from the namelist; its variables: the Registry's and iofields_filename's `+:h:N:`) every interval minutes from the start, with `diags.z_lev_diags` / `diags.p_lev_diags`; need `format = wrfout` or `both` | `io_form_auxhistN = 2`, `auxhistN_interval` |
+| `[output]` | `auxhist22`, `auxhist23`, `auxhist22_interval`, `auxhist23_interval` | bool / int | `false`, `0` | The auxhist22 / auxhist23 files (FP64 only) (`auxhistN_outname`, `frames_per_auxhistN` from the namelist; its variables: the Registry's and iofields_filename's `+:h:N:`) every interval minutes from the start, with `diags.z_lev_diags` / `diags.p_lev_diags`; need `format = wrfout` or `both` | `io_form_auxhistN = 2`, `auxhistN_interval` |
 | `[output]` | `wrf_dir` | string | `output.dir` (per domain) | Directory of the WRF files (wrfout, wrfrst, auxhist3) of every domain; `cppwrf-wrf` sets the run directory | the run directory |
-| `[output]` | `write_queue_mb` | integer | `1024` | The WRF-format files (wrfout, auxhist3, wrfrst) are written by a writer thread while the model steps on: the values of a record are copied from the model's fields first, then its NetCDF calls run in the background. At most this many MB of records (their values and precompressed chunks) wait; a new record waits for room (one record always goes). `0`: written in the model's thread, as before. The files are byte-identical either way; a writer error stops the run at the next step (or at the end) with the same message. A decomposed run (`run.tiles`, MPI ranks) writes in the model's thread (docs/PERF.md, IO2). One value for the whole run: a nest or ensemble member with another value is refused | - |
+| `[output]` | `write_queue_mb` | integer | `1024` | The WRF-format files (wrfout, auxhist3, wrfrst) are written by a writer thread while the model steps on: the values of a record are copied from the model's fields first, then its NetCDF calls run in the background. At most this many MB of records (their values and precompressed chunks) wait; a new record waits for room (one record always goes). `0`: written in the model's thread, as before. The files are byte-identical either way; a writer error stops the run at the next step (or at the end) with the same message. A decomposed run (`run.tiles`, MPI ranks) writes in the model's thread ([PERF.md](PERF.md#netcdf-output-off-the-models-thread-measured-rtx-2060)). One value for the whole run: a nest or ensemble member with another value is refused | - |
 | `[output]` | `wrf_timing` | bool | `false` | Print WRF's `Timing for main` / `Timing for Writing` lines (the rsl logs of `cppwrf-wrf`) | - |
 | `[tracers]` | `names` | string list | `""` | Comma-separated names of passive scalar tracers | Tracer variables |
 | `[domains]` | `max_dom`, `feedback`, `smooth_option`, `save_topo_from_real`, `blend_width`, `spec_bdy_width` | integer | `1`, `1`, `2`, `1`, `5`, `5` | Multi-domain nesting count, two-way feedback (`0, 1`), feedback smoother (`0..2`), terrain blending | `&domains` / `&bdy_control` |
@@ -838,7 +805,7 @@ WRF. CPPWRF writes NetCDF (`io_form_history = 2` and `io_form_restart = 2`); oth
 11, parallel NetCDF) are errors; `use_netcdf_classic = .true.` writes NetCDF classic files, as in WRF. WRF writes no auxiliary history or input streams by default (every
 `io_form_auxhistN` / `io_form_auxinputN` is 0). The auxhist3 stream of `output_diagnostics = 1` is written
 (`io_form_auxhist3 = 2`, `auxhist3_outname`, `frames_per_auxhist3`; identical to WRF's in CPU FP64 builds);
-another auxhist stream with an interval and an io_form is an error. Other stream options (auxinput streams other than sst_update's wrflowinp, auxinput4, and grid_fdda's wrffdda, auxinput10) are
+Height diagnostics use auxhist22 and pressure diagnostics use auxhist23 in FP64. An enabled auxiliary stream outside these and auxhist3 is rejected. Other stream options (auxinput streams other than sst_update's wrflowinp, auxinput4, and grid_fdda's wrffdda, auxinput10) are
 errors when they change what wrf.exe reads or writes. ndown.exe (one-way
 nesting from a parent run's wrfout) is not part of CPPWRF.
 
@@ -849,11 +816,14 @@ nesting from a parent run's wrfout) is not part of CPPWRF.
 | input (`wrfinput_d0N`, stream i:0) | read at the start of every domain | from real.exe or cppwrf_real |
 | boundary (`wrfbdy_d01`) | read for domain 1 every `interval_seconds` | from real.exe or cppwrf_real |
 | auxinput4 (`wrflowinp_d0N`) | read with `sst_update = 1` every `auxinput4_interval` | from real.exe or cppwrf_real |
-| auxinput10 (`wrffdda_d0N`) | read with `grid_fdda = 1` at the start and every `gfdda_interval_m` up to `gfdda_end_h` | from real.exe or cppwrf_real (`gfdda_inname`) |
+| auxinput10 (`wrffdda_d0N`) | read with `grid_fdda = 1` or `2` at the start and every `gfdda_interval_m` up to `gfdda_end_h` | from real.exe or cppwrf_real (`gfdda_inname`) |
 | observations (`OBS_DOMAIN<id>01`) | read with `obs_nudge_opt = 1` at the run's first step and every `obs_ionf` steps (times the nest ratios) until `fdda_end`, the reports up to `obs_twindo` hours ahead | from OBSGRID (little_r reports, `fdda.obs_file`) |
 | history (h:0) | written every `history_interval` per domain | `wrfout_d0N_<date>` (`history_outname`, `frames_per_outfile`, `iofields_filename`) |
 | restart (r) | written every `restart_interval` for every domain | `wrfrst_d0N_<date>` (`rst_outname`) and CPPWRF's `restart_<step>.nc` |
 | auxhist3 (h:3) | written with `output_diagnostics = 1` every `auxhist3_interval` | `auxhist3_d0N_<date>` (`auxhist3_outname`, `frames_per_auxhist3`) |
+| auxhist22 (h:22) | written by FP64 with `z_lev_diags = 1` | `auxhist22_d0N_<date>` |
+| auxhist23 (h:23) | written by FP64 with `p_lev_diags = 1` | `auxhist23_d0N_<date>` |
+| tslist | FP64 station time series and profiles | per-station output files |
 | CPPWRF native | `output.format = native` or `both` | `run.json`, `diag.csv`, `snap_<step>.bin` / `.json` |
 
 In a nested run the files of domain N are in `output.dir/d0N`. Any other auxiliary stream with an interval and an
@@ -966,6 +936,9 @@ python3 -m unittest tests.tools.test_wrf2cppwrf
 ```
 
 ### The CPU Suite on GitHub or Colab
+
+Pull requests and pushes to `main` run the CPU unit checks and self-test in `.github/workflows/ci.yml`.
+The full comparison workflow is separate and uses WRF reference data.
 The model runs against WRF need the WRF reference runs (WRF's inputs, its wrfout / wrfrst files and its builds). They
 are public: the tars of `tests/verify/vm_data.txt` are release assets of
 [cppwrf-data](https://github.com/Xassemblianist/cppwrf-data) (release `data-v1`: parts of 512 MiB, `SHA256SUMS`,
@@ -988,12 +961,12 @@ tools/ci/ci_submit.sh HEAD --cases real_r1_fp64_cpu,real_n3_r8_fp64_cpu
 - `tools/ci/ci_submit.sh [COMMIT]` (default HEAD) starts the workflow and waits for it. A commit that is not on
   origin/main travels as a git bundle (only the objects origin/main lacks) attached to the `jobs` release of
   cppwrf-data and deleted after the run; nothing is pushed to this repository. The result files (logs, no data) go to
-  `~/cppwrf_scratch/ci/<run id>/` and the script prints `tools/gcp/suite_status.sh`'s summary (`SUITE PASS n FAIL n
+  a run directory under the configured scratch path, or to the directory passed with `--out`. The script prints `tools/gcp/suite_status.sh`'s summary (`SUITE PASS n FAIL n
   SKIP n`, `files:`, `idealfiles:`, `diff:`, `ctest:`); exit 0 only for a run without FAIL or SKIP whose gate passed.
   Options: `--cases`, `--full`, `--data TAR,...` (instead of the cases' own tars), `--slow`, `--suite-jobs N` (default
   13), `--data-tag`, `--out`, `--hours`, `--no-wait`. It needs `gh` logged in with the right to start the workflow
   and upload release assets of cppwrf-data; no token is stored.
-- Every push to main runs the full suite too (`.github/workflows/wrf_suite.yml` calls `suite.yml`).
+- The full comparison suite is dispatched manually through `.github/workflows/wrf_suite.yml` or `tools/ci/ci_submit.sh`.
 - The workflow: `prep` takes the source and plans the jobs (`ci/plan.py`: the suite cases packed into jobs by their
   recorded times, `ci/times.txt`, and the download time of their tars; each job gets only the tars its cases read,
   `wrf_suite.py`'s `DATA`, or, for the files and translator tests, the tars holding the run directories they read),
@@ -1020,54 +993,12 @@ tools/ci/ci_submit.sh HEAD --cases real_r1_fp64_cpu,real_n3_r8_fp64_cpu
 - Not on GitHub: the slow cases' data (`long_data.tar`, `long72_data.tar`, `long72n3_data.tar`) are not in the
   data release yet, and GPU runs need a GPU machine.
 
-Colab is the other way (it needs a Colab subscription; the data come from the project's Drive):
-`tools/colab/colab_suite.sh` (a Colab runtime, the same steps `tools/gcp/suite_body.sh` in a Debian 13 chroot; `--gpu G4 --any-cpu --jobs 12 --threads 4`
-ran the full suite in about 42 min; GPU runs need it), with `--cases`, `--data`, `--slow`, `--diff-only [--faults DIR]`;
-`tools/colab/colab_wrfref.sh` makes WRF references there,
-`tools/colab/colab_mvec.sh` proves the portable vector log / log10 on a runtime of any CPU and
-`tools/colab/colab_regression.sh` runs the legacy regression tool (`tools/regression`). The Google Cloud tools
-(`tools/gcp/gcp_run.sh`, `gcp_wrfref.sh`) are kept but not used.
-
-Every Colab tool talks to Google's official Colab API (`tools/colab/colab_api.py`: the MCP endpoint
-colaboratory.googleapis.com/mcp, auth headers from `~/.local/bin/colab_mcp_headers.sh`, a gcloud ADC token with the
-colaboratory scope) and asks for its runtime through one guard, `tools/colab/colab_guard.sh` (repeated automated
-runtime requests can get an account's Colab runtimes blocked as abusive):
-
-- GPU runtimes only: Colab is for GPU work. CPU work runs on the workstation or on GitHub CI.
-- At most 2 of this project's runtimes at once (runtime names `cppwrf-*`; other runtimes of the account, such as an
-  open notebook, are neither counted nor touched).
-- One create request per spec and no retry: when it fails the tool stops with a message. Only "no capacity / quota"
-  (FAILED_PRECONDITION) is followed by one request for the fallback spec (`colab_run.sh --fallback A100`). Do not
-  wrap the tools in retry loops.
-- If Colab's answer mentions "abusive", "blocked" or "suspicion", the guard writes `~/.cache/cppwrf/colab/BLOCKED` and
-  refuses every request until a person has read the message and deleted the file.
-- The runtime is deleted when the tool exits for any reason (success, error, Ctrl-C, SIGTERM); `--keep` leaves a
-  runtime that came up running (`tools/colab/colab_api.py stop -s NAME` deletes it). `tools/colab/colab_guard.sh
-  status` prints the lock, the project's runtimes and the requests of the last day.
-- Creating G4, A100 or L4 runtimes from the API currently fails (a Google bug; T4 still works), so the usual way is
-  to open a GPU runtime in the browser (a notebook, Runtime > Change runtime type > GPU, Connect) and attach to it:
-  `colab_run.sh --attach [RUNTIME]` (or `ATTACH=1` for the `cj_start` tools). Without a name the tool takes the only
-  GPU runtime that is not `cppwrf-*` or `cppmpas-*` and that no other tool has used in the last 10 minutes, and
-  refuses when there are several (`tools/colab/colab_api.py runtimes` lists them; `CPPWRF_COLAB_RUNTIME` names one).
-  The tool opens its own kernel session there, keeps its files in `/content/cppwrf_<session>`, and on exit kills
-  its processes, removes that directory and closes its session. An attached runtime is never deleted.
-  `colab_run.sh --gpu T4` creates a runtime as before; other accelerators need `--create`.
-- Case data for GPU proofs: `colab_run.sh --release-data` takes the tars the cases need (`wrf_suite.py --data-for`)
-  from the Drive mirror of the cppwrf-data release by default (`--data-source drive`; `--data-source release` reads
-  GitHub, which took 7042 s for the 11 tars of one proof). The mirror is the Drive folder `cppwrf-data` of the rclone
-  remote `cppwrf-drive`: each release tar whole (its 512 MiB parts joined), the release's `NAME.links`,
-  `RELEASE_SHA256SUMS` and `MANIFEST.tsv` (per tar the size, the digest of its `SHA256SUMS` lines, Drive's MD5, the
-  SHA256, when and how it was checked). On the runtime, `tools/colab/drive_data.py` downloads a few tars ahead of
-  the unpacking and checks each one part by part against the release's current `SHA256SUMS` before `tar -x`; a tar
-  that the manifest lacks for the current `SHA256SUMS`, or whose download or check fails, comes from the release.
-  After new data tars are released, `tools/colab/drive_release_sync.sh` brings the mirror up to date (`--check` lists
-  what it would do): it runs `drive_data.py sync` on the cloud box (`~/bin/cppbox`), so the data go GitHub -> GCP ->
-  Drive and never through the workstation; each copy is streamed with every part's SHA256 checked and Drive's MD5
-  compared with the streamed bytes, and a Drive copy of the release's size is read back and checked instead of copied.
+The CUDA release checks use an NVIDIA GPU host. See [RELEASE_NOTES.md](RELEASE_NOTES.md) for the tested
+toolkits, architectures and runs.
 
 The suite's cases are defined in `tests/verify/cases/` (one file per group, `NN_<group>.py`, loaded in the order of
 their names; `wrf_suite.py --list` prints them all). A group file defines `CASES`, `DATA` (the data tars each case
-reads, in `vm_data.txt`'s order) and `STATUS` (its rows of the case table in docs/STATUS.md, which
+reads, in `vm_data.txt`'s order) and `STATUS` (its rows of the case table in [STATUS.md](STATUS.md), which
 `wrf_suite.py --status-table docs/STATUS.md` writes). `tests/verify/case_data.py LISTDIR [--write]` derives `DATA`
 from the tars' file lists (`tools/colab/colab_tarlist.sh` reads them on a Colab runtime) and checks or writes it.
 
@@ -1075,47 +1006,17 @@ from the tars' file lists (`tools/colab/colab_tarlist.sh` reads them on a Colab 
 
 ## 11. Performance
 
-docs/PERF.md compares CPPWRF with WRF v4.8.0 on one Colab G4 runtime (AMD EPYC 9B45 with 48 hardware threads and an
-RTX PRO 6000 Blackwell). For the real-data domain 119 x 89 x 44 with full physics (P4, 1 h), WRF real*4 at its
-fastest MPI layout steps in 7.8 s. CPPWRF steps in 1.7 s on the GPU in fast FP32 (`-DCPPWRF_CUDA_FP32_IDENTITY=OFF`)
-and 2.8 s in FP64 (WRF real*8: 9.7 s). On a 359 x 269 x 44 domain the GPU's lead grows to 8.2x in fast FP32 and 4.7x
-in FP64. `tools/bench/colab_bench.sh` repeats the measurement. The memory-traffic budget of the large step is also in
-docs/PERF.md.
+See [PERF.md](PERF.md) for the v1.3.0 paper benchmark (`9f9bb77`) and earlier measurements. The paper run used
+an RTX PRO 6000 Blackwell and an EPYC 9B45 with 48 hardware threads, stock GNU WRF v4.8.0 real*4 and real*8,
+and history off. On C1 (P4, 15-minute radiation), WRF real*4 and real*8 took 2.90 and 4.36 seconds per
+simulated hour in steady stepping. Fast CUDA FP32 and CUDA FP64 took 0.46 and 1.54 seconds per simulated hour.
 
-NetCDF-4 output (wrfout, wrfrst, auxhist3) is compressed as WRF compresses it (chunks of half the horizontal
-dimensions, shuffle + deflate level 2), but the chunks of each record are compressed on a pool of host threads
-before HDF5 writes them, with the same bytes as HDF5's own filter. `CPPWRF_NC_THREADS=N` sets the pool size (default:
-the hardware threads, at most 64; 1: no pool; 0: HDF5's own filter) and `CPPWRF_IO_TIMING=1` prints the time of each
-record (values, device copies, HDF5 calls). On the 359 x 269 x 44 domain a FP64 history frame takes about 1.2 s
-instead of 11 s on the G4.
+CPPWRF compresses NetCDF-4 output on host threads before HDF5 writes it. `CPPWRF_NC_THREADS=N` sets the pool
+size (up to 64, 1 for serial compression, 0 for HDF5's filter). `CPPWRF_IO_TIMING=1` logs record timing.
 
-GPU memory: the fields, the physics tables, the work buffers (the column physics' per-column arrays and RRTMG's
-batch scratch: together at most 1/4 of the device memory, less when little is free) and the kernels' local memory,
-which CUDA reserves for every thread the GPU can hold at once (the largest frame times 30720 threads on an RTX 2060,
-40960 on a T4, 89088 on an L4, 288768 on an RTX PRO 6000). The peak of a 1 h run on a 120 x 90 x 45 domain, measured
-on a 16 GB T4 with 5800 MiB left free (what a 6 GB card offers) and `CPPWRF_DEVICE_MEMORY_MIB=5800`:
+### GPU memory
 
-| Physics (mp / cu / pbl / lsm / radiation) | FP64 MiB | FP32 MiB |
-|---|---|---|
-| none / none / YSU / Noah / none (P1) | 1378 | 768 |
-| none / none / MYJ / Noah / none (P9) | 1590 | 984 |
-| none / none / YSU / Noah-MP / none (NMP1) | 1414 | 800 |
-| none / Kain-Fritsch / YSU / Noah / none (G2) | 1738 | 1156 |
-| none / Tiedtke / YSU / Noah / none (T6) | 1954 | 1058 |
-| none / New Tiedtke / YSU / Noah / none (P7) | 2096 | 1182 |
-| none / Grell-Freitas / YSU / Noah / none (P8) | 2102 | 1190 |
-| WSM6 / Kain-Fritsch / YSU / Noah / RRTMG (P4) | 3098 | 2182 |
-| aerosol-aware Thompson / none / YSU / Noah / none (C01) | 3150 | 1786 |
-| WRF's CONUS suite: Thompson / Tiedtke / MYJ / Noah / RRTMG (D0) | 4052 | 2882 |
-| Thompson / none / MYNN-EDMF / Noah / RRTMG (MYNN) | 4094 | 2688 |
-| P4's physics on a two-way nest of two domains (N3) | 4646 | 3226 |
-
-A larger domain adds its fields; a larger GPU adds local memory and work buffers (the same D0 FP64 run peaks at
-8.7 GB on an RTX PRO 6000, which has 97 GB). On an RTX 2060 (6 GB) five steps of P4 and C01 in FP32 peak at 2.3 and
-2.0 GB. When the memory is short the run stops at the set-up or the first step and names the kernel or the
-allocation. `CPPWRF_DEVICE_MEMORY_MIB=N` sizes the work buffers for a device of N MiB (to reproduce a small GPU's
-footprint on a large one, or to leave memory to another process).
-
-`tools/heavy.sh` is a small helper that serialises heavy jobs (builds, runs, test suites) on a shared
-workstation: `tools/heavy.sh <command>` runs in one of four job slots, `--light` runs at once with two
-OpenMP threads, and `--exclusive` waits for an idle machine (use it for timings).
+GPU memory holds the fields, physics tables, work buffers and the local memory CUDA reserves for active threads.
+The column physics and RRTMG work buffers can use up to one quarter of device memory together.
+`CPPWRF_DEVICE_MEMORY_MIB=N` sizes those buffers for a device of N MiB. Use `CPPWRF_MEMINFO=1` to print the
+footprint and `cppwrf-fit namelist.input` for an estimate before running. [PERF.md](PERF.md) has the measured peaks.

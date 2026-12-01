@@ -1,10 +1,11 @@
 # Contributing to CPPWRF
 
-Thank you for helping. CPPWRF is a port of WRF-ARW v4.8.0 whose FP64 results are bit-identical to WRF's. Every
-contribution has to keep that, so this page is mostly about how changes are checked.
+The project checks changes against pinned WRF v4.8.0 reference builds. See [STATUS.md](docs/STATUS.md) for
+the verified configurations and how to reproduce comparisons.
 
-Questions, bug reports and requests for a WRF option go to the issue tracker, with its templates. Security problems
-go by e-mail instead (SECURITY.md). Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+Use the issue templates for questions, bugs and feature requests. Report vulnerabilities through
+[GitHub private vulnerability reporting](https://github.com/Xassemblianist/CPPWRF/security/advisories/new) or email [omer@cppwrf.org](mailto:omer@cppwrf.org). See [SECURITY.md](SECURITY.md)
+and the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## What helps most
 
@@ -31,7 +32,9 @@ identity suite, `tests/verify/wrf_suite.py`. It compares CPPWRF with WRF v4.8.0 
 FP64. The reference data are large, and the maintainers run the suite on every pull request that touches the model;
 say in the pull request which cases you ran.
 
-### Development runs on the CI
+### Development runs on the CI for maintainers
+
+Maintainers submit the full comparison suite. Contributors can use the local checks above.
 
 The CPU suite runs on GitHub-hosted runners (`tools/ci/ci_submit.sh`), a pool shared by everyone. While a change is
 being developed, run only the cases it can affect:
@@ -54,8 +57,7 @@ src/phys, give it a line in that table (`ctest -R affected_cases` checks this).
 
 ## Rules for model code
 
-- **FP64 results must not change.** `cpu-fp64` and `gpu-fp64` give WRF real*8's values bit for bit, and a change
-  that alters a single bit of any suite case is a bug, even if it is "more accurate". This includes the order of
+- **FP64 results must not change.** Changing a bit in a verified FP64 comparison is a bug, even if it is "more accurate". This includes the order of
   sums, the constants and the math functions.
 - **FP32 output must not change either** unless the pull request is about FP32 and says so.
 - **No value-changing compiler flags.** `-ffast-math`, `-Ofast` and `--use_fast_math` are rejected by the

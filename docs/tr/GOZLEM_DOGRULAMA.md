@@ -71,7 +71,7 @@ mm) başına olasılık tablosu ile POD, FAR, CSI, frekans yanlılığı ve ETS.
 Çıktılar (`-o DIZIN`): `summary.md`, `scores_*.csv`, `contingency.csv`, `pairs.csv`, `stations.csv`, `scores.json`
 ve `plots/` altında tahmin süresine göre skor grafikleri ile istasyon başına yanlılık haritaları.
 
-## Örnek: WEB2 Türkiye vakası, GPU FP32 ile CPU FP64
+## Örnek: 9 km Türkiye örnek vakası, GPU FP32 ile CPU FP64
 
 GFS 2026-11-08 18 UTC, 24 saat, 39,5 K 33 D merkezli 9 km'lik 100 x 100 nokta; aynı vakanın GPU FP32 ve CPU FP64
 koşuları, her üç saatte bir (9 zaman), IEM METAR'larıyla. Alanın içinde 38 havalimanı var; 26'sı bu dönemde rapor

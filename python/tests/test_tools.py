@@ -65,7 +65,7 @@ class CompareTest(unittest.TestCase):
         rc, _ = quiet(compare.main, [self.a, scratch("cppwrf_cmp_c_")])
         self.assertEqual(rc, 2)
 
-    def test_false_passes_fail(self):  # AUDA4 A4-6: each mutation passed before
+    def test_false_passes_fail(self):
         import netCDF4
         first = "wrfout_d01_2026-10-12_00:00:00"
         later = "wrfout_d01_2026-10-12_02:00:00"
