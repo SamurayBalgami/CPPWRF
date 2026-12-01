@@ -1,8 +1,8 @@
 # CPPWRF user tools
 
-Besides the drop-ins `cppwrf-wrf`, `cppwrf-realexe` and `cppwrf-check` (docs/QUICKSTART.md,
-docs/MIGRATING_FROM_WRF.md), an installation has tools for checking results, planning runs and using the output. All are
-part of the `cppwrf` Python package (docs/PYTHON.md) and need only `numpy` and `netCDF4`. `--help` lists every
+Besides the drop-ins `cppwrf-wrf`, `cppwrf-realexe` and `cppwrf-check` ([QUICKSTART.md](QUICKSTART.md),
+[MIGRATING_FROM_WRF.md](MIGRATING_FROM_WRF.md)), an installation has tools for checking results, planning runs and using the output. All are
+part of the `cppwrf` Python package ([PYTHON.md](PYTHON.md)) and need only `numpy` and `netCDF4`. `--help` lists every
 option. A bash completion for all the tools is installed in `share/bash-completion/completions`; from a source tree,
 `source tools/completion/cppwrf.bash`.
 
@@ -38,7 +38,7 @@ the horizontal grid. It prints, per mode:
 - ns per cell and step: the model's stepping time over cells x steps;
 - simulated time per wall time, for the stepping alone and for the whole run;
 - peak memory: the device's memory in use (GPU modes, from `CPPWRF_MEMINFO`) or the process's peak RSS (CPU modes);
-- the ratio to docs/PERF.md's dynamics-only case R1 on the reference machine. R1 is a real-data case, so the ratio
+- the ratio to [PERF.md](PERF.md)'s dynamics-only case R1 on the reference machine. R1 is a real-data case, so the ratio
   is indicative.
 
 The results are saved in `~/.cache/cppwrf/bench.json` (`--save`, `--no-save`) for `cppwrf-fit`. Run it on an idle
@@ -57,9 +57,9 @@ physics options and `radt`. With the bench results it estimates, per mode:
 
 - **memory:** the bench's memory per cell times the cells of all domains, plus the bench's fixed part. With full
   physics (any radiation, PBL, surface or cumulus scheme, or a `physics_suite`), the memory per cell is scaled by
-  docs/PERF.md's full-physics over dynamics-only ratio, and on the GPU the stack reserve by its ratio as well;
+  [PERF.md](PERF.md)'s full-physics over dynamics-only ratio, and on the GPU the stack reserve by its ratio as well;
 - **time:** the bench's ns per cell and step times each domain's cells and steps, times the cost of the physics
-  relative to the dynamics. That cost is docs/PERF.md's: the P4 case calls the radiation every step, P4R15 every
+  relative to the dynamics. That cost is [PERF.md](PERF.md)'s: the P4 case calls the radiation every step, P4R15 every
   15th; other radt values are interpolated by the fraction of steps that call it. The bench's start-up time is
   added;
 - **verdict:** "fits" below 85 % of the GPU's memory (GPU modes) or of the host's available memory (CPU modes),
@@ -82,7 +82,7 @@ four other sizes against `cppwrf-fit`'s estimate for them:
 
 So for the dynamics and microphysics the time is within about 10 % and the memory within about 15 %, the largest
 errors on the smallest and largest grids. These runs check the scaling with the grid only. The physics factors come
-from docs/PERF.md's measurements of one physics suite (KF, WSM6, YSU, Noah, RRTMG) on the reference machine, and
+from [PERF.md](PERF.md)'s measurements of one physics suite (KF, WSM6, YSU, Noah, RRTMG) on the reference machine, and
 other schemes cost differently. With physics the estimate rests on those factors and has not been checked
 against runs on another machine, so take it as a guide. On the
 CPU the physics memory factor is the GPU FP64 one (not measured on the CPU). The GPU modes use the same method but
@@ -97,7 +97,7 @@ cppwrf-post run/wrfout_d01_* -o post --format both -j 4
 Surface, pressure-level and height fields (2 m temperature and humidity, earth-relative wind, MSLP, precipitation
 and its type, clouds, CAPE / CIN, helicities, reflectivity, ...) computed with wrf-python's methods, one CF-1.8
 NetCDF and / or GRIB2 file per output time; a post.yaml / post.ini chooses fields, levels, units and packing.
-docs/POST.md.
+[POST.md](POST.md).
 
 ## cppwrf-verify-obs: a run against surface observations
 
@@ -108,4 +108,4 @@ cppwrf-verify-obs gpu/wrfout_d01_* --compare cpu/wrfout_d01_*
 
 Downloads (and caches) the METARs (IEM) or ISD reports of the stations in the domain, or reads a CSV file; writes
 bias, MAE, RMSE, correlation, wind and precipitation scores per lead time and station, plots and a summary.
-docs/VERIFY_OBS.md.
+[VERIFY_OBS.md](VERIFY_OBS.md).

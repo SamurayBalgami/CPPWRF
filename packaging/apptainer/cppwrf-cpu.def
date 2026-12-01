@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# CPPWRF, CPU build (FP64, bit-identical to WRF v4.8.0 real*8) on Debian 13; as packaging/docker/Dockerfile.cpu.
+# CPPWRF, CPU build (FP64, see docs/STATUS.md for verification) on Debian 13; as packaging/docker/Dockerfile.cpu.
 # From the repository's top directory:
 #   apptainer build cppwrf-cpu.sif packaging/apptainer/cppwrf-cpu.def
 #   cd case && apptainer run ../cppwrf-cpu.sif --threads 8          # cppwrf-run in the current directory
 Bootstrap: docker
-From: debian:13.1-slim
+From: debian:13.8-slim
 Stage: build
 
 %files
@@ -12,14 +12,14 @@ Stage: build
 
 %post
     apt-get update && apt-get install -y --no-install-recommends \
-        g++-14 cmake make libnetcdf-dev python3 python3-netcdf4 python3-numpy ca-certificates
+        gcc-14 g++-14 cmake make libnetcdf-dev zlib1g-dev libhdf5-dev python3 python3-netcdf4 python3-numpy ca-certificates
     cmake -S /src -B /build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14 \
         -DCPPWRF_ENABLE_CUDA=OFF -DCPPWRF_DOUBLE=ON -DCPPWRF_NATIVE=OFF
     cmake --build /build -j "$(nproc)" --target cppwrf cppwrf_real
     cmake --install /build --prefix /opt/cppwrf
 
 Bootstrap: docker
-From: debian:13.1-slim
+From: debian:13.8-slim
 Stage: final
 
 %files from build
@@ -38,5 +38,6 @@ Stage: final
 
 %labels
     org.opencontainers.image.title CPPWRF (CPU FP64)
-    org.opencontainers.image.version 1.6.0
+    org.opencontainers.image.version 1.6.2
     org.opencontainers.image.licenses GPL-3.0-or-later
+    org.cppwrf.third-party-notices /opt/cppwrf/share/doc/cppwrf/NOTICE.md

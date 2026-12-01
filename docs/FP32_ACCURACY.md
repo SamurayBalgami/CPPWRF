@@ -1,12 +1,7 @@
 # CPPWRF GPU FP32 accuracy
 
-CPPWRF's CPU FP64 and GPU FP64 builds are bit-identical to WRF v4.8.0 real*8. The fast GPU FP32 build
-(`-DCPPWRF_CUDA_FP32_IDENTITY=OFF`), an opt-in mode on GPUs with slow FP64 (RTX, L4, the RTX PRO 6000 Blackwell of a
-Colab G4), cannot be bit-identical to anything. The fair question is whether it is as trustworthy as the WRF most
-people run, stock WRF real*4:
-
-> Is the difference between CPPWRF GPU FP32 and WRF real*8 not larger than the difference between WRF real*4 and
-> WRF real*8?
+This page compares fast CUDA FP32 (`-DCPPWRF_CUDA_FP32_IDENTITY=OFF`) with the stock GNU WRF v4.8.0
+real*4 and real*8 builds. It asks how single-precision rounding affects the result.
 
 The measure is the ratio, per case, variable and output time,
 
@@ -14,17 +9,16 @@ The measure is the ratio, per case, variable and output time,
 
 R <= 1: CPPWRF FP32 is at least as close to the double-precision answer as WRF's own single-precision build.
 
-The CPU FP32 build and the default CUDA FP32 build (`CPPWRF_CUDA_FP32_IDENTITY=ON`, default since 1.3.0) are a
-different matter: on the cases of docs/FP32_IDENTITY.md they are bit-identical to WRF real*4, at a cost in speed (2
-to 17 % slower than the fast build in the paper benchmark). This page is about the opt-in fast CUDA FP32 build
-(`-DCPPWRF_CUDA_FP32_IDENTITY=OFF`).
+See [FP32_IDENTITY.md](FP32_IDENTITY.md) for the verified CPU and default CUDA FP32 configurations.
+In the v1.3.0 paper benchmark (`9f9bb77`, Colab G4 RTX PRO 6000 Blackwell, history off), identity takes 2.1 to 18.0 % longer in steady stepping than fast mode
+(identity time / fast time - 1).
 
 ## Status
 
 Measured (tools/bench/colab_fp32.sh, 2026-11-09/10): eleven domains at 1 h on a Colab L4, P4 for 72 h and N3 for
 24 h on a Colab G4; see "Results" and "Verdict". The first-hour outliers (ACM7, MORR, SKV) were traced to their
 statements and re-measured with other builds, perturbed starts and 24 h runs on 2026-11-15 ("Root causes of the
-first-hour outliers"). An earlier, smaller measurement (docs/PERF.md's benchmark: relative
+first-hour outliers"). An earlier, smaller measurement ([PERF.md](PERF.md)'s benchmark: relative
 L2 of eight fields at 1 h, R 0.35 to 1.08) follows first.
 
 The study predates two FP32 changes of release 1.1.0: RRTMG in single precision in CUDA FP32 builds (4ec7aef,
@@ -71,7 +65,7 @@ significant digits; the reference is WRF real*4 for the runs without `_r8`, WRF 
 
 The ratio R of the study (FP32's difference over WRF real*4's) was not measured again for 1.1.0.
 
-## Earlier: the 1 h measurement of docs/PERF.md's benchmark
+## Earlier: the one-hour benchmark
 
 One Colab G4 runtime (AMD EPYC 9B45, RTX PRO 6000 Blackwell). WRF v4.8.0 real*4 and real*8 built from the release
 source with WRF's configure for GNU (gfortran 14.2, MPICH), each run at its fastest MPI layout (24 ranks, or 24 x 2 /
@@ -94,7 +88,7 @@ What the numbers say, and what they do not:
   into differences of this size. Where they are smaller (R1 without physics, radiation every 15 minutes, N3's parent)
   CPPWRF FP32 is clearly closer to real*8 than WRF real*4.
 - The largest R, 1.08 (T of the nest), is 8 %: within the spread of single-precision runs. WRF's own real*8 differs
-  from itself by the same order of magnitude when its MPI layout changes (docs/PERF.md, "Agreement").
+  from itself by the same order of magnitude when its MPI layout changes ([PERF.md](PERF.md), "Agreement").
 - The real*8 reference here is WRF real*8 at its fastest MPI layout on an AMD CPU, not the suite's one-process Intel
   reference; numerator and denominator use the same run. The full study uses CPPWRF GPU FP64 (= one-process WRF
   real*8) as the reference.
@@ -318,12 +312,12 @@ perturbed last bits.)
 
 ## Root causes of the first-hour outliers
 
-FP1 found R of 1.2 to 2.3 at 1 h for ACM7 (ACM2 + Pleim-Xiu), the Morrison hydrometeors (MORR) and, slightly, the skin
-SST (SKV). FP2 followed each back to the statement where CPPWRF FP32 first departs from WRF real*8 by more than WRF
+The one-hour study found R of 1.2 to 2.3 at 1 h for ACM7 (ACM2 + Pleim-Xiu), the Morrison hydrometeors (MORR) and, slightly, the skin
+SST (SKV). The root-cause analysis traced each outlier back to the statement where CPPWRF FP32 first departs from WRF real*8 by more than WRF
 real*4 does (the dump method of the bit-identity work), separated the GPU from the precision (CPU FP32 build, GPU FP32
 without FMA contraction), and measured the spread of equally valid single-precision runs.
 
-### Step by step, point by point (10 steps on the workstation)
+### Step by step, point by point (10 steps on a local test host)
 
 WRF v4.8.0 real*4 and real*8 (one process, gfortran 14.2), CPPWRF CPU FP32 and GPU FP32 (RTX 2060), each ACM7, MORR,
 SKV and P4 run of the study for 10 steps with history every step (CPPWRF CPU FP64 equals the WRF real*8 run in all
@@ -398,16 +392,16 @@ ranks. R at 1 h against WRF real*4 in one process:
 | SKV | WRF real*4, 8 ranks | 0.99 | 1.18 | 0.94 | 1.09 | 0.82 | 1.20 | 1.21 | 1.19 | 1.01 | 1.11 | 1.34 |
 
 - The three CPPWRF builds run **the same statements**; only FMA contraction (GPU) and the libm (CUDA's / glibc's,
-  and on the CPU glibc's FMA or SSE variants: the CPU FP32 run on the workstation's Intel CPU gives ACM7 T 1.10,
+  and on the CPU glibc's FMA or SSE variants: the CPU FP32 run on the Intel test CPU gives ACM7 T 1.10,
   QVAPOR 1.19, U 1.07 at 1 h, on the G4's AMD CPU 1.67 / 1.46 / 1.42) differ. ACM7's T ranges 1.10 to 2.01 over these
-  five realizations (L4 and RTX 2060 FP32: 2.01, identical to FP1's L4 value 1.99), its QCLOUD 0.98 to 2.26, MORR's
+  five realizations (L4 and RTX 2060 FP32: 2.01, identical to the one-hour study's L4 value 1.99), its QCLOUD 0.98 to 2.26, MORR's
   QRAIN 1.02 to 2.33, SKV's PBLH 1.23 to 1.58. A code defect would show in all of them; these values are draws.
 - WRF real*4's MPI layouts are **not** independent draws: they agree with one another within 9 % in T at 1 h (14 %
   at most in the 3-D state) because their largest perturbation is common to all of them, the
   single-precision start (above). R relative to one WRF real*4 run therefore measures CPPWRF's draw against one fixed
   WRF draw.
 - Forcing the one KF decision of step 1 to real*8's branch (a temporary build, kf_force.patch in the report)
-  moves the workstation's CPU FP32 ACM7 run at 1 h from T 1.10 / QVAPOR 1.19 / QCLOUD 1.10 to 0.97 / 1.07 / 0.87:
+  moves the Intel test CPU FP32 ACM7 run at 1 h from T 1.10 / QVAPOR 1.19 / QCLOUD 1.10 to 0.97 / 1.07 / 0.87:
   the excess of a run follows such decisions.
 
 **Perturbed starts** (the E cases: U and V of wrfinput moved by one float ulp at every point, three seeds; WRF
@@ -443,21 +437,20 @@ fields above 1.2 come from one draw each (ACM7 PBLH 6.0 and W 2.5 in seed 3), wi
 (WRF real*4 here with 8 MPI ranks; R of the 24 h runs at 1 h differs from the 1 h table, whose real*4 run is one
 process.)
 
-By 6 h every configuration is at R 0.8 to 1.1 (median), at 24 h 0.81 to 1.15, as P4 and N3 in FP1; a real*8 run with
+By 6 h every configuration is at R 0.8 to 1.1 (median), at 24 h 0.81 to 1.15, as for P4 and N3 in the one-hour study; a real*8 run with
 perturbed last bits (r8n) is at 0.79 to 1.02.
 
 ### Verdict on the outliers
 
-For each outlier the answer is (b), a legitimate rounding difference of the same algorithm on a sensitive
-configuration; no FP32 port defect was found, so no FP32 byte changes:
+Each outlier traces to rounding in a sensitive part of the WRF algorithm:
 
-- **ACM7** (T 1.99, QVAPOR 2.32 at 1 h in FP1): seeded at step 1 by a Kain-Fritsch deep / shallow decision that is a
+- **ACM7** (T 1.99, QVAPOR 2.32 at 1 h in the one-hour study): seeded at step 1 by a Kain-Fritsch deep / shallow decision that is a
   1-ulp tie (`TU95 > TV0`), then grown by ACM2's non-local mixing (PBL heights jump by a level in as many columns in
   WRF real*4 as in CPPWRF). Outside that column CPPWRF's error after the first steps is at or below real*4's; ACM2
   and Pleim-Xiu introduce no excess of their own. Five realizations of the same code give T 1.10 to 2.01.
 - **MORR** (QRAIN 2.33, graupel / hail up to 42): the same KF column at step 1 (Morrison takes KF's rain, snow and ice
   with their number concentrations) and later KF columns; the hydrometeor RMSEs at 1 h are those of a handful of
-  columns (2e-9 kg/kg for graupel). Realizations: QRAIN 1.02 to 2.33, QGRAUP 0.22 to 1.11 (7.9 on FP1's L4).
+  columns (2e-9 kg/kg for graupel). Realizations: QRAIN 1.02 to 2.33, QGRAUP 0.22 to 1.11 (7.9 on the one-hour study's L4).
 - **SKV** (median 1.16): a KF column triggering at step 4 in CPPWRF FP32 and not in real*8; the skin SST over water
   is exactly as far from real*8 as in WRF real*4.
 - Two structural differences from WRF real*4 make CPPWRF FP32 **more** accurate, never less: the start (base state
@@ -489,9 +482,6 @@ configuration; no FP32 port defect was found, so no FP32 byte changes:
 - FP64 (CPU or GPU) when the answer must be WRF real*8's: verification against WRF real*8, studies that compare
   against WRF runs, restarts that must continue a WRF run exactly.
 - Default GPU FP32 (`CPPWRF_CUDA_FP32_IDENTITY=ON`, default) for production forecasts and ensembles on GPUs with slow
-  FP64: bit-identical to CPU FP32 and to stock WRF real*4 on the configurations of docs/FP32_IDENTITY.md.
-- Fast GPU FP32 (`-DCPPWRF_CUDA_FP32_IDENTITY=OFF`) when you want the extra 2 to 17 % speed over the identity build
-  (in the paper benchmark): on a G4 it steps 1.7 to 4.3 times faster than GPU FP64 (docs/PERF.md). Beyond the first
-  hours its distance from WRF real*8 is that of WRF real*4, the build most WRF users run. In the first hour single
-  fast FP32 runs with ACM2 / Pleim-Xiu, Morrison or the skin SST can be up to twice as far from real*8 as one WRF
-  real*4 run, as a draw of the rounding, not a defect; use FP64 (or an ensemble) where that first hour matters.
+  FP64. See [FP32_IDENTITY.md](FP32_IDENTITY.md) for the verified cases and exact references.
+- Fast CUDA FP32 (`-DCPPWRF_CUDA_FP32_IDENTITY=OFF`) stepped 2.9 to 3.4 times as fast as CUDA FP64 in
+  the v1.3.0 paper benchmark (`9f9bb77`, Colab G4 RTX PRO 6000 Blackwell, history off). See [PERF.md](PERF.md) for the cases and comparisons against stock GNU WRF v4.8.0.

@@ -2,11 +2,15 @@ name: Feature request
 description: A WRF option or scheme to port, or a new feature of the tools.
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Project contact: [omer@cppwrf.org](mailto:omer@cppwrf.org). Report security issues through [GitHub private vulnerability reporting](https://github.com/Xassemblianist/CPPWRF/security/advisories/new).
   - type: textarea
     id: what
     attributes:
       label: What do you need?
-      description: For a WRF option, its namelist name and value (e.g. `mp_physics = 8`) and what `cppwrf-check` says.
+      description: For a WRF option, its namelist name and value (e.g. `mp_physics = 9`) and what `cppwrf-check` says.
     validations:
       required: true
   - type: textarea

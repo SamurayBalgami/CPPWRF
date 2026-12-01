@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use CPPWRF, please cite it as below."
-title: "CPPWRF: a C++20/CUDA port of the WRF-ARW v4.8.0 weather model, bit-identical to WRF"
+title: "CPPWRF: a C++20/CUDA port of the WRF-ARW v4.8.0 weather model"
 type: software
 authors:
   - family-names: "Yılmaz"
@@ -16,4 +16,3 @@ keywords:
   - numerical weather prediction
   - CUDA
   - GPU
-  - bit-identical

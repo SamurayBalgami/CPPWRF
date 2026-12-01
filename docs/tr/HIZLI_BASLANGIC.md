@@ -5,14 +5,14 @@
 Docker kurulu bir x86-64 makinede ABD'nin güneydoğusu için üç saatlik örnek tahmini çalıştırın.
 
 ```bash
-docker run --rm -v "$PWD/out:/out" ghcr.io/xassemblianist/cppwrf:1.6.0-cpu quickstart
+docker run --rm -v "$PWD/out:/out" ghcr.io/xassemblianist/cppwrf:latest-cpu quickstart
 ```
 
 NVIDIA GPU için NVIDIA Container Toolkit ve CUDA 13.0 uyumlu bir sürücü gerekir (Linux'ta 580.65.06 veya üstü).
 CUDA imgesi sm_75 (T4, RTX 20xx), sm_80, sm_86, sm_89, sm_90 ve sm_120 GPU'ları için derlenmiştir.
 
 ```bash
-docker run --rm --gpus all -v "$PWD/out:/out" ghcr.io/xassemblianist/cppwrf:1.6.0-cuda quickstart
+docker run --rm --gpus all -v "$PWD/out:/out" ghcr.io/xassemblianist/cppwrf:latest-cuda quickstart
 ```
 
 Harita `out/slp_t2_d01.png` dosyasına yazılır. Her koşunun NetCDF dosyaları ve günlükleri yeni bir
@@ -29,8 +29,7 @@ Altı saatlik tahmin için `quickstart` komutundan sonra `--hours 6` ekleyin (1 
 CPU imgesi `--mode cpu-fp64` (varsayılan) ve `--mode cpu-fp32` kiplerini içerir. CUDA imgesinde
 `gpu-fp32` (varsayılan), `gpu-fp64` ve `cpu-fp64` bulunur. İmgeler WPS 4.6.0 (iki resmî düzeltmeyle; liste
 `/opt/weather/notices/README.md` dosyasında), WRF 4.8.0 koşu tabloları, CPPWRF'in `real.exe` karşılığı ve harita
-için gereken Python paketleriyle gelir. Koşu iki alan içerir (15 km ve 5 km'lik iç alan). CPU'da yavaştır:
-`cpu-fp64` üç saatlik koşuyu 48 iş parçacığıyla 222-273 s'de tamamladı; masaüstü bir makinede onlarca dakika bekleyin.
+için gereken Python paketleriyle gelir. Koşu iki alan içerir (15 km ve 5 km'lik iç alan).
 
 İmgelerin nasıl denetlendiği: yayın iş akışı iki imgeyi GPU'suz bir makinede derler, CPU imgesindeki iki derlemenin
 ve CUDA imgesindeki `cpu-fp64` derlemesinin küçük öz sınamasını (`examples/selftest`) ağ erişimi olmadan çalıştırır ve
@@ -57,15 +56,17 @@ yenidir: `wrf.exe`'yi nerede çalıştırıyorsanız `cppwrf-wrf`'yi orada çal�
 - **Derlenmiş bir WPS 4.6:** `geogrid.exe`, `ungrib.exe`, `metgrid.exe`.
 - **WPS'in düşük çözünürlüklü coğrafi verisi.** WPS indirme sayfasındaki `geog_low_res_mandatory.tar.gz` dosyasını
   indirip açın.
-- **WRF v4.8.0 kaynak ağacı:** yalnızca `run/` dizinindeki fizik tabloları için; WRF'yi derlemeniz gerekmez.
+- **WRF v4.8.0 kaynak ağacı:** `run/` dizinindeki fizik tabloları için. Noah-MP kullanılıyorsa `run/` dizininde bulunmayan `NoahmpTable.TBL` dosyasını `phys/noahmp/parameters/` dizininden alın.
+- **`curl`, `tcsh` ve `ncdump`:** indirme, `link_grib.csh` ve `met_em` başlıkları için.
 - **Python 3** (`netCDF4`, `numpy`; harita için `matplotlib`).
 - **İnternet bağlantısı:** yaklaşık 500'er MB'lık iki GFS dosyası için.
 
 ## Tek komutla
 
 ```bash
+export CPPWRF=/yol/CPPWRF
 export WPS_DIR=/yol/WPS WRF_DIR=/yol/WRF-4.8.0 GEOG_DIR=/yol/WPS_GEOG_LOW_RES
-MODE=gpu-fp32 examples/quickstart/run.sh ~/hb        # ya da MODE=cpu-fp64, gpu-fp64
+MODE=gpu-fp32 "$CPPWRF/examples/quickstart/run.sh" ~/hb        # ya da MODE=cpu-fp64, gpu-fp64
 ```
 
 Vaka, WRF'nin kendi varsayılan vakasıdır:
@@ -83,13 +84,14 @@ Vaka, WRF'nin kendi varsayılan vakasıdır:
 mkdir -p ~/hb/wps && cd ~/hb/wps
 ln -sfn "$GEOG_DIR" geog-data
 sed 's|GEOG_DIR|geog-data|' "$CPPWRF/examples/quickstart/namelist.wps" > namelist.wps
-ln -sfn $WPS_DIR/geogrid geogrid; ln -sfn $WPS_DIR/metgrid metgrid
-ln -sf $WPS_DIR/ungrib/Variable_Tables/Vtable.GFS Vtable
+ln -sfn "$WPS_DIR/geogrid" geogrid
+ln -sfn "$WPS_DIR/metgrid" metgrid
+ln -sf "$WPS_DIR/ungrib/Variable_Tables/Vtable.GFS" Vtable
 for h in 000 003; do
   curl -sfo gfs.f$h https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20261012/00/atmos/gfs.t00z.pgrb2.0p25.f$h
 done
-$WPS_DIR/link_grib.csh gfs.f
-$WPS_DIR/geogrid.exe && $WPS_DIR/ungrib.exe && $WPS_DIR/metgrid.exe
+"$WPS_DIR/link_grib.csh" gfs.f
+"$WPS_DIR/geogrid.exe" && "$WPS_DIR/ungrib.exe" && "$WPS_DIR/metgrid.exe"
 ```
 
 Bu adımda değişen bir şey yok; CPPWRF, WPS'in yerini almaz. Başka bir tarih için her iki namelist'teki tarihleri
@@ -99,9 +101,15 @@ değiştirin.
 
 ```bash
 mkdir -p ~/hb/run && cd ~/hb/run
-cp $CPPWRF/examples/quickstart/namelist.input .
+cp "$CPPWRF/examples/quickstart/namelist.input" .
 ln -sf ~/hb/wps/met_em.d0* .
-cppwrf-realexe                                     # FP32 kipleri: cppwrf-realexe --precision float
+ncdump -h "$(find . -maxdepth 1 -name 'met_em.d01.*.nc' | sort | head -n 1)" | grep -E 'num_metgrid_levels =|:NUM_LAND_CAT ='
+```
+
+Bu değerleri `namelist.input` dosyasındaki `num_metgrid_levels` ve `num_land_cat` alanlarına yazın. FP64 için `--precision double` kullanın.
+
+```bash
+cppwrf-realexe --precision float
 ```
 
 `cppwrf-realexe`, real.exe'nin yazdığı `wrfinput_d01`, `wrfinput_d02` ve `wrfbdy_d01` dosyalarını yazar.
@@ -114,7 +122,7 @@ real.exe'de olduğu gibi `num_metgrid_levels` ve `num_land_cat`, met_em dosyalar
 ## 3. cppwrf-wrf: tahmin
 
 ```bash
-for f in $WRF_DIR/run/*; do case ${f##*/} in namelist.input|*.exe|README*) ;; *) ln -sfn $f . ;; esac; done
+for f in "$WRF_DIR"/run/*; do case ${f##*/} in namelist.input|*.exe|README*) ;; *) ln -sfn "$f" . ;; esac; done
 cppwrf-check namelist.input          # isteğe bağlı: bu namelist'in hangi seçenekleri destekleniyor?
 cppwrf-wrf --mode gpu-fp32           # ya da cpu-fp64 --threads $(nproc), gpu-fp64
 ```
@@ -134,14 +142,13 @@ grep -q "SUCCESS COMPLETE WRF" rsl.out.0000 && echo bitti
 CPPWRF'in desteklemediği bir seçenek, koşuyu en başta durdurur. İleti seçeneğin adını, değerini ve desteklenen
 değerleri söyler; çıkış durumu sıfırdan farklıdır. Böyle bir seçenek hiçbir zaman sessizce yok sayılmaz.
 
-Bu 3 saatlik koşu, RTX PRO 6000 Blackwell üzerinde hızlı `gpu-fp32` (`-DCPPWRF_CUDA_FP32_IDENTITY=OFF`) ile 15 s,
-`gpu-fp64` ile 42 s sürdü. `cpu-fp64` 48 iş parçacığıyla 222-273 s sürdü. Kendi makinenizin hızını `cppwrf-bench`
-ölçer. `cppwrf-fit namelist.input` ise bir koşunun bellek ve süre ihtiyacını koşmadan önce tahmin eder.
+Varsayılan `gpu-fp32` derlemesi özdeşlik kipini kullanır. Hızlı kip için
+`-DCPPWRF_CUDA_FP32_IDENTITY=OFF` ile derleyin. Kendi makinenizin hızını [cppwrf-bench](../TOOLS.md) ölçer.
 
 ## 4. Harita
 
 ```bash
-python3 $CPPWRF/examples/quickstart/plot.py ~/hb/run      # slp_t2_d01.png
+python3 "$CPPWRF/examples/quickstart/plot.py" ~/hb/run      # ~/hb/run/slp_t2_d01.png
 ```
 
 Çizim, `cppwrf` Python paketini kullanır (../PYTHON.md):

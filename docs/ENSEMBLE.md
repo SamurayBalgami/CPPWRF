@@ -1,4 +1,4 @@
-# Ensembles on one GPU (ENS1: design and first phase)
+# Ensembles on one GPU
 
 An ensemble (perturbed initial or boundary conditions, several physics members) is many runs of the same domain.
 One CPPWRF run of a regional domain often does not fill a large GPU. This document compares three ways to run N
@@ -54,7 +54,7 @@ src/main.cpp). The members share no field. What they share is either read-only o
 
 | State | Where | In an ensemble |
 |---|---|---|
-| CUDA stream of all launches and copies | `gpu_stream_raw`, thread_local (core/backend.cpp) | one per member thread (made for tiles, P03) |
+| CUDA stream of all launches and copies | `gpu_stream_raw`, thread_local (core/backend.cpp) | one per member thread (originally used for tiles) |
 | CUDA graphs of the step, their cache, the pinned fatal-flag slots | `graphs()`, thread_local | one per member thread; capture mode `ThreadLocal`; released at the thread's end (`release_thread_device`, with its stream) |
 | column physics work buffer, RRTMG batch scratch | core/column_work.cpp, ra_rrtmg_common/batch_memory.cpp, thread_local | one per member thread; the column buffer released at the thread's end |
 | convtrans_prep's averaging counter (WRF's SAVE `stepave_count`) | `PhysicsSuite::stepave_count_`, one per run (the domains of a nested run share it) | each member's own, 0 at its start (was one per host thread: a sequential member inherited the previous member's count) |
@@ -68,7 +68,7 @@ src/main.cpp). The members share no field. What they share is either read-only o
 
 The time steps of the members run at the same time; their host work between the steps (`before_step`,
 `after_step`, the start, the end) runs one member at a time under the ensemble's lock. In NetCDF builds that lock is
-the process's NetCDF lock of the output writer thread (wrf_io/output_queue.hpp, docs/PERF.md IO2): the writer's
+the process's NetCDF lock of the output writer thread (wrf_io/output_queue.hpp, [PERF.md](PERF.md#netcdf-output-off-the-models-thread-measured-rtx-2060)): the writer's
 NetCDF calls fall between the members' host work while the members step, a member waiting for the writer's queue
 lets the lock go as a single run does, and there is no second lock whose order could deadlock. Ensembles therefore
 run with `output.write_queue_mb > 0` (the default) as single runs do. Two changes make the
@@ -91,7 +91,7 @@ dynamic shared memory they ask for (0, the launches unchanged, outside an ensemb
 every transfer checked. A member that stops (another member failed) reads its pending checks at a point where a
 raised code is its own error, before the destructors that free device memory; an error already on its way drops
 them unread. HIP: a launch carries the slot as a kernel argument instead, which the kernel's threads keep in a word
-of shared memory for `raise_fatal`: the same per-member flags as on CUDA.
+of shared memory for `raise_fatal`. The HIP path is compile-checked.
 
 The output writer thread keeps each member's records apart: a writer error stops the member whose file it was
 writing (its message names the file and the member), the writer goes on with the other members' records, and a
@@ -112,7 +112,7 @@ convtrans_prep counter kept from the first member changes the second member's re
 
 ## 3. The options compared
 
-Numbers below are from docs/PERF.md (Colab G4, RTX PRO 6000 Blackwell, 188 SMs, 96 GB) unless stated.
+Numbers below are from [PERF.md](PERF.md) (Colab G4, RTX PRO 6000 Blackwell, 188 SMs, 96 GB) unless stated.
 
 **How much of a large GPU one member leaves idle.** L has 9.1 times P4's cells (359 x 269 x 44 against 119 x 89 x 44)
 and steps an hour in 2.50 s (GPU FP32) and 7.52 s (FP64), against P4's 1.47 s and 2.35 s. So 9.1 times the work
@@ -129,18 +129,18 @@ flags). But:
   contexts. P4 / D0 keep the GPU 97-99 % busy with kernels already, so the gain is only the host gaps (a few %).
 - With MPS (`nvidia-cuda-mps-control -d`, needs control of the machine; not available on Colab or Kaggle) the
   kernels overlap, but every process still pays its own context, its own local-memory reserve and its own tables:
-  P4 FP64 on the G4 peaks at 13.7 GB, 8.0 GB of it the stack reserve (docs/PERF.md, history-off benchmark), so a
+  P4 FP64 on the G4 peaks at 13.7 GB, 8.0 GB of it the stack reserve ([PERF.md](PERF.md), history-off benchmark), so a
   96 GB GPU holds 6 P4 FP64 processes; Thompson's tables are ~380 MB per FP64 process. Each process also sizes its
   work buffers (`device_work_budget`: min(total / 8, free / 4)) without knowing the others (CPPWRF_DEVICE_MEMORY_MIB
   is the manual cap).
-- Effort: none (docs, a launcher script). Benefit: small without MPS, memory-bound with it.
+- Benefit: small without MPS, memory-bound with it.
 
 **(2) One process, N members, each on its own host thread, stream, graphs and buffers (implemented).** The members'
 kernels overlap on the device as MPS would let them, but in one context: one stack reserve (set to the largest
 frame of all members), one copy of the read-only device tables, one CUDA context. The machinery exists because the
-tiles of P03 run one domain as host threads with their own streams on one device (section 2's table); what was
+tile implementation runs one domain as host threads with their own streams on one device (section 2's table); what was
 missing was a driver that runs whole runs instead of patches, the host lock for NetCDF, and the per-thread
-synchronisation. Effort: M (about 300 lines and a test). Benefit: the overlap of concurrent kernels (bounded by the
+synchronisation. Benefit: the overlap of concurrent kernels (bounded by the
 5x / 3x above; streams overlap less well than one large grid: a kernel that fills the GPU still waits for one that
 runs), plus N - 1 stack reserves and table copies saved against (1) with MPS. Each member keeps its own launches
 (N x 633 per step for P4), its own graphs and its own host work, and the host work of the members is serialised
@@ -151,11 +151,11 @@ a member stride; the halo fills, lateral boundaries, reductions (the CFL maxima 
 physics drivers' column batches, tiles and I/O learn the dimension. That touches most of the 127 000 lines of
 src/; the members must also share every option that changes the kernel sequence (physics members could not be
 batched at all, only IC/LBC members). Benefit beyond (2): one launch per kernel for all members (fewer, larger grids;
-the full occupancy of the L numbers), and the column physics of N members in one launch. Effort: XL, with the risk of
+the full occupancy of the L numbers), and the column physics of N members in one launch. This approach risks
 touching every bit-identical path. Not now: (2) gives most of the benefit for regional domains of P4's size and
 larger; (3) pays off for many small members (a few thousand columns each), where launch counts dominate.
 
-**Decision: (2).** It is the one with a large benefit for an M effort, it keeps every single-run path as it is,
+**Decision: (2).** It is the one with a large benefit with limited changes to the kernels, it keeps every single-run path as it is,
 and it reuses machinery that is already proved bit-identical (tiles on one device). (1) stays available and is
 the right choice for members on different GPUs (one process per GPU, or `CUDA_VISIBLE_DEVICES` per member).
 
@@ -189,7 +189,7 @@ all members with the same Thompson options. An 80-96 GB GPU therefore holds tens
 
 ## 5. Measurements
 
-Local checks on the RTX 2060 mobile (sm_75, nvcc 12.4, CUDA FP32 identity build, one run each):
+Local checks on the RTX 2060 (sm_75, nvcc 12.4, CUDA FP32 identity build, one run each):
 
 - ctest `ensemble` (section 2) passes on the GPU build: three squall2d members, threads and sequential, every file
   byte-identical to the single runs. It passes on the CPU FP64 build too.
@@ -215,8 +215,6 @@ ensemble of the two 11.5 s against 8.5 + 8.1 s in sequence (each member with hal
 
 ## 6. What is left
 
-- Per-member fatal flags (a flag word per stream or per member), so a member's WRF fatal stop names the right member
-  and the other members could run on.
 - Nested members (`run_nested` per member thread: its host phases under the ensemble's lock), tiles inside a member,
   and members over several GPUs (`ensemble.devices = d0,d1,...`, member i on `d[i % n]`, the same code).
 - The host work of the members in parallel where it is not NetCDF (diagnostics, the precompression of output

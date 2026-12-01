@@ -42,7 +42,7 @@ advances by dt_child (so the child boundary moves linearly to the interpolated p
 med_interp_domain(parent, nest) (all 'd' fields by interp_fcn; ht_int, mub_fine, phb_fine kept),
 read wrfinput_d0N, blend_terrain(ht, mub, phb) when save_topo_from_real = 1, adjust_tempqv,
 med_nest_feedback(parent, nest) right away (the parent changes at t = 0 under feedback),
-start_domain(nest), start_domain(parent) again. Details: docs/NEST_NUMERICS.md.
+start_domain(nest), start_domain(parent) again. Details: [NEST_NUMERICS.md](NEST_NUMERICS.md).
 
 ## CPPWRF design
 - A domain is a cases::Model (grid, base, state, tendencies, RK3, LateralBC,
@@ -55,7 +55,7 @@ start_domain(nest), start_domain(parent) again. Details: docs/NEST_NUMERICS.md.
   nested fcx/gcx, (d) `set_interval_from_device` so force() writes slabs on the device
   without host round trips, and dtbc reset per parent step.
 - Verification: WRF runs N1 (one-way) and N2 (two-way), real*8. CPPWRF on the CPU in FP64 is
-  bit-identical to WRF on both domains (N2 for 1 h); see docs/NEST_NUMERICS.md section 8.
+  bit-identical to WRF on both domains (N2 for 1 h); see [NEST_NUMERICS.md](NEST_NUMERICS.md) section 8.
 
 ## Moving nests (prescribed moves)
 

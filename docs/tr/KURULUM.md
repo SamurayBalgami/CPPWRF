@@ -11,18 +11,24 @@ Aynı kaynak ağacından dört ayrı derleme ("flavour") çıkar. İstediğiniz 
 
 | Derleme | CMake bayrakları | Ne için |
 |---|---|---|
-| `cpu-fp64` | `-DCPPWRF_ENABLE_CUDA=OFF -DCPPWRF_DOUBLE=ON` | WRF v4.8.0 real*8 ile bit bit aynı sonuç. GPU gerekmez. |
-| `gpu-fp64` | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=ON` | Yine WRF real*8 ile bit bit aynı, ama tek bir NVIDIA GPU'da ve çok daha hızlı. |
-| `gpu-fp32` | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=OFF` | `cpu-fp32` ile, docs/FP32_IDENTITY.md'deki vakalarda da WRF v4.8.0 real*4 ile bit bit aynı sonuç. Tek bir NVIDIA GPU'da çalışır. |
-| `gpu-fp32` (hızlı, isteğe bağlı) | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=OFF -DCPPWRF_CUDA_FP32_IDENTITY=OFF` | Hızlı FP32 kipi (FMA, CUDA matematik kitaplığı; makale kıyaslamasında %2-17 daha hızlı). WRF real*8'den WRF real*4 kadar ayrılır (docs/FP32_ACCURACY.md). `gpu-fp32` adıyla kurulur. |
-| `cpu-fp32` | `-DCPPWRF_ENABLE_CUDA=OFF -DCPPWRF_DOUBLE=OFF` | docs/FP32_IDENTITY.md'deki vakalarda WRF v4.8.0 real*4 ile bit bit aynı sonuç. GPU gerekmez. |
+| `cpu-fp64` | `-DCPPWRF_ENABLE_CUDA=OFF -DCPPWRF_DOUBLE=ON` | CPU'da FP64. |
+| `gpu-fp64` | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=ON` | Bir NVIDIA GPU'da FP64. |
+| `gpu-fp32` | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=OFF` | `cpu-fp32` ile, [FP32_IDENTITY.md](../FP32_IDENTITY.md)'deki vakalarda da WRF v4.8.0 real*4 ile bit bit aynı sonuç. Tek bir NVIDIA GPU'da çalışır. |
+| `gpu-fp32` (hızlı, isteğe bağlı) | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=OFF -DCPPWRF_CUDA_FP32_IDENTITY=OFF` | Hızlı FP32 kipi (FMA, CUDA matematik kitaplığı). WRF real*8'den WRF real*4 kadar ayrılır ([FP32_ACCURACY.md](../FP32_ACCURACY.md)). `gpu-fp32` adıyla kurulur. |
+| `cpu-fp32` | `-DCPPWRF_ENABLE_CUDA=OFF -DCPPWRF_DOUBLE=OFF` | [FP32_IDENTITY.md](../FP32_IDENTITY.md)'deki vakalarda WRF v4.8.0 real*4 ile bit bit aynı sonuç. GPU gerekmez. |
+
+Doğrulanmış FP64 koşuları, tek süreçli WRF v4.8.0 ile (`gfortran` 14.2, glibc 2.41, `-r8` ve gerektiğinde
+`-fdefault-double-8`) tolerans 0'da eşleşir. FP32 özdeşlik koşuları aynı araç zinciriyle varsayılan real*4
+WRF'yi kullanır. [Durum](../STATUS.md) ve [FP32 örnekleri](../FP32_IDENTITY.md) kapsamı verir.
+v1.3.0 makale kıyaslamasında (`9f9bb77`, RTX PRO 6000 Blackwell, geçmiş çıktısı kapalı) özdeşlik kipi,
+kararlı adım ölçümünde hızlı kipten %2,1–%18,0 daha uzun sürer (özdeşlik süresi / hızlı kipin süresi − 1).
 
 ## Gerekli paketler
 
 Bit bit aynılık ispatları Debian 13 üzerinde yapıldı (gcc 14.2, glibc 2.41):
 
 ```bash
-sudo apt install build-essential g++-14 cmake libnetcdf-dev python3 python3-netcdf4 python3-numpy git
+sudo apt install build-essential gcc-14 g++-14 cmake libnetcdf-dev zlib1g-dev libhdf5-dev python3 python3-netcdf4 python3-numpy git
 ```
 
 Ubuntu 24.04'te de aynı paketler var (`g++-14` "universe" deposunda). Gerekenler şunlar:
@@ -35,7 +41,7 @@ Ubuntu 24.04'te de aynı paketler var (`g++-14` "universe" deposunda). Gerekenle
 - **GPU derlemeleri için CUDA Toolkit 12.1 ya da üstü ve hesaplama yeteneği (compute capability) 7.0 (Volta) ya da
   üstü bir NVIDIA GPU.** Toplu kernel başlatmaları 32 KB'a kadar kernel parametresi geçirir; daha eski araç takımları
   ve GPU'lar (4 KB sınırı) bunu reddeder.
-  - Derleme CUDA 12.4 ve 13.0 ile denendi.
+  - Derleme CUDA 12.4, 13.0 ve 13.1 ile denendi.
   - sm_120 (Blackwell) için CUDA 12.8 ya da üstü gerekir.
   - nvcc'nin kabul etmediği yeni bir g++ varsa `-DCMAKE_CUDA_HOST_COMPILER=g++-13` verin.
 
@@ -67,21 +73,18 @@ CUDA derlemesi uzun sürer ve iş başına birkaç GB bellek ister. Bellek azsa 
 | `CPPWRF_NATIVE` | `ON` | `-march=native`. Başka işlemcilerde çalışacak ikili dosyalar için `OFF` verin; sonuçlar değişmez. |
 | `CPPWRF_PORTABLE_LIBMVEC` | `ON` | glibc'nin vektör `log` / `log10` işlevlerini her işlemcide Intel'deki gibi hesaplar. |
 | `CPPWRF_CUDA_GLIBC_MATH` | `ON` | FP64 GPU derlemesinde glibc'nin matematik işlevlerini GPU'da çalıştırır. |
-| `CPPWRF_CUDA_FP32_IDENTITY` | `ON` | Yalnız CUDA FP32 (`CPPWRF_CUDA_GLIBC_MATH=ON` gerekir): `ON` (varsayılan), CPU FP32 derlemesinin sonucunu GPU'da bit bit aynen verir (docs/FP32_IDENTITY.md'deki vakalarda WRF real*4'ünkü). `OFF`: isteğe bağlı hızlı kip (FMA birleştirmesi, CUDA matematik kitaplığı; makale kıyaslamasında %2-17 daha hızlı; docs/FP32_ACCURACY.md). İkisi de `gpu-fp32` adıyla kurulur. |
+| `CPPWRF_CUDA_FP32_IDENTITY` | `ON` | Yalnız CUDA FP32 (`CPPWRF_CUDA_GLIBC_MATH=ON` gerekir): `ON` (varsayılan), CPU FP32 derlemesinin sonucunu GPU'da bit bit aynen verir ([FP32_IDENTITY.md](../FP32_IDENTITY.md)'deki vakalarda WRF real*4'ünkü). `OFF`: isteğe bağlı hızlı kip (FMA birleştirmesi, CUDA matematik kitaplığı; [FP32_ACCURACY.md](../FP32_ACCURACY.md)). İkisi de `gpu-fp32` adıyla kurulur. |
 
 Son üç seçenek neden var? WRF'nin sonucu, matematik işlevlerinin son bitine kadar nasıl yuvarlandığına bağlıdır:
 
 - **`CPPWRF_PORTABLE_LIBMVEC`:** gfortran, vektörleştirdiği döngülerde glibc'nin libmvec kitaplığını çağırır.
   libmvec'in `log` işlevi Intel'de ve AMD'de son bitte farklı sonuç verir. Başvuru WRF koşuları Intel'de yapıldı,
   bu yüzden `ON`, AMD'de de Intel'deki sonucu üretir.
-- **`CPPWRF_CUDA_GLIBC_MATH`:** CUDA'nın kendi matematik kitaplığı glibc ile aynı yuvarlamayı yapmaz. `ON`, glibc'nin
-  algoritmalarını GPU'ya taşır; `gpu-fp64`'ü WRF ile bit bit aynı yapan budur. FP64'ü bit bit aynı yapan öteki
-  değişikliklerle birlikte FP64 adım süresini %-4 ile %+7 arasında değiştirdi (docs/STATUS.md); tek başına `OFF`
-  ölçülmedi.
+- **`CPPWRF_CUDA_GLIBC_MATH`:** `ON`, glibc'nin matematik algoritmalarını GPU'ya taşır. Doğrulanmış FP64
+  karşılaştırmalarında bu ayar kullanılır. Ölçüm koşulları ve sonuçları [STATUS.md](../STATUS.md) dosyasında yer alır.
 - **`CPPWRF_CUDA_FP32_IDENTITY`:** `ON` (varsayılan) FP32 GPU derlemesinde her çekirdekte FMA birleştirmesini kapatır
   ve glibc 2.41'in float işlevlerini GPU'da çalıştırır; böylece `gpu-fp32`, `cpu-fp32` ile bit bit aynı sonucu verir.
-  `OFF` isteğe bağlı hızlı kiptir (FMA birleştirmesi ve CUDA'nın matematik kitaplığı; makale kıyaslamasında %2-17 daha
-  hızlı; docs/FP32_ACCURACY.md).
+  `OFF` isteğe bağlı hızlı kiptir (FMA birleştirmesi ve CUDA'nın matematik kitaplığı; [FP32_ACCURACY.md](../FP32_ACCURACY.md)).
 
 FP32 derlemeleri float işlevleri için sistemin libm'ini çağırmaz: glibc 2.41'inkiler (her girdide aynı olduğu
 kanıtlanmış hâlleriyle) programın içindedir. Bu yüzden `cpu-fp32` başka glibc sürümlerinde de WRF real*4'ün bitlerini
@@ -99,7 +102,7 @@ export PATH="$HOME/cppwrf/bin:$PATH"
 Kurulan dosyalar:
 
 - `bin/`: her derleme için `cppwrf-<derleme>` (`cppwrf` sonuncusuna bağlantıdır), `cppwrf_real` (real.exe) ve
-  `cppwrf-wrf`, `cppwrf-realexe`, `cppwrf-check`, `cppwrf-compare`, `cppwrf-bench`, `cppwrf-fit` araçları;
+  `cppwrf-run`, `cppwrf-wrf`, `cppwrf-realexe`, `cppwrf-check`, `cppwrf-compare`, `cppwrf-bench`, `cppwrf-fit`, `cppwrf-post`, `cppwrf-verify-obs` araçları;
 - `share/cppwrf/`: veriler (RRTMG tabloları, WRF G/Ç şeması), çevirici, Python paketi ve örnekler;
 - `share/doc/cppwrf/`: belgeler ve lisanslar.
 
@@ -127,7 +130,7 @@ sürümünden etkilenmez.
 
 ## Hazır paketler ve kapsayıcılar
 
-- **Sürüm paketleri.** Her derleme için bir `.tar.gz` vardır, ör. `cppwrf-1.6.0-cpu-fp64-linux-x86_64.tar.gz`.
+- **Sürüm paketleri.** Her derleme için bir `.tar.gz` vardır, ör. `cppwrf-1.6.2-cpu-fp64-linux-x86_64.tar.gz`.
   Açıp `bin/` dizinini kullanmanız yeterli. Debian 13'te derlendikleri için glibc 2.38+, GCC 13.2+ libstdc++ ve
   Debian 13'ün NetCDF kitaplığı (`libnetcdf22`) gerekir. GPU paketleri ayrıca uygun bir NVIDIA sürücüsü (CUDA 12.8
   için 570+) ve CUDA çalışma kitaplığı (`libcudart`) ister.
@@ -135,7 +138,7 @@ sürümünden etkilenmez.
 
   ```bash
   docker build -f packaging/docker/Dockerfile.cuda -t cppwrf:cuda .
-  docker run --rm --gpus all -v "$PWD/vaka:/work" cppwrf:cuda cppwrf-wrf --mode gpu-fp32
+  docker run --rm --gpus all -u "$(id -u):$(id -g)" -v "$PWD/vaka:/work" cppwrf:cuda cppwrf-wrf --mode gpu-fp32
   ```
 
 ## Sık karşılaşılan sorunlar

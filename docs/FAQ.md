@@ -2,63 +2,46 @@
 
 ### Is it really identical to WRF?
 
-Yes, in FP64, for the configurations CPPWRF verifies. `cpu-fp64` and `gpu-fp64` give every value of every variable
-at every output time exactly as WRF v4.8.0 real*8 does, at tolerance 0. NaN must equal NaN, and -0 must differ from
-+0.
+In verified configurations, CPU and CUDA FP64 match WRF v4.8.0 real*8 (gfortran 14.2, glibc 2.41, one process, `-r8` or `-r8 -fdefault-double-8` as noted) at tolerance 0. CPU and CUDA FP32 identity
+match WRF v4.8.0 default real*4 (gfortran 14.2, glibc 2.41, one process) in the [FP32 case list](FP32_IDENTITY.md).
+The comparison distinguishes signed zeros and matches NaNs with NaNs. WRF's output can vary with its own compiler
+flags or MPI layout.
 
-- **What was compared.** For v1.6.0 at `8e8b1fc`, CPU CI passed 567 suite checks against WRF at tolerance 0
-  (519 FP64 and 48 FP32), 43 WRF output file checks, 14 ideal file checks, `ctest -L diff` 34/34 and CTest 48/48.
-  Another 154 CPU FP64 cases run with `--slow`. The v1.6.0 Kaggle run on two Tesla T4 GPUs at `8e8b1fc` passed all
-  446 CUDA FP64 checks and all 48 CUDA FP32 identity checks against WRF at tolerance 0. The v1.3.0 runs at `318159a` reported 483 CPU FP64 and 423 CUDA FP64 passes,
-  including the legacy Straka RMS checks. The `ideal_grav2d_x` cases verify the Straka density current on CPU and
-  CUDA against WRF real*8 at tolerance 0. The suite runs CPU checks on each push and GPU checks for each release.
-  - real-data domains in the mid-latitudes, the tropics, the Arctic and the Alps;
-  - 24 h and 72 h forecasts;
-  - nests, restarts, and WRF's idealized cases;
-  - several hundred namelist variants.
+For v1.6.2, CPU CI passed 40/40 jobs at `b60770c2` (run `46355378550`). GCP G4 at `bc9d2b4d` (RTX PRO 6000
+Blackwell, sm_120, nvcc 13.1.115, same device code as the release) passed 510 CUDA FP64 checks and 63 CUDA FP32
+identity checks at tolerance 0. The full comparison workflow is manually dispatched. See
+[release notes](RELEASE_NOTES.md) and [verification status](STATUS.md).
 
-  The wrfout and wrfrst files also match WRF's in their metadata. docs/RELEASE_NOTES.md has the exact scope, and
-  docs/STATUS.md every case.
-- **"Identical" means identical to one particular WRF:** WRF v4.8.0 built with gfortran 14.2 and glibc 2.41,
-  `configure -r8`, and run in one process. WRF itself gives different last bits with another compiler, other flags
-  (`-march`) or another MPI layout, and those differences grow during a forecast.
-- **The method.** CPPWRF repeats WRF's arithmetic exactly: the order of every sum, the constants gfortran folds,
-  the halo schedule, and the glibc math functions gfortran calls, with ports of them on the GPU.
-- **To check it yourself,** run the self-test (docs/INSTALL.md) and compare a run of your own with
-  `cppwrf-compare` (docs/MIGRATING_FROM_WRF.md).
+Run `examples/selftest/run.sh` to check your installation, then use `cppwrf-compare` to compare your own runs.
+See [Check the installation](INSTALL.md#5-check-the-installation) and [Comparing your WRF run with CPPWRF](MIGRATING_FROM_WRF.md#comparing-your-wrf-run-with-cppwrf).
 
 ### Why FP32?
 
-Speed. In the v1.3.0 paper benchmark (`9f9bb77`), the fast GPU FP32 build (`-DCPPWRF_CUDA_FP32_IDENTITY=OFF`) is 2.9 to
+In the v1.3.0 paper benchmark (`9f9bb77`, history off, NVIDIA RTX PRO 6000 Blackwell, AMD EPYC 9B45 with 48 hardware threads, stock GNU WRF v4.8.0 real*4 and real*8), the fast GPU FP32 build (`-DCPPWRF_CUDA_FP32_IDENTITY=OFF`) is 2.9 to
 3.4 times faster than GPU FP64 in steady stepping. Both FP32 builds use 60 to 70 % of FP64's peak GPU memory across
 the benchmark cases. On a 359 x 269 x 44 domain (C2, 6 h run), steady stepping takes 2.78 s per simulated hour in fast
 FP32, 2.84 s in identity FP32, and 9.16 s in GPU FP64. WRF real*4 at its best stock layout on the same machine
 (48 hardware threads) takes 28.60 s. These figures use the history-off medians from `runs.csv` and `summary.json`.
 
-The default `gpu-fp32` build (`CPPWRF_CUDA_FP32_IDENTITY=ON`) is bit-identical to `cpu-fp32` and to stock WRF v4.8.0
-real*4 on the 26 configurations of docs/FP32_IDENTITY.md. In the v1.3.0 paper benchmark the identity build takes
-2.1 to 18.0 % longer in steady stepping than the fast build (identity time / fast time - 1). The opt-in fast build
-(`-DCPPWRF_CUDA_FP32_IDENTITY=OFF`) is not bit-identical to WRF real*4. Its difference from WRF real*8 is about the
-size of the difference between WRF's own real*4 and real*8 builds. The benchmark's accuracy files give a relative L2 error of
-3.2e-4 to 7.9e-4 for U after an hour against CPPWRF GPU FP64 (see also docs/FP32_ACCURACY.md). Most operational
-WRF runs use the real*4 build, so FP32 is the natural choice for forecasts and ensembles. Use FP64 when you need WRF
-real*8's exact numbers.
+The default `gpu-fp32` build uses FP32 identity mode. See [FP32_IDENTITY.md](FP32_IDENTITY.md) for the verified
+cases. In the paper benchmark above, identity takes 2.1 to 18.0 % longer in steady stepping than fast mode
+(identity time / fast time - 1). [FP32_ACCURACY.md](FP32_ACCURACY.md) documents the fast build's error norms.
 
 ### What GPU do I need?
 
-An NVIDIA GPU with a CUDA 12 or 13 driver. The runs that prove bit identity used:
+Use an NVIDIA GPU with a driver compatible with the CUDA toolkit used to build CPPWRF (CUDA 12.1 or later). The runs that prove bit identity used:
 
+- the Tesla T4 (sm_75, v1.6.0, CUDA 13.0.88);
 - the A100 (sm_80);
 - the L4 (sm_89);
-- the RTX PRO 6000 Blackwell (sm_120).
+- the RTX PRO 6000 Blackwell (sm_120, v1.6.2, CUDA 13.1.115).
 
-Other architectures compile for their `CMAKE_CUDA_ARCHITECTURES` value but have not been verified. One run uses one
-GPU.
+A single process uses one GPU. Single-node MPI and tile results are described in [MPI.md](MPI.md).
 
-FP64 is fast only on data-centre GPUs (A100, H100). Consumer GeForce cards run FP64 at 1/32 or 1/64 of their FP32
-speed, so use `gpu-fp32` on them. Intel GPUs are not supported; AMD GPUs have an opt-in HIP / ROCm build path
-(`-DCPPWRF_ENABLE_HIP=ON`, docs/HIP.md) that has not been run or verified on AMD hardware. Without a GPU, `cpu-fp64`
-runs on any x86-64 CPU with SSE4.1, FMA and AVX2.
+On many consumer GeForce GPUs, FP64 arithmetic throughput is 1/32 to 1/64 of FP32 throughput. Use `gpu-fp32`
+on those cards when your configuration supports it. See [PERF.md](PERF.md) for measurements and [HIP.md](HIP.md)
+for the compile-only AMD HIP backend. The portable CPU build uses OpenMP on x86-64 (SSE2) or aarch64
+(`-DCPPWRF_NATIVE=OFF`).
 
 ### How big a domain fits?
 
@@ -73,8 +56,7 @@ in the v1.3.0 paper benchmark (`9f9bb77`), from the history-off `mem_used_peak_m
 
 Part of each peak is a stack reserve. CUDA reserves a kernel's local arrays for every thread the GPU can hold.
 The benchmark's `CPPWRF_MEMINFO` warm-up logs give 3018 MiB in FP32 and 2965 MiB in FP64 on the RTX PRO 6000.
-The earlier RTX 2060 estimate is about 0.4 GB. The large per-column arrays of the column physics live in a work
-buffer of at most 1/8 of the device memory (docs/USER_GUIDE.md, "GPU memory").
+See [GPU memory](USER_GUIDE.md#gpu-memory) for the work buffer limits.
 From the difference between the two single-domain P4 cases (C2 and C1), peak memory grows by about 2.9 KiB per cell
 in FP32 and 5.2 KiB in FP64.
 
@@ -94,16 +76,15 @@ silently. `physics_suite` and the `-1` options work as in WRF.
 - moving nests beyond a single nest of domain 1 (prescribed moves and vortex following of a nest of domain 1 are
   ported), vertical nest refinement, ndown.exe;
 - the urban canopy models other than the single-layer UCM (sf_urban_physics = 1 with Noah); the lake model (sf_lake_physics = 1) is
-  ported and verified on one real-data domain with Noah / Noah-MP, not on nests, with other land surface models or with
-  WRF's lake depth in use (LAKE_DEPTH_FLAG = 1 and use_lakedepth = 1);
-- the schemes outside the ported list: other microphysics, cumulus, PBL, surface-layer and land-surface schemes,
-  including the Pleim-Xiu land surface model;
+  verified on one real-data domain with Noah or Noah-MP, and on two-way nests in FP64. Unsupported cases include
+  FP32 nests, other land surface models, and WRF lake depth in use (LAKE_DEPTH_FLAG = 1 and use_lakedepth = 1);
+- the schemes outside the ported list: other microphysics, cumulus, PBL, surface-layer and land-surface schemes. The Pleim-Xiu LSM is available in FP64 on the unreleased branch;
 - Noah-MP's options outside the listed values;
-- spectral nudging, observation nudging on grids other than Lambert conformal or with tiles / MPI ranks, stochastic physics, chemistry;
+- spectral nudging in FP64, on nests or with domain decomposition, and observation nudging on grids other than Lambert conformal or with tiles / MPI ranks, stochastic physics, chemistry;
 - the adaptive time step with nests;
 - I/O forms other than NetCDF.
 
-docs/MIGRATING_FROM_WRF.md lists every ported value, generated from the translator, and docs/STATUS.md keeps the
+[MIGRATING_FROM_WRF.md](MIGRATING_FROM_WRF.md) lists every ported value, generated from the translator, and [STATUS.md](STATUS.md) keeps the
 list of what is missing. Requests for a WRF option use the "feature request" issue template.
 
 ### Does it work with WPS, real.exe and my post-processing?
@@ -111,9 +92,11 @@ list of what is missing. Requests for a WRF option use the "feature request" iss
 Yes:
 
 - WPS is unchanged.
-- `cppwrf-realexe` replaces real.exe, and WRF's own real.exe works too.
+- `cppwrf-realexe` supports land surface schemes 0, 1, 2 and 4 with `surface_input_source = 3`. Use WRF's
+  `real.exe` for RUC, Pleim-Xiu, lake or urban inputs, or other surface input sources. See
+  [REAL.md](REAL.md#not-covered).
 - The wrfout files are WRF's, so wrf-python, NCL, UPP and ncview read them.
-- The `cppwrf` Python package (docs/PYTHON.md) reads them too, with a few standard diagnostics.
+- The `cppwrf` Python package ([PYTHON.md](PYTHON.md)) reads them too, with a few standard diagnostics.
 
 ### Does the CPU result depend on the number of threads?
 
@@ -124,7 +107,8 @@ count. `cpu-fp64` with 1 thread and with 48 threads gives the same bits.
 
 Yes, as in WRF. `restart_interval` writes `wrfrst_d0N_<date>` files, and `restart = .true.` with the start date of
 a restart file resumes from it. WRF's and CPPWRF's restart files are interchangeable: a `cpu-fp64` run resumed
-from WRF's restart file gives WRF's resumed results bit for bit (verified in the suite).
+from a WRF restart file matches the corresponding WRF v4.8.0 run in the verified FP64 cases
+(one process, gfortran 14.2, glibc 2.41, `-r8` with case-specific flags).
 
 ### How do I report a bug?
 
@@ -137,4 +121,4 @@ Open an issue at <https://github.com/Xassemblianist/CPPWRF/issues> with the "bug
 
 If CPPWRF and WRF differ on the same case, say how WRF was built and run (real*4 or real*8, the compiler, MPI or not),
 and include the output of `cppwrf-compare`. A small case that shows the problem in a few steps helps the most.
-Security problems go by e-mail instead (SECURITY.md).
+Report vulnerabilities through [GitHub private vulnerability reporting](https://github.com/Xassemblianist/CPPWRF/security/advisories/new) or email [omer@cppwrf.org](mailto:omer@cppwrf.org). See [SECURITY.md](../SECURITY.md).

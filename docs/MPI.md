@@ -7,8 +7,9 @@ node, section 7 what has not been proved.
 ## 1. Goal
 
 One domain (and its nests) runs as N *patches*. A patch is a rectangle of the horizontal grid with its own memory
-(its points plus a halo), its own device and its own execution context. The output is bit-identical to WRF real*8
-for any patch count and layout, and so identical to the run with one patch.
+(its points plus a halo), its own device and its own execution context. In the verified configurations, tested
+single-node layouts (up to 48 CPU ranks or two NVIDIA GPUs) match WRF v4.8.0 real*8 (gfortran 14.2, glibc 2.41, one process, `-r8` or `-r8 -fdefault-double-8` as noted)
+at tolerance 0 and match the corresponding one-patch run.
 
 A patch is run by a *worker*. There are two kinds of worker, and they share every line of the decomposition code:
 
@@ -23,7 +24,7 @@ Tiles and ranks are not combined (an MPI run with `run.tiles` is an error).
 
 WRF dmpar is not bit-identical to serial WRF: its loop bounds are the patch's, so gfortran's vectorised loops put
 different points in the SIMD body and in the scalar remainder, and glibc's libmvec lanes differ from the scalar
-libm in the last bit (docs/PERF.md, "dmpar"). CPPWRF's kernels compute every point from its global index:
+libm in the last bit ([PERF.md](PERF.md)). CPPWRF's kernels compute every point from its global index:
 `cppwrf::vm::pow(x, y, i, n)` takes the lane from the position in *WRF's serial loop*, never from the launch
 range. So a point computed on any patch gets the operations of the serial run, provided its inputs are the serial
 run's. The decomposition therefore only has to (a) give every kernel the inputs of the serial run and (b) keep
@@ -47,13 +48,13 @@ distances, `vm::` lanes and WRF's index-dependent branches are unchanged. `Grid`
 
 Rejected: *local indices* (a patch as a small domain with `nx = patch width`). Every use of an index as a position
 (boundary zones, `i == ide - 1` branches, libmvec lanes, staggering at the last face) would need a translation, in
-90 000 lines of verified kernels. Rejected: *whole-domain arrays in every worker* (P03 phase 1): memory and I/O
+90 000 lines of verified kernels. Rejected: *whole-domain arrays in every worker* (an early tiling design): memory and I/O
 not divided, which is the point of this task. Rejected: *whole-domain virtual memory with untouched pages*: not
 possible on a GPU and it hides out-of-patch writes instead of preventing them.
 
 ### 3.3 Launches
 
-`tile::ctx` is on for the whole life of a patch (P03: only inside the step). Every launch over `(i, j)` is clipped
+`tile::ctx` is on for the whole life of a patch (initially it was active only inside each step). Every launch over `(i, j)` is clipped
 to the points the patch owns (edge patches: open-ended, as the serial range). Launches whose index space is not
 `(i, j)` (halo lines, boundary rings, edge copies, column batches) clip themselves to the window; `tile::Whole`
 keeps meaning "this launch is not clipped to the owned points", and each of its uses states which points it
@@ -61,7 +62,7 @@ writes. Host loops over the domain (`fill_host`, the start-up code) loop over th
 
 ### 3.4 Halo exchange
 
-Semantics (unchanged from P03, which the suite proves): *a patch receives the points other patches own inside its
+Halo exchange semantics: *a patch receives the points other patches own inside its
 window*. It is collective: every worker calls it with the same fields in the same order, so messages need no
 field identifiers. For each (receiver, sender) pair both sides compute the same boxes from the patch table; the
 sender packs them (a kernel on its device), the transport moves bytes, the receiver unpacks.
@@ -79,7 +80,7 @@ Proof that this equals the serial fill: the serial fill is `value(i, j) = s_x s_
 maps `m` and signs `s` per direction (the wall face keeps its value). The exchange delivers every interior point of
 the window; each pass then applies one direction's map to rows/columns that already hold the serial values.
 
-Transport (HALO1). An exchange of a set of fields (a fill's exchange, a wrap exchange, a line of a periodic
+Halo transport. An exchange of a set of fields (a fill's exchange, a wrap exchange, a line of a periodic
 direction) is *planned* at its first call and the plan is kept (per worker, keyed by the kind and the fields'
 registry entries; a field freed and allocated again is a new entry, so a plan never names a freed field): the boxes
 each worker sends and receives, their offsets in one send buffer and one receive buffer (a message per peer:
@@ -120,7 +121,7 @@ whole device twice (`gpuDeviceSynchronize` before the pack and after the unpack)
 peer) box in each direction, staged through pageable `std::vector`s (copied once more per message) and received
 with a blocking `MPI_Probe` / `MPI_Recv` per peer in rank order.
 
-Fewer exchanges and overlap with the acoustic steps (OVL1). `SmallStep::run_stage` merges fills where no launch
+Fewer exchanges and overlap with the acoustic steps. `SmallStep::run_stage` merges fills where no launch
 between two of them reads the first one's halo or writes its fields: the stage's three opening fills (u_2, v_2,
 ph_2, t_save, u_save, v_save; mu_2, muts; p, al) become one after calc_p_rho (which reads only its column), without
 u_2 and v_2 (advance_uv reads and writes them only at the point, and the fill after advance_uv refreshes their halos
@@ -140,7 +141,7 @@ none of their halos; no other collective may run in between (checked). Without a
 `CPPWRF_TILE_CHECK` (whose launch sequence is the one-patch run's) or with `CPPWRF_HALO_OVERLAP=0` advance_uv is one
 launch after the fill, as before. The vm dump (one patch) keeps the fills one by one.
 
-Rejected: one-sided pulls from the neighbours' arrays (P03's `cudaMemcpy3D` between tiles' copies): needs every
+Rejected: one-sided pulls from the neighbours' arrays (`cudaMemcpy3D` between tiles' copies): needs every
 worker's memory in one address space. Not done: CUDA IPC between the ranks of a node (a neighbour's device buffer
 mapped once), which a GPU-aware MPI does itself over NVLink / PCIe where it can.
 
@@ -156,7 +157,7 @@ mapped once), which a GPU-aware MPI does itself over NVLink / PCIe where it can.
 
 The maxima, the fatal codes, the per-row reductions and the owner's value reach every worker in one `MPI_Allgather`
 (each value behind the header that names the collective, checked on arrival); every worker then combines them in
-worker order, as it combined the messages it received from each worker in turn before (HALO1; before: a message
+worker order, as it combined the messages it received from each worker in turn before (previously, a message
 from every rank to every other rank). Tiles keep the messages. `CPPWRF_TILE_TRACE=1` only prints: a rank-local
 setting cannot make the ranks' calls differ (it selected the messages before, which could hang an MPI run).
 
@@ -278,7 +279,7 @@ CPPWRF_TILES=2x2 build/cppwrf CONFIG.ini
 - `CPPWRF_HALO_STATS=1`: each worker prints its exchanges, plans, messages and bytes sent at its end, and the wall
   time of every plan's exchanges in four parts (pack launch, wait for the stream, transfer, unpack launch; the
   overlapped ones marked) and of the other collectives by kind (3 maximum, 5 fatal codes). `CPPWRF_HALO_OVERLAP=0`:
-  advance_uv waits for the fill before it (section 3.4, OVL1).
+  advance_uv waits for the fill before it (section 3.4).
   `CPPWRF_TILE_DEVICE_BUFFERS=1` (tiles, GPU builds; a check): the exchanges take the device-buffer path that a
   GPU-aware MPI takes, the bytes copied through the mailboxes.
 - The MPI binary without `mpirun`, or with one rank, is the one-process program.
@@ -305,18 +306,18 @@ times) has the sha256 of the run with one rank.
 | 53 CPU FP64 suite cases (tools/colab/colab_mpi.sh, 2026-11-14: `SUITE PASS 53` in every layout): R1 and T1 (dry dynamics, TKE); the physics suites P1, P2 and P4 - P9, MYNN, Noah-MP (NMP1) and the slab LSM (SLAB1); Morrison, ACM2 over Pleim-Xiu, auxhist3 (A09) and the skin-temperature options on the nest (SKN), these four restarted in the middle from their wrfrst files; V1 - V3 (tropics, Arctic with sea and land ice, Alps at 3 km); Tiedtke (T6), gravity wave drag (G2), fractional sea ice (F1), WRF's default CONUS namelist on two domains (D0 / D0V, 6 h; D0V also writing wrfrst files); Dudhia shortwave, RRTM longwave, Kessler + KF, aerosol-aware Thompson (C01), hypsometric_opt 1 (HY1); the adaptive time step (B01), grid nudging (FD1, nested FDN), sst_update (SU1), the skin SST (SKV); the nests N2, N3, N3D50 and Morrison and ACM2 on N3; seven idealised cases (hill2d_x, grav2d_x, squall2d_x and _y, quarter_ss periodic, open and with km_opt 2); w_damping (W1); the restart checks of P1 and MYNN; the drop-in runs of P1 and N1 | 1, 2x3, 4x2, 1x5 | 1, 5, 6, 8 |
 | P4, L (359 x 269 x 44, a domain the suite has never seen), N3, 1 h with history: every layout's wrfout against the one-process run's | 1x2, 2x2, 2x4, 3x4, 4x6, 6x8 | 2 to 48 |
 
-**CUDA FP64.** On the workstation's GPU, thread tiles (the same engine and the same pack / unpack kernels as MPI
+**CUDA FP64.** On the RTX 2060, thread tiles (the same engine and the same pack / unpack kernels as MPI
 ranks): squall2d_x with 1, 2, 3 tiles, quarter_ss 2x2, 1x3, 3x1 and P4 2x1, 2x2 are byte-identical to the CUDA run
 with one patch, whose snapshots and wrfout are the CPU build's. The CUDA build with `CPPWRF_MPI` compiles and
 links on the Colab runtime, and under `mpirun -np 1` 8 cuda_dp suite cases pass against the WRF references; the
 CUDA FP32 build as one process writes the base revision's files (5 of 6 cases every file; MYNN's native restart
-differs, a file that carries the build's commit). **On the Colab runtime several MPI ranks on one GPU have not been run** (they were on the workstation, below): the runtime's
+differs, a file that carries the build's commit). **On the Colab runtime several MPI ranks on one GPU have not been run** (they were on an RTX 2060, below): the runtime's
 Ubuntu MPICH package (4.2.0, built for PMIx) starts every process as a world of one under its own `mpirun`, so the
 "2 rank" runs there were two one-process runs writing the same files. A CPPWRF_MPI build now stops when
 `CPPWRF_RANKS` or `run.ranks` asks for several ranks and the process is alone (a build without MPI too), and `tools/colab/mpi_gpu.sh` uses the runtime's
 Open MPI (whose `mpirun` starts two ranks there); that run has not been made.
 
-**Several CUDA FP64 ranks on one GPU** (the workstation's RTX 2060, 6 GB; MPICH 5.0.2 from its PyPI wheel, whose
+**Several CUDA FP64 ranks on one GPU** (an RTX 2060, 6 GB; MPICH 5.0.2 from its PyPI wheel, whose
 `mpirun` starts real ranks): P1 and P4, 3 steps, with 2 ranks (1 x 2) and 4 ranks (2 x 2), each with
 `CPPWRF_RANK_DEVICES` unset and set to `0,0`: every snapshot and diag.csv (without its wall-time column) is
 byte-identical to the CUDA run with one process, whose snapshots are the CPU build's. P4 with 4 ranks on the 6 GB GPU
@@ -363,7 +364,7 @@ One 48-vCPU runtime (AMD EPYC 9B45), MPICH 4.2.1 over shared memory. One process
 with 6 ranks, 717 MiB with 48); the writer holds the output frame it stages and whole 2-D inputs. With whole
 copies in place of box fetches the nest ran at 0.49x of WRF with 48 ranks (89.6 s).
 
-WRF's own results depend on its rank layout (docs/PERF.md); CPPWRF's do not, which the comparisons above check.
+WRF's own results depend on its rank layout ([PERF.md](PERF.md)); CPPWRF's do not, which the comparisons above check.
 
 ## 6. Several GPUs: two T4 on one Kaggle node
 
@@ -417,7 +418,7 @@ are too small for two GPUs to gain.
 ## 7. What has not been proved
 
 Several nodes were not available; every run above is on one machine. Several GPUs have run on one node only (two
-T4, section 6), with Open MPI 4.1.6; a CUDA build has run as several MPI ranks on one GPU on the workstation (section
+T4, section 6), with Open MPI 4.1.6; a CUDA build has run as several MPI ranks on one GPU on an RTX 2060 (section
 5, MPICH) and on that node (layout `2x2`, Open MPI).
 The design should hold across nodes because (a) a rank's GPU is its own CUDA context and stream as a tile's is
 (`CPPWRF_RANK_DEVICES` only changes which device the context is on), (b) the transport

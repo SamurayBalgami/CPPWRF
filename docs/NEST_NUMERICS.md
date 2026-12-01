@@ -147,7 +147,11 @@ tests/nest/run_test.sh
 | 5. `couple_or_uncouple_em` | `couple` and `uncouple` (`mu_2, u_2, v_2, w_2, ph_2, t_2, moist`) | `0.000000e+00` | `0.000000e+00` | PASS (Bit-exact) |
 | 6. `nest_init` | `blend_terrain`, `copy_3d_field`, `adjust_tempqv` (`use_theta_m=0,1`) | `0.000000e+00` | `0.000000e+00` | PASS (Bit-exact) |
 
-### 7.2 CUDA FP64 GPU Kernel Tests (`test_nest_cuda` on NVIDIA GeForce RTX 2060)
+### 7.2 Historical CUDA FP64 GPU kernel tests
+
+The table records an earlier RTX 2060 `test_nest_cuda` run, including results with FMA contraction.
+See [STATUS.md](STATUS.md) for current whole-model tolerance-0 CUDA FP64 comparisons in verified
+nest configurations against WRF v4.8.0 (gfortran 14.2, glibc 2.41, `-r8` with case-specific flags).
 
 | GPU Kernel Test Group | Max Rel Error (GPU vs Fortran/CPU) | Status |
 |---|---|---|

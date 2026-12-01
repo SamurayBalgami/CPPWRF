@@ -1,12 +1,8 @@
 # CPPWRF CPU FP32 identity with WRF real*4
 
-CPPWRF's FP64 builds are bit-identical to WRF v4.8.0 real*8 (docs/STATUS.md). This page covers the CPU FP32 build
-(`-DCPPWRF_DOUBLE=OFF`, no CUDA): on the configurations below it is bit-identical to stock WRF v4.8.0 real*4, every
-history variable and every bit, so a CPU FP32 run can stand in for a WRF real*4 run; and the default CUDA FP32 build
-(`-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=OFF`, `CPPWRF_CUDA_FP32_IDENTITY=ON` by default, section
-[GPU: the identity build](#gpu-the-identity-build)), which gives the same bits on the GPU. docs/FP32_ACCURACY.md
-covers the opt-in fast CUDA FP32 build (`-DCPPWRF_CUDA_FP32_IDENTITY=OFF`), which is not identical to anything and is
-measured against WRF real*8 instead.
+The CPU FP32 and default CUDA FP32 identity builds match WRF v4.8.0 default real*4 (gfortran 14.2, glibc 2.41, one process)
+at tolerance 0 for the verified cases listed here. Spectral nudging has both serial and one-rank dmpar
+references. See [STATUS.md](STATUS.md) for FP64 and [FP32_ACCURACY.md](FP32_ACCURACY.md) for fast CUDA FP32.
 
 ## What is identical
 
@@ -70,8 +66,18 @@ measured against WRF real*8 instead.
 | `real_dud4_fp32_cpu_1h` | DUD4 | WRF real*4 run_DUD_cpu_sp (1 h) | 7 frames x 203 variables | identical |
 | `real_slab1_fp32_cpu` | SLAB1: P1 with the 5-layer thermal diffusion land surface (sf_surface_physics 1) | WRF real*4 run_SLAB1_cpu_sp/steps | 4 frames x 159 variables | identical |
 | `real_slab1_fp32_cpu_1h` | SLAB1 | WRF real*4 run_SLAB1_cpu_sp (1 h) | 7 frames x 174 variables | identical |
+| `real_l4_fp32_cpu{,_1h}` | L4: Purdue Lin | WRF real*4, short and 1 h | history | identical |
+| `real_mv1_fp32_cpu{,_1h}` | MV1: prescribed nest moves | WRF real*4 dmpar, short and 1 h | both domains | identical |
+| `real_vx1_fp32_cpu{,_1h}` | VX1: vortex-following nest | WRF real*4 dmpar, short and 1 h | both domains | identical |
+| SN4A–C (short and 1 h) | Spectral nudging, serial water-vapor treatment | WRF real*4 serial | history | identical |
+| SN5A–C (short and 1 h) | Spectral nudging, dmpar water-vapor treatment | WRF real*4 dmpar with one rank | history | identical |
+| `dropin_au2dt_fp32_cpu` | Adaptive time step via the drop-in launcher | WRF real*4, 3 min | history | CPU suite case |
 
-The P4 references are WRF real*4 runs made on the workstation, as run_P1/steps (both in fp32id_data.tar), and so
+The five two-way physics variants LINN3, D6N3, D5N3, TAN3 and NMPN3 above have unreleased CPU results.
+The branch defines 77 cases per identity backend. The [1.6.2 release proof](RELEASE_NOTES.md#162-verification)
+completed 63 CUDA FP32 identity checks.
+
+The P4 references are WRF real*4 runs made on a local Linux host, as run_P1/steps (both in fp32id_data.tar), and so
 are the P6 references (fp32id2_data.tar) and the MYNN and C01 ones (fp32id3_data.tar, from the P6 real*4 inputs;
 run_C01_cpu_sp holds CCN_ACTIVATE.BIN). The CPU FP32 build of the branch base (before the MYNN and C01 changes)
 differs from both 3-minute references from the first step on (MYNN: U at 19896 of 469920 points; C01: QNWFA, QNIFA
@@ -79,7 +85,7 @@ and QNWFA2D already at t = 0). The P6 run directories hold no Thompson table fil
 qr_acr_qsV2.dat, freezeH2O.dat): CPPWRF computes the tables as WRF real*4 does, about three minutes at start. All 89
 tables and coefficients of thompson_init were compared with WRF real*4's in a dump; WRF v4.8.0 does not compute
 t1_qg_qc, t2_qg_sd and t2_qg_me there, scheme 8 does not read them.
-The references of D6 ... SLAB1 (fp32id4_data.tar) are WRF real*4 runs made on the workstation from run_P4_cpu_sp's
+The references of D6 ... SLAB1 (fp32id4_data.tar) are WRF real*4 runs made on a local Linux host from run_P4_cpu_sp's
 real*4 inputs (D6, D5, MORR, MORG, KESSKF, ACM7, Q4, DUD4), from run_P2's (T6, P7), and from real.exe real*4 runs on
 the met_em files of run_P1 (SLAB1: the 5-layer soil input), of run_P2 (G2: gwd_opt 1 writes CON, OA1-4, OL1-4;
 ELVMAX = HGT + 3 VAR set in REAL, as in the FP64 G2 input) and of run_N1 (N3, MON3: both domains with the P4
@@ -155,7 +161,8 @@ The kernels, launches and their order are the fast build's. Proof:
   tests/unit/test_glibc_mathf.cpp repeats both checks on a sample in every build (the device part in CUDA builds).
 - The suite's backend `cuda_sp_id` (`tests/verify/wrf_suite.py --cuda-sp-id BIN`) runs every `cpu_sp` case on the
   GPU (names `..._cuda_id...`, e.g. `real_p4_fp32_cuda_id_1h`) against the same WRF real*4 references at tolerance 0.
-  On an RTX 2060 (sm_75) all of them pass: P1 and P4 (3 minutes with history every step, and 1 h), P2, P3, P9, NMP1
+  The v1.6.2 GCP G4 run at `bc9d2b4d` (RTX PRO 6000 Blackwell, sm_120, nvcc 13.1.115) passed 63 checks.
+  Earlier verified cases on an RTX 2060 (sm_75) included: P1 and P4 (3 minutes with history every step, and 1 h), P2, P3, P9, NMP1
   (1 h), P6, MYNN and C01 (3 minutes and 1 h), and D6, D5, MORR, MORG, G2, N1, N3, MON3, KESSKF, ACM7, Q4, T6, P7,
   SLAB1, DUD4 (3 minutes and 1 h). T6 (Tiedtke's tan) and G2 (GWDO's atan2) differed after 30 / 60 minutes while the
   device took CUDA's tanf / atan2f; the CORE-MATH ports (glibc 2.41's are the same correctly rounded functions) fixed
@@ -167,7 +174,7 @@ The kernels, launches and their order are the fast build's. Proof:
   real_mynn_r8, real_morr_r8, real_p4w5_r8, real_kesskf_r8, real_acm7_r8, real_m4_r8, real_dud_r8, real_bl4_r8,
   real_f2_r8).
 
-Cost (RTX 2060 laptop GPU, sm_75, P4 10 steps, `CPPWRF_KTIME=1`; one machine, indicative only): kernel time 0.98 s
+Cost (RTX 2060, sm_75, P4 10 steps, `CPPWRF_KTIME=1`; one machine, indicative only): kernel time 0.98 s
 fast, 1.00 s identity (+3 %); the stepping time without KTIME 0.98-1.06 s against 1.01 s, within the run-to-run
 spread. By kernel group (fast -> identity, ms over the 10 steps): RRTMG LW 626 -> 634 (its batch kernels have
 `--fmad=false` in the fast build already), dynamics 178 -> 185, WSM6 45 -> 50, Kain-Fritsch 23 -> 27, YSU 26.6 ->
@@ -224,7 +231,7 @@ C3 1.61 / 1.71, C4 3.32 / 3.80. The identity build is the default from 1.3.0.
 ## What is not identical yet
 
 - The opt-in fast CUDA FP32 build (`-DCPPWRF_CUDA_FP32_IDENTITY=OFF`): FMA contraction and CUDA's math library; it
-  stays measured in docs/FP32_ACCURACY.md. The default identity build covers the cases above only; hypotf (no FP32
+  stays measured in [FP32_ACCURACY.md](FP32_ACCURACY.md). The default identity build covers the cases above only; hypotf (no FP32
   code calls it) is CUDA's on its device (the optional radar reflectivity's complex logarithm is glibc's port there, as
   in the FP64 build).
 - Schemes and options other than those of the cases above are not checked against WRF real*4: aerosol-aware Thompson

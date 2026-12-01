@@ -4,6 +4,7 @@ import datetime
 import math
 import os
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -62,6 +63,13 @@ class Numpy(unittest.TestCase):
         self.assertNotIn("U10", w2)
         with self.assertRaises(FileNotFoundError):
             cppwrf.open_wrfout(d, domain=2, xarray=False)
+
+    def test_open_expands_home(self):
+        with patch.dict(os.environ, {"HOME": files()}):
+            for path, times in (("~", HOURS), ("~/wrfout_d01_*", HOURS),
+                                ("~/wrfout_d01_2026-10-12_00:00:00", HOURS[:2])):
+                with self.subTest(path=path):
+                    self.assertEqual(cppwrf.open_wrfout(path, xarray=False).times, times)
 
     def test_t2_wind(self):
         w = cppwrf.open_wrfout(files(rot=False), xarray=False)

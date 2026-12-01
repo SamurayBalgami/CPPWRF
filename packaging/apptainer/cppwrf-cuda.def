@@ -4,16 +4,16 @@
 #   apptainer build cppwrf-cuda.sif packaging/apptainer/cppwrf-cuda.def
 #   cd case && apptainer run --nv ../cppwrf-cuda.sif --mode gpu-fp32
 Bootstrap: docker
-From: nvidia/cuda:12.8.1-devel-ubuntu24.04
+From: nvidia/cuda:13.0.0-devel-ubuntu24.04
 Stage: build
 
 %files
     . /src
 
 %post
-    CUDA_ARCHS="80;86;89;90;120"
+    CUDA_ARCHS="75;80;86;89;90;120"
     apt-get update && apt-get install -y --no-install-recommends \
-        g++-14 cmake make libnetcdf-dev python3 python3-netcdf4 python3-numpy ca-certificates
+        gcc-14 g++-14 cmake make libnetcdf-dev zlib1g-dev libhdf5-dev python3 python3-netcdf4 python3-numpy ca-certificates
     for f in "gpu-fp32 ON OFF" "gpu-fp64 ON ON" "cpu-fp64 OFF ON"; do
         set -- $f
         cmake -S /src -B /build-$1 -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14 \
@@ -25,7 +25,7 @@ Stage: build
     ln -sf cppwrf-gpu-fp32 /opt/cppwrf/bin/cppwrf
 
 Bootstrap: docker
-From: nvidia/cuda:12.8.1-runtime-ubuntu24.04
+From: nvidia/cuda:13.0.0-runtime-ubuntu24.04
 Stage: final
 
 %files from build
@@ -44,5 +44,6 @@ Stage: final
 
 %labels
     org.opencontainers.image.title CPPWRF (CUDA)
-    org.opencontainers.image.version 1.6.0
+    org.opencontainers.image.version 1.6.2
     org.opencontainers.image.licenses GPL-3.0-or-later
+    org.cppwrf.third-party-notices /opt/cppwrf/share/doc/cppwrf/NOTICE.md

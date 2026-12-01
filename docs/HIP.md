@@ -49,7 +49,7 @@ by the [first run on AMD hardware](#first-run-on-amd-hardware) (`tools/amd/amd_r
   - CUDA-specific features without an exact drop-in HIP equivalent (CUDA 12 graph capture/update/instantiation,
     CUDA resident-thread `cudaLimitStackSize` reservation, `__ldg`, `__any_sync`/`__all_sync` with
     `__activemask()`, inline PTX `addk`, `nv_diagnostic` pragmas) stay guarded on the CUDA path while the HIP
-    path takes a safe, bit-identical fallback.
+    path takes a portable fallback that targets the same results (compile-checked).
 
 ## Building with HIP
 
@@ -126,8 +126,7 @@ cmake -S . -B build-hip-sp-fast \
   as in CUDA FP64, routing all transcendental `cppwrf::libm` and `cppwrf::vm` calls through the in-tree Debian 13
   glibc 2.41 ports (`src/core/glibc_math.hpp`, `src/core/libmvec_x86.hpp`). In HIP FP32 identity mode
   (`CPPWRF_HIP_FP32_IDENTITY=ON`, default), `src/core/glibc_mathf.hpp` and `src/core/libmvec_f4.hpp` are likewise
-  enabled on the device. These ports avoid ROCm OCML transcendental ULP differences against glibc/CUDA on every ported
-  function.
+  enabled on the device. These ports target the reference rounding. AMD GPU execution remains to be checked.
 - **Compiler flags**: `CMakeLists.txt` passes `-ffp-contract=off` (no implicit FMA contraction on host or device
   passes, equivalent to GCC `-ffp-contract=off` and nvcc `--fmad=false`), `-fno-gpu-flush-denormals-to-zero`
   (preserve IEEE subnormals, countering AMDGPU FP32 FTZ defaults), `-fhip-fp32-correctly-rounded-divide-sqrt`
@@ -148,11 +147,11 @@ cmake -S . -B build-hip-sp-fast \
 - **Wavefront 64 vs warp 32**: `Reducer` (`kred` and `kred_seq` in `src/core/backend.hpp:565-592`) is independent
   of wavefront size (fixed 256-thread shared-memory binary tree with `__syncthreads()`, or 1-thread sequential
   sum in FP64 and FP32-identity builds). `column_work.hpp` and `column_block()` currently retain a 32-lane tile
-  width (functionally bit-identical on both wave32 and wave64, with a CDNA performance cost noted below).
+  width (designed for wave32 and wave64, with execution and performance to be checked on AMD hardware).
 
 ## Bit-identity review
 
-Where a HIP build could compute other bits than the CUDA and CPU builds (HIP2 review). "Fixed" changes the source;
+Where a HIP build could compute other bits than the CUDA and CPU builds. "Fixed" changes the source;
 "compiled" was checked on the AMDGPU code (gfx942, LLVM 19 with ROCm 6.4.1's device libraries); "AMD run" is left to
 the first run on AMD hardware, which checks it (the test or step named).
 
@@ -210,9 +209,9 @@ tools/amd/amd_run.sh --cuda-hashes cuda_dp_hashes.tsv.gz   # results in ~/cppwrf
 5. **Device math proofs**: `tools/glibc_math_proof_cuda.cu` (glibc's double functions and libmvec's, 10^7 random
    inputs each plus the edge values) and `tools/glibc_mathf_proof_cuda.cu` (every float input of the float
    functions, 2^28 pairs for `powf` / `atan2f`; linked with `src/core/glibc_mathf_host.cpp` as the FP32 builds are),
-   compiled for HIP (`tools/proof_gpu_runtime.hpp`, `--rocm-path`, rpath `$ROCM/lib`): 0 differences.
+   build for HIP (`tools/proof_gpu_runtime.hpp`, `--rocm-path`, rpath `$ROCM/lib`). The run should report zero differences.
 6. **The GPU suite** (`tests/verify/wrf_suite.py --hip-dp / --hip-sp-id / --hip`): every check of the CUDA proofs
-   (FP64: the `cuda_dp` cases with the slow ones and the restart checks, 423; FP32 identity: 44; fast FP32: 44),
+   (coverage and counts by release in [RELEASE_NOTES.md](RELEASE_NOTES.md)),
    FP64 and FP32 identity against WRF at tolerance 0. The checks are shared out over the job's GPUs (the scheduler's
    `HIP_VISIBLE_DEVICES` / `ROCR_VISIBLE_DEVICES`, else rocminfo's; `--gpus N` of them); a model run longer than
    `--run-hours` (3) fails; each worker's exit status and final `SUITE` line are in the summary.

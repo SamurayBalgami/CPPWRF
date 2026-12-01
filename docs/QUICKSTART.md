@@ -5,14 +5,14 @@
 With Docker on x86-64, run the bundled three-hour forecast for the southeastern United States:
 
 ```bash
-docker run --rm -v "$PWD/out:/out" ghcr.io/xassemblianist/cppwrf:1.6.0-cpu quickstart
+docker run --rm -v "$PWD/out:/out" ghcr.io/xassemblianist/cppwrf:latest-cpu quickstart
 ```
 
 For NVIDIA GPUs, install NVIDIA Container Toolkit and use a CUDA 13.0-compatible driver (Linux 580.65.06 or later).
 The CUDA image is compiled for sm_75 (T4, RTX 20xx), sm_80, sm_86, sm_89, sm_90 and sm_120 GPUs.
 
 ```bash
-docker run --rm --gpus all -v "$PWD/out:/out" ghcr.io/xassemblianist/cppwrf:1.6.0-cuda quickstart
+docker run --rm --gpus all -v "$PWD/out:/out" ghcr.io/xassemblianist/cppwrf:latest-cuda quickstart
 ```
 
 Look for `out/slp_t2_d01.png`. Each run keeps its NetCDF files and logs in a new `out/forecast.*/` directory.
@@ -28,8 +28,7 @@ Add `--hours 6` after `quickstart` to request a six-hour forecast (any whole num
 Add `--mode cpu-fp32` or `--mode cpu-fp64` on the CPU image (default `cpu-fp64`). The CUDA image has
 `gpu-fp32` (default), `gpu-fp64` and `cpu-fp64`. These images ship with WPS 4.6.0 (with two upstream fixes, listed
 in `/opt/weather/notices/README.md`), the WRF 4.8.0 run tables, CPPWRF's replacement for `real.exe` and the plotting
-dependencies. The run has two domains (15 km and a 5 km nest). On the CPU it is slow: `cpu-fp64` took 222 to 273 s
-for three hours on 48 threads (see step 3 below), so expect tens of minutes on a desktop.
+dependencies. The run has two domains at 15 km and 5 km.
 
 What the images have been checked for: the publishing workflow builds both images on a machine without a GPU, runs
 the small self-test case (`examples/selftest`) of the CPU image's two builds and the CUDA image's `cpu-fp64` build
@@ -57,15 +56,17 @@ where you would run `wrf.exe`. The Turkish version is [tr/HIZLI_BASLANGIC.md](tr
 - **A built WPS 4.6:** `geogrid.exe`, `ungrib.exe`, `metgrid.exe` and their tables.
 - **WPS's low-resolution static data.** Download `geog_low_res_mandatory.tar.gz` from the WPS download page and
   unpack it.
-- **WRF v4.8.0's source tree**, for the physics tables in its `run/` directory. WRF does not need to be built.
+- **WRF v4.8.0's source tree**, for the physics tables in its `run/` directory. For Noah-MP cases, include `NoahmpTable.TBL` from `phys/noahmp/parameters/` if it is missing from `run/`.
 - **Python 3** with `netCDF4` and `numpy`, and `matplotlib` for the map.
+- **`curl`, `tcsh` and `ncdump`** for downloads, WPS's `link_grib.csh`, and inspecting `met_em` headers.
 - **Internet access** for two GFS files of about 500 MB each.
 
 ## The whole way in one command
 
 ```bash
+export CPPWRF=/path/to/CPPWRF
 export WPS_DIR=/path/to/WPS WRF_DIR=/path/to/WRF-4.8.0 GEOG_DIR=/path/to/WPS_GEOG_LOW_RES
-MODE=gpu-fp32 examples/quickstart/run.sh ~/qs        # or MODE=cpu-fp64, gpu-fp64
+MODE=gpu-fp32 "$CPPWRF/examples/quickstart/run.sh" ~/qs        # or MODE=cpu-fp64, gpu-fp64
 ```
 
 The case is WRF's own default:
@@ -84,13 +85,14 @@ The steps below show how to do the same work by hand on your own case.
 mkdir -p ~/qs/wps && cd ~/qs/wps
 ln -sfn "$GEOG_DIR" geog-data
 sed 's|GEOG_DIR|geog-data|' "$CPPWRF/examples/quickstart/namelist.wps" > namelist.wps
-ln -sfn $WPS_DIR/geogrid geogrid; ln -sfn $WPS_DIR/metgrid metgrid
-ln -sf $WPS_DIR/ungrib/Variable_Tables/Vtable.GFS Vtable
+ln -sfn "$WPS_DIR/geogrid" geogrid
+ln -sfn "$WPS_DIR/metgrid" metgrid
+ln -sf "$WPS_DIR/ungrib/Variable_Tables/Vtable.GFS" Vtable
 for h in 000 003; do
   curl -sfo gfs.f$h https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20261012/00/atmos/gfs.t00z.pgrb2.0p25.f$h
 done
-$WPS_DIR/link_grib.csh gfs.f
-$WPS_DIR/geogrid.exe && $WPS_DIR/ungrib.exe && $WPS_DIR/metgrid.exe
+"$WPS_DIR/link_grib.csh" gfs.f
+"$WPS_DIR/geogrid.exe" && "$WPS_DIR/ungrib.exe" && "$WPS_DIR/metgrid.exe"
 ```
 
 This step is WPS as usual. CPPWRF does not replace WPS. For another date, change the dates in both namelists.
@@ -99,13 +101,19 @@ This step is WPS as usual. CPPWRF does not replace WPS. For another date, change
 
 ```bash
 mkdir -p ~/qs/run && cd ~/qs/run
-cp $CPPWRF/examples/quickstart/namelist.input .   # set num_metgrid_levels / num_land_cat as in the met_em files
+cp "$CPPWRF/examples/quickstart/namelist.input" .
 ln -sf ~/qs/wps/met_em.d0* .
-cppwrf-realexe                                     # FP32 modes: cppwrf-realexe --precision float
+ncdump -h "$(find . -maxdepth 1 -name 'met_em.d01.*.nc' | sort | head -n 1)" | grep -E 'num_metgrid_levels =|:NUM_LAND_CAT ='
+```
+
+Copy those values to `num_metgrid_levels` and `num_land_cat` in `namelist.input`. Use `--precision double` for an FP64 forecast.
+
+```bash
+cppwrf-realexe --precision float
 ```
 
 `cppwrf-realexe` writes `wrfinput_d01`, `wrfinput_d02` and `wrfbdy_d01`, the files of WRF's real.exe. They are
-identical to real.exe's in CPPWRF's tests (docs/REAL.md). The logs `rsl.out.0000` and `rsl.error.0000` end with
+identical to real.exe's in CPPWRF's tests ([REAL.md](REAL.md)). The logs `rsl.out.0000` and `rsl.error.0000` end with
 `real_em: SUCCESS COMPLETE REAL_EM INIT`. WRF's own `real.exe` works here too.
 
 `num_metgrid_levels` and `num_land_cat` must be the met_em files' values, as for real.exe. `run.sh` reads them from the
@@ -114,7 +122,7 @@ first met_em file.
 ## 3. cppwrf-wrf: the forecast
 
 ```bash
-for f in $WRF_DIR/run/*; do case ${f##*/} in namelist.input|*.exe|README*) ;; *) ln -sfn $f . ;; esac; done
+for f in "$WRF_DIR"/run/*; do case ${f##*/} in namelist.input|*.exe|README*) ;; *) ln -sfn "$f" . ;; esac; done
 cppwrf-check namelist.input          # optional: what CPPWRF ports of this namelist
 cppwrf-wrf --mode gpu-fp32           # or cpu-fp64 --threads $(nproc), gpu-fp64
 ```
@@ -132,21 +140,19 @@ that check wrf.exe's runs work unchanged:
 grep -q "SUCCESS COMPLETE WRF" rsl.out.0000 && echo done
 ```
 
-On an RTX PRO 6000 Blackwell, this 3-hour run of both domains took 15 s of stepping in fast `gpu-fp32`
-(`-DCPPWRF_CUDA_FP32_IDENTITY=OFF`) and 42 s in `gpu-fp64`. `cpu-fp64` took 222 to 273 s on 48 CPU threads.
-`cppwrf-bench` measures your own machine, and `cppwrf-fit namelist.input` estimates the memory and time of a run before
-you start it (docs/TOOLS.md).
+The default `gpu-fp32` build uses identity mode. Fast FP32 requires a build with
+`-DCPPWRF_CUDA_FP32_IDENTITY=OFF`. Use [cppwrf-bench](TOOLS.md) for local timings.
 
 An option that CPPWRF does not port stops `cppwrf-wrf` at start-up. The message names the option, its value and the
-values CPPWRF supports, and the exit status is nonzero. CPPWRF never ignores such an option silently.
+supported values or a suggestion, and the exit status is nonzero. CPPWRF never ignores such an option silently.
 
 ## 4. A map
 
 ```bash
-python3 $CPPWRF/examples/quickstart/plot.py ~/qs/run      # slp_t2_d01.png
+python3 "$CPPWRF/examples/quickstart/plot.py" ~/qs/run      # ~/qs/run/slp_t2_d01.png
 ```
 
-The script uses the `cppwrf` Python package (docs/PYTHON.md):
+The script uses the `cppwrf` Python package ([PYTHON.md](PYTHON.md)):
 
 ```python
 import cppwrf

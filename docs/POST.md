@@ -12,7 +12,7 @@ cppwrf-post --list-fields                                   # every field, with 
 cppwrf-post --print-config > post.ini                       # the defaults, as a file to edit
 ```
 
-It is part of the `cppwrf` Python package (docs/PYTHON.md) and needs `numpy` and `netCDF4`; a `.yaml` configuration
+It is part of the `cppwrf` Python package ([PYTHON.md](PYTHON.md)) and needs `numpy` and `netCDF4`; a `.yaml` configuration
 needs PyYAML, and GRIB2 packing other than simple packing needs ecCodes' Python bindings (`pip install eccodes`).
 Simple-packed GRIB2 is written by CPPWRF's own encoder and needs nothing else.
 
@@ -25,7 +25,7 @@ which wrf-python does not have (below). wrf-python is Apache-2.0 (licenses/WRF-P
 `psadilookup.dat` table is copied unchanged.
 
 The port was compared with wrf-python itself (`tools/post/compare_wrfpython.py`, wrf-python 1.3.4.1 built from its
-source, numpy 2.5) on four wrfout files of the WEB2 Turkey case (100 x 100 x 45 points, 9 km): three single
+source, numpy 2.5) on four wrfout files of the Türkiye 9 km sample case (100 x 100 x 45 points, 9 km): three single
 precision files of a GPU FP32 run and one double precision file of a GPU FP64 run.
 
 | Fields | FP32 files | FP64 file: max abs / max rel difference |
@@ -132,7 +132,7 @@ winds, 1 Pa for pressures, 0.01 mm for precipitation). `grib2.packing: jpeg` or 
 ecCodes (JPEG 2000, CCSDS), when it is installed.
 
 Checks (`tools/post/check_grib2.py`, `tools/post/check_projections.py`, with ecCodes 2.44 and cfgrib 0.9.15): all
-3540 messages of a 25-time WEB2 run decode with ecCodes; each one's parameter, level, time range and grid are those
+3540 messages of a 25-frame sample run decode with ecCodes; each one's parameter, level, time range and grid are those
 of its field, its values equal the NetCDF file's within the packing precision, and ecCodes' latitudes / longitudes
 match XLAT / XLONG to 2e-5 degrees. For synthetic grids of each projection ecCodes' coordinates match within 1e-6
 degrees. xarray with cfgrib reads every level type (open with `filter_by_keys={"typeOfLevel": ..., "stepType": ...}`,
@@ -186,7 +186,7 @@ K / degC / degF; Pa / hPa; kg m-2 / mm; m s-1 / kt / km h-1; kg kg-1 / g kg-1; m
 ## Speed
 
 The files are processed one time at a time, so memory stays that of one frame. On an Intel i7-10750H (6 cores) a
-24 h WEB2 run (100 x 100 x 45 points, 25 hourly times, every default field in NetCDF and GRIB2) takes 31-35 s with
+24 h Türkiye sample run (100 x 100 x 45 points, 25 hourly times, every default field in NetCDF and GRIB2) takes 31-35 s with
 one process (230 MB of memory) and 16 s with `-j 4`; the files are the same either way.
 
 ## Python

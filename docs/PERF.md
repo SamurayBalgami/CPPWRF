@@ -1,6 +1,29 @@
 # CPPWRF performance
 
-## WRF v4.8.0 and CPPWRF on one Colab G4 runtime (measured)
+## v1.3.0 paper benchmark
+
+The v1.3.0 paper benchmark (CPPWRF commit `9f9bb77`) ran WRF v4.8.0 and CPPWRF on a Google Colab G4 with an AMD
+EPYC 9B45 (24 cores, 48 hardware threads) and an NVIDIA RTX PRO 6000 Blackwell. Each case ran for 6 to 24 h. WRF uses
+its stock GNU real*4 and real*8 builds and the fastest of eight screened MPI or MPI + OpenMP layouts for each case
+and precision. The CPU FP64 column uses the selected thread count for each case.
+
+The table gives steady stepping seconds per simulated hour with history off from the unrounded `step_s` medians in
+the benchmark's `runs.csv` and `summary.json`.
+
+| Case | WRF real*4 | WRF real*8 | CPPWRF GPU FP32 (fast) | CPPWRF GPU FP64 | CPPWRF CPU FP64 |
+|---|---|---|---|---|---|
+| C1: P4, radt 15 min | 2.90 | 4.36 | 0.46 | 1.54 | 5.49 |
+| C2: L (359 x 269 x 44), radt 15 min | 28.60 | 50.38 | 2.78 | 9.16 | 49.83 |
+| C3: MORR, radt 1 min | 11.77 | 14.43 | 1.61 | 5.00 | 11.99 |
+| C4: N3 | 30.00 | 39.63 | 3.32 | 9.78 | 36.05 |
+
+Across the four cases, the steady stepping medians give speed-ups over WRF real*4 of 6.33x to 10.28x for fast GPU
+FP32 and 5.36x to 10.07x for identity GPU FP32. GPU FP64 runs 2.83x to 5.50x faster than WRF real*8.
+
+The RTX PRO 6000 Blackwell peak memory medians for the same history-off runs are in
+[FAQ.md](FAQ.md#how-big-a-domain-fits).
+
+## Earlier WRF v4.8.0 benchmarks on one Colab G4 runtime
 
 Both models ran on the same Google Colab G4 runtime: an AMD EPYC 9B45 (24 cores, 48 hardware threads, 176 GB) and
 an NVIDIA RTX PRO 6000 Blackwell Server Edition (96 GB, sm_120, driver 580.82, CUDA 13.0). `tools/bench/colab_bench.sh`
@@ -57,7 +80,7 @@ reading, as WRF's NetCDF reader allows. The real*4 WRF runs read WRF's single-pr
   - the CPU FP64 times agree within 8 % (R1: 23 %).
 
 **Rerun at main c9c95c5 (2026-11-16)**, the same script, runtime type and cases (131 commits after b30ec5b: the
-column work buffers of PERF2, MPI1's patch layout, the new schemes). WRF real*4's dmpar build did not link in this
+column work buffers, the patch layout, the new schemes). WRF real*4's dmpar build did not link in this
 session, so its best layout is the best dm+sm layout (as in the first run, where dm+sm was fastest for real*4 in
 every case). Stepping time in seconds per simulated hour, history off, speed-up of GPU FP32 against WRF real*4's best
 and of GPU FP64 against WRF real*8's best:
@@ -76,13 +99,12 @@ suite's WRF real*8 reference of P4 (tolerance 0) and GPU FP64 identical to CPU F
 WRF real*8 at 1 h is that of WRF real*4 (P4: U 6.2e-4 against WRF real*4's 6.6e-4, T 3.5e-5 against 4.0e-5). GPU
 memory peaks (FP32 / FP64): P4 8.3 / 9.1 GB, N3 9.5 / 10.9 GB, L 20.8 / 28.7 GB (P4 and R1 in FP32 fit a 6 GB GPU).
 
-**Release 1.1.0: what was and was not measured again.** No new benchmark was run for 1.1.0; the c9c95c5 rerun above
-is the latest. After it, RRTMG LW / SW became single precision in CUDA FP32 builds (4ec7aef); GPU FP32 with that
+**Release 1.1.0: what was and was not measured again.** No new benchmark was run for 1.1.0. After it, RRTMG LW / SW became single precision in CUDA FP32 builds (4ec7aef); GPU FP32 with that
 change ran P4 for 72 h 2.0x and N3 for 24 h 1.65x faster on the Colab G4 than the GPU FP32 build with RRTMG in
 double precision (CHANGELOG.md, 1.1.0, Performance). The GPU FP32 column above is therefore from before that change.
 The later FP32 changes (WRF real*4's constants and precisions) and the fixes of 1.1.0 were checked for their results
 (CUDA FP64 suite at tolerance 0, CUDA FP32 suite within tolerances, Colab G4 at fb158f3), not for their speed. A new
-benchmark will come with a later release.
+benchmark was published for v1.3.0.
 
 **Release 1.2.0: no new benchmark either;** the numbers above stay. The GPU changes of 1.2.0 (CHANGELOG.md, 1.2.0,
 Changed: KWSolve's register carry, one calc_p_rho_phi per RK3 step with microphysics and boundaries, the nest
@@ -92,12 +114,13 @@ within a second (P4 FP64 9 s, N3 FP64 16 -> 15 s, P4 FP32 3 s, N2 FP32 3 -> 2 s)
 RTX 2060. A change of NSSL's launch in the same work made NSSL 3 to 8 times slower on the G4 (P4N18 1 h: 47 -> 135 s
 FP64, 19 -> 165 s FP32) and was reverted; NSSL keeps 1.1's launch. The CUDA FP32 identity build
 (`CPPWRF_CUDA_FP32_IDENTITY=ON`, the default from 1.3.0; `OFF` selects the fast build timed above) costs 3 % of kernel
-time on P4 on an RTX 2060 (docs/FP32_IDENTITY.md).
+time on an RTX 2060 for P4 in a 10-step, history-off check (`0bc4652`, `CPPWRF_KTIME=1`).
+See [FP32_IDENTITY.md](FP32_IDENTITY.md).
 
 **The paper benchmark** (tools/bench/PROTOCOL.md, `tools/bench/colab_paper.sh`) replaces these 1-hour runs for the
 paper: 6 h to 24 h cases, WRF's layouts screened, a warm-up and 5 interleaved timed repetitions with medians and
 quartiles, one timing parser for both models (output.wrf_timing), GPU power, the build manifest, the bit identity
-checked on the timed runs' outputs. It has not run yet. Two details of the runs above that it changes: CPPWRF wrote a
+checked on the timed runs' outputs. See the [v1.3.0 results](#v130-paper-benchmark). Two details of the runs above that it changes: CPPWRF wrote a
 restart file at the last step (the namelists' restart_interval = 1440 made tools/wrf2cppwrf.py give it a [restart]
 section; WRF wrote none within the hour), which is inside CPPWRF's wall time and outside its stepping time; and the
 GPU runs had CPPWRF_MEMINFO=1 and diag.csv every 10 steps.
@@ -191,7 +214,7 @@ the scratch is smaller on a 6 GB GPU. No run used a 6 GB GPU.
   - With history off, GPU FP32 against WRF real*4 is 1.5x (R1) to 3.5x (N3) in wall time.
   - With history on, L's 7 frames cost CPPWRF FP32 about 32 s and FP64 about 67 s, as much as they cost WRF real*4
     (32 s) and real*8 (68 s). Output then decides the wall time. NetCDF output was the next bottleneck for large
-    domains. Since IO1 the chunks are compressed on host threads, with the same bytes: L's hour with 7 frames and a
+    domains. Since parallel compression the chunks are compressed on host threads, with the same bytes: L's hour with 7 frames and a
     restart file takes 13 s instead of 58 s in FP32 (section "NetCDF output: chunks compressed on host threads").
   - CPPWRF's start-up on L, with history off, takes 7.2 s in FP32 against 6.7 s for WRF real*4. It includes the
     reading of the 4.25 M-cell real*8 inputs.
@@ -242,7 +265,7 @@ RTX 2060; the acoustic substeps (n_sound/2 + n_sound + 1 substeps) come on top.
 
 ## Known inefficiencies
 - KTendU/V/W/T recompute both face fluxes per cell (2x flux arithmetic, no scratch arrays).
-- Separate halo-fill launches per field (14 per stage x up to 2 launches); since F04 adjacent fills share one batch.
+- Separate halo-fill launches per field (14 per stage x up to 2 launches); since launch fusion adjacent fills share one batch.
 - `copy_dev` on CPU is a single-threaded memcpy.
 
 ## Profile (measured, Colab, commit 0577fb8)
@@ -476,17 +499,17 @@ output. How the numbers are obtained:
   kernels; what remains on top are the single-thread `KNoahRs` (1.6 ms per step, 14 % of P1 FP64), YSU and the
   latency-bound column kernels. P4: 4.1 s/h (G4 5.5), RRTMG LW still 47 of 67 ms per step (69 %). On such GPUs the
   FP64 arithmetic changes (rank 5 below) gain little; parallelism (ranks 1-3) is what counts.
-- **The AR1 table (benchmarks) is confirmed** for the single-domain cases (P1 FP32 10.4 ns/cell/step on the G4,
+- **The earlier benchmark table was reproduced** for the single-domain cases (P1 FP32 10.4 ns/cell/step on the G4,
   P4 197, D0 90, C01 76). For N3 it listed the d02 line of the bench output: the stepping time of the whole nested
   run is the parent's, 16.2 s/h FP64 and 11.6 s/h FP32 on the G4 (35.2 / 21.5 s/h on the L4), not 17.6 s/h (L4) and
   4.5 s/h (G4).
 
-### AR1's top 10 (section 2.2), reordered by the measured gain
+### Optimizations ordered by measured gain
 
 Gains are upper bounds derived from the measured time of the kernels or idle periods a change removes (G4 unless
 stated); none is measured after a change yet.
 
-| New rank | AR1 rank | Change | Measured basis | Gain (estimate from the profile) | AR1 estimate |
+| New rank | Initial rank | Change | Measured basis | Gain (estimate from the profile) | Initial estimate |
 |---|---|---|---|---|---|
 | 1 | 3 | RRTMG batch: all columns in one chunk (or a column x g-point grid for `KLwPrep` / `KLwFinish`), local memory of `KLwBand` | LW 63 / 91 ms (P4), 118 / 225 ms (N3 FP64); `KLwPrep` uses 32 of 188 SMs | P4 ~1.7x on the G4 (prep and finish once instead of 6 times: -30 ms, band -9 ms), ~1.15x on the L4 (58 SMs: the 32-block grids already fill more of it); operational radt (D0, radt 15): ~6 % | P4 1.5-2x, radt 10-25 % |
 | 2 | (new) | `KNoahRs` in parallel (per-row carry + scan over rows) | 1.0-1.2 ms per step, one thread | P1 FP32 1.25x (G4), 1.12x (L4); P1 FP64 1.09x (G4), 1.03x (L4), 1.16x (A100); physics cases 1-3 % | - |
@@ -500,7 +523,7 @@ stated); none is measured after a change yet.
 | 10 | 9 | Fused asynchronous diagnostics | not in the bench runs (diag_interval off); 1 + n_q blocking reductions every 10 steps | <= 1-3 % | 1-3 % |
 | 11 | 10 | Shared device table cache | start-up and nest memory | memory / start-up only | - |
 
-### Nest feedback on the device (AR1 rank 1, F02; measured)
+### Nest feedback on the device (measured)
 
 `med_nest_feedback`'s smoothers keep their temporaries per parent grid (`nest::FeedbackScratch`), and the physics-state
 feedback of the history view (`WrfHistory::feedback_physics`) runs as device kernels on the parent's and the nest's
@@ -518,7 +541,7 @@ identical before and after at tolerance 0 in both precisions. The remaining 28 d
 (apart from the fatal-flag reads) were not attributed here (HT_COARSE and d02's native history every 30 nest steps
 are candidates).
 
-### Column-physics local memory (AR1 rank 4, F06; measured, Colab G4)
+### Column-physics local memory (measured, Colab G4)
 
 The CUDA driver reserves a kernel's stack frame for every thread the GPU can hold at once (SMs x threads per SM:
 188 x 1536 = 288768 on the G4, 30 x 1024 = 30720 on an RTX 2060), whatever the launch; the reserve grows at a
@@ -536,7 +559,7 @@ held 16-18 GB of device memory for stacks on the G4 before the first field.
   by side. Thompson's column arrays (64 KB per column in FP64 at 48 levels) and MYNN's mass-flux plume arrays live
   there; the CPU keeps the local arrays.
 - Grell-Freitas is compiled for a 48- and a 100-level tier, WSM6 for 48 / 64 / 128 levels (the tier of nz).
-- Kain-Fritsch keeps its local arrays (29 KB FP64, 11 KB FP32 at 48 levels; since PERF2 only in FP32, see the
+- Kain-Fritsch keeps its local arrays (29 KB FP64, 11 KB FP32 at 48 levels; since column work-buffer change only in FP32, see the
   last section): in the work buffer its FP32 build
   (kf.cpp contracts multiply-adds) gave different P2 / P4 values. Also measured and dropped as slower: a k-major buffer
   (column stride) with Thompson's sedimentation arrays kept local (Thompson FP64 +2-4 %, P6 FP32 steps +7 %) and
@@ -546,7 +569,7 @@ Frames per thread (cuobjdump, 48-level tier, FP64 / FP32): Thompson 72128 / 3422
 frame is now the stack limit of P6 and C01), MYNN 71312 / 35656 -> 38640 / 16104, Grell-Freitas 127536 / 63776 -> 68464 /
 34240, WSM6 49216 / 24608 (128 levels) -> 18496 / 9248.
 
-Base origin/main 2afa191 / port/F06 7fa5304, one G4 session, 1 h, no history output, each twice interleaved; peak
+Base origin/main 2afa191 / 7fa5304, one G4 session, 1 h, no history output, each twice interleaved; peak
 from nvidia-smi (200 ms), the stack limit and its reserve from `CPPWRF_MEMINFO`:
 
 | Case | base s/h | new s/h | peak MiB base -> new | stack limit (reserve) | memory after set-up |
@@ -576,8 +599,8 @@ snapshots (21 byte-identical); the CPU suite cases of the touched schemes at tol
 Small GPUs: the reserve scales with the resident threads, so an RTX 2060 (6 GB, 30720 threads) reserves 321 MiB
 for P4 / N3 in FP32 (KF's 10960 B; 64 KB before: 1.9 GiB). N3 FP32 needs about 5.0 GB after the set-up on the G4
 (less on a smaller GPU's context) plus that reserve: it should fit 6 GB, with little margin (not run on such a GPU).
-With F05's RRTMG batch merged, a 6 GB GPU's RRTMG scratch is 1/8 of the memory (0.75 GB, shared by the domains);
-on the G4 F05 adds about 2.5 GB to the single-domain peaks above and 1.2 GB to N3. When memory is short the run
+With the batched RRTMG kernels, a 6 GB GPU's RRTMG scratch is 1/8 of the memory (0.75 GB, shared by the domains);
+on the G4 the radiation batch change adds about 2.5 GB to the single-domain peaks above and 1.2 GB to N3. When memory is short the run
 stops at the set-up or the first step with the message above instead of a failed cudaDeviceSetLimit.
 
 ## CUDA graphs for the time step (measured, Colab)
@@ -616,7 +639,7 @@ graph launch instead of 396 kernel launches, 1 event wait instead of 3 `cudaStre
 the bound of the profile above (rank 6). With physics the GPU was already 96-99 % busy, so the gain there is ~1 %;
 the nests still wait once per parent step for the feedback.
 
-## Launch fusion (AR1 rank 5, F04; measured, Colab G4)
+## Launch fusion (measured, Colab G4)
 
 Independent kernels of a step run as one launch (`LaunchBatch` / `parallel_fused`, core/backend.hpp): every part
 keeps its range and parallel_for's thread mapping in x and y and gets its own blocks along z; the parts must not
@@ -635,7 +658,7 @@ FP32 values batched than alone. FP32 builds therefore batch only kernels without
 spec_bdytend, flow_dep_bdy, zero_grad_bdy, halo copies); the others launch as before. FP64 builds (`--fmad=false`) and
 the CPU (each part its own parallel_for) batch everything.
 
-Stepping s/h, 1 h, no history output, base origin/main 2d49050 / port/F04 564a5d7, each twice, interleaved in one
+Stepping s/h, 1 h, no history output, base origin/main 2d49050 / 564a5d7, each twice, interleaved in one
 session; graph nodes per step = kernels + device copies (`CPPWRF_GRAPHS=stats`; N3: per parent step, 4 graph
 launches); peak device memory from nvidia-smi:
 
@@ -656,7 +679,7 @@ Proof: every cuda_dp case against WRF at tolerance 0 (79 PASS), the 16 FP32 case
 snapshots and 3 restart files byte-identical), the CPU suite cases of the touched code at tolerance 0.
 
 
-## RRTMG batch restructuring (AR1 rank 3, F05; measured, Colab G4)
+## RRTMG batch restructuring (measured, Colab G4)
 
 The device RRTMG batches (`RrtmgLwBatch`, `RrtmgSwBatch`) ran their stages in chunks of 2048 columns: 6 chunks for
 the 10 591 columns of P4, each stage launch a grid of 32 blocks of 64 threads (32 of the G4's 188 SMs). Now:
@@ -677,7 +700,7 @@ the 10 591 columns of P4, each stage launch a grid of 32 blocks of 64 threads (3
 Same kernels and arithmetic per column (rrtmg_*_batch.cpp keep `--fmad=false` in both precisions); the CPU column
 driver runs the same setcoef loop in order.
 
-Stepping s/h, 1 h, no history output, base origin/main 2afa191 / port/F05 df400ae, built in the same session, each
+Stepping s/h, 1 h, no history output, base origin/main 2afa191 / df400ae, built in the same session, each
 twice, interleaved; graph nodes per graph launch (`CPPWRF_GRAPHS=stats`; N3: per parent step's graph launches);
 peak device memory from nvidia-smi:
 
@@ -710,7 +733,7 @@ Proof: every cuda_dp case against WRF at tolerance 0 (SUITE PASS 79 FAIL 0 SKIP 
 the 16 FP32 cases with base and new builds (120 snapshots and 3 restart .nc files byte-identical), the CPU suite cases
 of every radiation option and the smoke set at tolerance 0 (15 PASS).
 
-## Single-GPU kernels (P01; measured, Colab G4)
+## Single-GPU kernels (measured, Colab G4)
 
 Profiled on the G4 (nsys and ncu with `CPPWRF_GRAPHS=0`, `CPPWRF_KTIME=1`) on P4 (radt 1 and radt 15), P6
 (Thompson), MYNN, N3 and L (a 360 x 270 domain made on the runtime with WPS 4.6.0 from GFS 0.25 deg, P4's physics,
@@ -735,7 +758,7 @@ radt 15), FP64 and FP32. The top kernels and what changed:
 
 Tried and dropped: taumol per (layer, band) for the LW prep (KLwLayer 309 -> 324 ms per hour on P4: slower).
 
-Stepping s/h, 1 h, no history output, base origin/main 1b4c654 / port/P01 98a2c03, built in the same session, each
+Stepping s/h, 1 h, no history output, base origin/main 1b4c654 / 98a2c03, built in the same session, each
 twice, interleaved; peak device memory from nvidia-smi (`CPPWRF_MEMINFO=1`: stack limit 29008 B FP64, unchanged):
 
 | Case | base s/h | new s/h | gain | peak MiB base -> new |
@@ -772,7 +795,7 @@ byte-identical in FP64 and FP32; every cuda_dp case against WRF; the 16 FP32 sui
 byte-identical; the CPU suite cases of the changed code (dycore, radiation options, Noah, nests, ideal cases) against
 WRF.
 
-## Column physics in stages (P01b; measured, Colab G4)
+## Column physics in stages (measured, Colab G4)
 
 Profile of main 97d1a48 (`CPPWRF_KTIME=1`, ms per hour of 60 steps): WSM6 1044 (L FP64), 300 (P4), 1153 (N3, two
 domains); Thompson 417 FP64 / 131 FP32 (P6), 449 / 151 (MYNN case); MYNN PBL 490 / 129; YSU 326 and KF 321 (L
@@ -803,7 +826,7 @@ Kernel time per hour (KTIME, base -> new): WSM6 L FP64 1044 -> 817 (StageC 291 a
 FP64-bound at 86 % SM throughput, Sed is the sequential sweep), P4 300 -> 178; Thompson P6 FP64 417 -> 257, FP32
 131 -> 78; MYNN case FP64 449 -> 288, FP32 151 -> 94.
 
-Stepping s/h, 1 h, no history output, base origin/main 97d1a48 / port/P01b 4711d5e in one G4 session, each twice:
+Stepping s/h, 1 h, no history output, base origin/main 97d1a48 / 4711d5e in one G4 session, each twice:
 
 | Case | base s/h | new s/h | gain | peak MiB base -> new |
 |---|---|---|---|---|
@@ -827,7 +850,7 @@ differential tests.
 Open: MYNN PBL (472 ms per hour FP64, 124 FP32 on the MYNN case) is now the largest column kernel there; YSU and
 KF (L FP64 ~320 ms each) build with `--fmad=true` in fast FP32, so a split there is FP64-only like WSM6's.
 
-## Column physics in stages II: MYNN PBL (P01c; measured, Colab G4)
+## Column physics in stages II: MYNN PBL (measured, Colab G4)
 
 Profile of main 6d3c660 (`CPPWRF_KTIME=1`, ms per hour of 60 steps): MYNN PBL (`KMynnPblRunner`, one thread per
 column) 485 FP64 / 125 FP32 on the MYNN case, the largest column kernel there; on L YSU 329, KF 326 (FP64), behind
@@ -864,7 +887,7 @@ keep the order over the plumes at each level. The CPU runs the parts per column 
 Kernel time per hour (KTIME, MYNN case, the MYNN PBL kernels, base -> new): FP64 485 -> 329 (Stage 4 123, Stage 1
 53, Load 38, Turb 23, Stage 2 21, Cond 19), FP32 125 -> 98 (Stage 4 44, Load 22, Stage 2 9, Stage 1 8).
 
-Stepping s/h, MYNN case 1 h, no history output, base origin/main 6d3c660 / port/P01c in one G4 session, each twice:
+Stepping s/h, MYNN case 1 h, no history output, base `6d3c660` and the staged MYNN build in one G4 session, each twice:
 
 | Case | base s/h | new s/h | gain | peak MiB base -> new |
 |---|---|---|---|---|
@@ -885,7 +908,7 @@ solves 17 % sequential), a gain of about 1 % of L FP64. KF's updraft, downdraft 
 column (the trigger loop over the source layers and the closure iteration). Next in the MYNN case: Stage 4
 (mym_predict and mynn_tendencies' tridiagonal solves per column; their coefficient loops could run per level).
 
-## NetCDF output: chunks compressed on host threads (IO1; measured, Colab G4)
+## NetCDF output: chunks compressed on host threads (measured, Colab G4)
 
 WRF's NetCDF-4 history and restart files (external/io_netcdf `ext_ncd_write_field`) are chunked in halves of the two
 horizontal dimensions and compressed with shuffle + deflate level 2. CPPWRF writes the same files with the same
@@ -924,7 +947,7 @@ pool, sync 0.18) and 4.1 s for wrfrst. Every chunk (660 per frame, 1932 in wrfrs
 compressed by the filter itself. 16 or 24 pool threads give the same times as 48.
 
 Wall time of the whole process, 1 h with a history frame every 10 minutes (7 frames in one file) and wrfrst at 1 h,
-base main d9c25e5 against port/IO1 in one G4 session, each run twice (CPU FP64: once, 48 OpenMP threads). "Off" is
+base main d9c25e5 against parallel compression in one G4 session, each run twice (CPU FP64: once, 48 OpenMP threads). "Off" is
 history_interval = 1440: only the frame at t = 0 is written.
 
 | Case | base wall (s) | new wall (s) | gain | history off: base / new (s) | output (on - off): base -> new (s) |
@@ -952,11 +975,11 @@ be byte-identical, and every chunk must come from the pool. It passes with HDF5 
 Open: the remaining output time (L FP64 1.15 s per frame) is HDF5's own work in the model's thread: the shuffle,
 the copy of the precompressed chunk and the write. It could move to a background thread while the GPU steps, but
 NetCDF is not thread-safe, and the model reads NetCDF files during the run (boundaries, wrfinput fields, sst_update).
-Done in IO2 (below: one NetCDF lock, a writer thread).
+Done in the writer thread (below: one NetCDF lock, a writer thread).
 
-## NetCDF output off the model's thread (IO2; measured, RTX 2060)
+## NetCDF output off the model's thread (measured, RTX 2060)
 
-After IO1 the rest of a record's output time was HDF5's own work in the model's thread (the puts: shuffle, the copy
+After adding parallel compression the rest of a record's output time was HDF5's own work in the model's thread (the puts: shuffle, the copy
 of the precompressed chunk, the write; nc_sync). It now runs on a writer thread while the model steps on.
 
 **Change** (src/wrf_io/output_queue.cpp, nc_out.cpp, stream_file.cpp, nc_deflate.cpp; main.cpp, nest_driver.cpp,
@@ -971,9 +994,9 @@ domain_runner.cpp):
   wrflowinp, wrffdda, restart files, the native restart writer) need no change. It lets go during
   `m.rk->step` (+ `dev_sync`; main.cpp, and each domain's step in nest_driver.cpp: `NcReleased`), which makes no NetCDF
   call, and while it waits for the writer. The writer takes the lock per call (one put at a time), so a long frame
-  does not hold the model at the end of its step for more than one put. This follows port/ENS1's design (the host
+  does not hold the model at the end of its step for more than one put. This follows the ensemble design (the host
   work between the steps under one lock) for a single run. An ensemble's members take this lock as their host-work
-  lock (docs/ENSEMBLE.md section 2: one lock, no second one to order), so ensembles run with the queue on. The lock's
+  lock ([ENSEMBLE.md](ENSEMBLE.md) section 2: one lock, no second one to order), so ensembles run with the queue on. The lock's
   owner state is one per thread (`owns == held || depth > 0`): `nc_hold`, `nc_unhold` and `NcCall` nest in any order,
   and a wait for the writer inside an `NcCall` scope (`NcReleased` there) stops the process at once instead of
   deadlocking.
@@ -1020,7 +1043,7 @@ the versions whose `H5Z_register` and `H5Z__filter_deflate` the filter follows);
 the exported symbol (a static build) or a failed registration keeps HDF5's own filter: the same bytes, compressed in
 the writing thread (`CPPWRF_IO_TIMING=1` shows "compressed by the filter").
 
-**Measured** (RTX 2060 laptop, i7 with 12 hardware threads, `OMP_NUM_THREADS=6`; P4 FP64 119 x 89 x 44, 30 min =
+**Measured** (RTX 2060, i7 with 12 hardware threads, `OMP_NUM_THREADS=6`; P4 FP64 119 x 89 x 44, 30 min =
 30 steps, a history frame every 3 steps (11 frames, `frames_per_outfile = 4`: three files), wrfrst at 15 and 30 min,
 `restart.native = false`; base = a63ed9f; wall time of the process):
 
@@ -1047,12 +1070,12 @@ wrfout and wrfrst) CPU and CUDA FP64 likewise. P4 in 2 x 1 tiles (the queue off)
 Open: the queue for decomposed runs (the writer would need `tile::Serial` as its lock, or tile 0 alone holding the
 NetCDF lock with the other tiles' readers under it); the device copies of an output frame on a second stream into
 pinned buffers (they wait for the step now); the GPU pack of the interior (the unstaggering and type conversion on
-the device: 0.01 s per frame on P4, more on L); the G4 measurement of L (L FP64: 1.15 s per frame after IO1, of which
+the device: 0.01 s per frame on P4, more on L); the G4 measurement of L (L FP64: 1.15 s per frame after parallel compression, of which
 about 0.8 s were the puts and sync now on the writer).
 
-## Tiles: one domain as several tiles (P03 phase 1; measured, Colab G4)
+## Tiles: one domain as several tiles (measured, Colab G4)
 
-`run.tiles = PxQ` (docs/USER_GUIDE.md, section 7) runs the domain as host threads with their own fields and CUDA
+`run.tiles = PxQ` ([USER_GUIDE.md](USER_GUIDE.md), section 7) runs the domain as host threads with their own fields and CUDA
 streams; the halo fills exchange the points around each tile first. Stepping time of the 119 x 89 x 44 P8 domain,
 1 h (60 steps), history off, each run twice, one G4 GPU (RTX PRO 6000 Blackwell) shared by the tiles:
 
@@ -1077,9 +1100,9 @@ each tile has 8 or 4 threads and the same barriers. Phase 1 is the proof that th
 the time on several GPUs, the exchanges inside a graph (device-side flags instead of host barriers) and tiles that
 allocate only their own patch are the next steps.
 
-## Column work buffers for the cumulus schemes, GWDO and MYJ; consumer GPUs (PERF2; measured, Colab G4 / L4 / T4, RTX 2060)
+## Column work buffers for the cumulus schemes, GWDO and MYJ; consumer GPUs (measured, Colab G4 / L4 / T4, RTX 2060)
 
-After F06, P01b and P01c the largest stack frames belonged to the cumulus schemes, not to the microphysics. Frames
+After the column scratch change, staged column physics and staged MYNN the largest stack frames belonged to the cumulus schemes, not to the microphysics. Frames
 per thread before this change (cuobjdump, 48-level tier, FP64): Grell-Freitas 80464 B, New Tiedtke 59168, Tiedtke
 49376, Kain-Fritsch 29392, GWDO 21584, MYJ 19632, ACM2 13856, Noah-MP 13216, Noah 12400, YSU 8464 (Thompson, WSM6
 and MYNN were already below YSU). The CUDA driver reserves the largest frame launched for every resident thread
@@ -1087,10 +1110,10 @@ and MYNN were already below YSU). The CUDA driver reserves the largest frame lau
 footprint of a run.
 
 - The column arrays of Tiedtke, New Tiedtke, Grell-Freitas-Li and GWDO (FP32 and FP64), and of Kain-Fritsch and MYJ
-  in FP64, live in the column work buffer (`core/column_work`, the warp layout of F06). Their frames are now 0-368 B.
+  in FP64, live in the column work buffer (`core/column_work`, the warp layout of the column scratch change). Their frames are now 0-368 B.
   The CPU and the host pass keep the local arrays; the arithmetic is the same text.
 - Kain-Fritsch and MYJ keep their local arrays in FP32 (10960 B and 9816 B): kf.cpp and myjpbl.cpp contract
-  multiply-adds in fast FP32 (`--fmad=true`), and the contraction follows the storage (F06 measured different P2 / P4
+  multiply-adds in fast FP32 (`--fmad=true`), and the contraction follows the storage (the column scratch change measured different P2 / P4
   values for KF). The FP32 text of both is unchanged, so the FP32 bytes are.
 - `core/column_work`: `ColPtr<T>` / `ColCPtr<T>` (a buffer view on the device, a pointer on the host) for the
   helpers' parameters, `CPPWRF_COLUMN_MEMBER` / `CPPWRF_COLUMN_STRUCT` for structs of column arrays,
@@ -1176,7 +1199,7 @@ per build, the T4 is 3-6 times slower than the G4):
 | NMP1 FP32 | 1.326 | 1.334 | 800 -> 800 | 5072 (198) -> 5072 (198) |
 
 Every suite configuration fits a 6 GB device in FP32 and FP64, the base too: the T4's reserve is small because it
-holds few threads, and F06 / P01b / P01c had removed the 64 KB frames this task was written for (the 19.8-21.5 GB
+holds few threads, and the column scratch change / staged column physics / staged MYNN had removed the 64 KB frames this task was written for (the 19.8-21.5 GB
 on the G4 of an earlier profile). The gain here is on the larger GPUs: 4.7-15 GB less on the G4 with a cumulus
 scheme or MYJ in FP64 (3.7-7.8 GB in FP32 with Tiedtke, New Tiedtke or GF), 1.1-3.1 GB less on the L4. N3 FP64 on
 the T4 is slower with the new build (50.2 -> 55.9 s, one run each), probably because the memory variable shrinks the
@@ -1201,7 +1224,7 @@ Kernel time per hour (`CPPWRF_KTIME=1`, 60 steps; ms per step is 1/60 of it), ba
 | RRTMG LW (P4) | 1112.3 -> 1112.9 | 1108.1 -> 1110.4 | 4522.2 -> 4617.7 | 4724.2 -> 4727.6 |
 
 The moved kernels are not faster: on the G4 they are 5-11 % slower in FP64 (KF +0.5 %) and up to 30 % slower in
-FP32 (Tiedtke), as F06 saw for Thompson in FP32; the local arrays were cached better than the global buffer. On
+FP32 (Tiedtke), as the column scratch change saw for Thompson in FP32; the local arrays were cached better than the global buffer. On
 the L4 the difference is within 1-4 %. In steps: P8 +3-4 % (FP64) and +7 % (FP32) on the G4, T6 FP32 +5 %, D0 FP32
 +1.5 %, everything else within 1 %; G2 FP64 1.5 % faster. The change buys memory, not time. (The L4 P4 FP64 KTIME
 run was 2-4 % slower in every kernel, the unmoved ones too; its steps differ by 0.8 %.)
@@ -1218,11 +1241,11 @@ suite cases with both builds, 15 PASS each (5 skipped in both: references or inp
 114 snapshot files byte-identical; the glibc device-math proof identical. CPU P4 1 h on that runtime: base 11.233,
 11.609, 11.641 s, new 11.301, 11.273, 11.322 s.
 
-Not done, with the reason: nsys / ncu tables per kernel (with CUDA graphs nsys reports no kernel launches; the
-ncu session was lost), so the kernel times are KTIME's. Splitting kernels in stages and per-launch stack limits
-were not needed once the frames were gone. Level tiers below 48 would shrink the buffer, not the reserve.
+The kernel timings come from KTIME. With CUDA graphs, nsys reported no kernel launches, and no Nsight Compute
+measurements were recorded. Splitting kernels in stages and per-launch stack limits were not needed once the
+frames were gone. Level tiers below 48 would shrink the buffer, not the reserve.
 
-## Result-neutral GPU overheads: nests, graph launches, output, uploads, dycore columns (PERF13; not measured yet)
+## Result-neutral GPU overheads: nests, graph launches, output, uploads, dycore columns (not measured yet)
 
 Changes that keep every result (same operations in the same order per output value, same FMA contraction, same
 reduction order); the timing on Colab G4 is still to be done.
@@ -1250,16 +1273,16 @@ reduction order); the timing on Colab G4 is still to be done.
 
 Not done, with the reason: dropping the per-frame `nc_sync` (HDF5 writes the chunk cache at the sync, which places
 the chunks in the file and uses the precompressed chunks before they are cleared: the file's bytes may change); an
-asynchronous writer thread (done: IO2) and a GPU pack of the interior; no synchronisation in `dev_alloc` (tiles
+asynchronous writer thread (done: the writer thread) and a GPU pack of the interior; no synchronisation in `dev_alloc` (tiles
 allocate and use fields on different streams; a few ms per run);
 selective `wrfinput` reads (the reader is shared with the nests and the initialisation; every reader of the skipped
 fields would need proof); `__constant__` tables for the device's glibc float math (the indices differ between the
 threads of a warp, which the constant cache serialises: likely slower).
 
-## RRTMG SW prep per layer (PERF14; not measured yet)
+## RRTMG SW prep per layer (not measured yet)
 
 The SW prep (`KSwPrep`, one thread per column) ran inatm_sw, setcoef_sw and taumol_sw as serial layer loops in each
-column (8.3 ms per daytime step in V1, F05 above). They now run as the LW prep does (`KLwSetcoef`, `KLwLayer`):
+column (8.3 ms per daytime step in V1, the radiation batch change above). They now run as the LW prep does (`KLwSetcoef`, `KLwLayer`):
 
 - `KSwPrep` (per column): the profiles, ozone, cloud properties and McICA subcolumns as before, then the zenith
   cosine and albedos (`rrtmg_sw_prep(..., false)`); laytrop starts at 0.
@@ -1293,9 +1316,9 @@ another GPU, not the G4 measurement. The CPU suite cases of the radiation option
 To do on the G4: every cuda_dp case against WRF at tolerance 0, the FP32 (identity and fast) cases base against new
 byte-identical, KTIME and stepping times of V1 and P4.
 
-## Halo exchanges of decomposed runs: plans, one pack and one unpack launch, pinned or device buffers, graphs under MPI (HALO1; measured on the workstation only)
+## Planned halo exchanges and CUDA graphs under MPI
 
-docs/MPI.md section 3.4 has the design and the reason the bits cannot change. Counted with `CPPWRF_HALO_STATS=1` on
+[MPI.md](MPI.md) section 3.4 has the design and the reason the bits cannot change. Counted with `CPPWRF_HALO_STATS=1` on
 P4 (KF, WSM6, YSU, Noah, RRTMG; n_sound 4) in 2 x 2 ranks: 74 exchanges per time step (2082 in 30 steps and the
 start, 81 in the start and the first 3 steps; the architecture review's count for a similar configuration was 69),
 34 distinct plans for the whole run, three messages per exchange and rank. Each exchange waited for the whole device
@@ -1307,7 +1330,7 @@ launches each way); they are one launch each way.
 Workstation (RTX 2060 6 GB, 12 threads; MPICH 5.0.2 over shared memory, not GPU-aware: the pinned path), CUDA FP64,
 P4 30 steps (119 x 89 x 44), history off, stepping seconds of the log, two runs each, base = a63ed9f:
 
-| Layout | base | HALO1 | change |
+| Layout | base | planned exchanges | change |
 |---|---|---|---|
 | one process | 7.95 / 7.72 | 7.86 / 7.84 | none |
 | 2 MPI ranks on the GPU (1 x 2) | 11.01 / 10.78 | 9.67 / 9.70 | -11 % |
@@ -1319,12 +1342,12 @@ nothing here: 1 x 2 9.70 s with graphs, 9.73 / 9.48 s with `CPPWRF_GRAPHS=0`; 2 
 with). The segments between exchanges and fatal checks hold about 10 launches (2245 graph launches in 30 steps of
 one rank) and the RTX 2060 runs this domain's kernels long enough for their launches to hide; graphs should matter
 on small patches of a fast GPU, which has not been measured. Several ranks on one GPU are not the target layout (two
-GPUs: Kaggle, docs/MPI.md section 6; the G4 proof): the timing of one rank per GPU, with and without a GPU-aware MPI,
+GPUs: Kaggle, [MPI.md](MPI.md) section 6; the G4 proof): the timing of one rank per GPU, with and without a GPU-aware MPI,
 is still to be done.
 
-## Halo exchanges overlapped with the acoustic steps; fewer exchanges (OVL1; measured on the workstation only)
+## Overlapping halo exchanges with acoustic steps
 
-docs/MPI.md section 3.4 (OVL1) has the design and why the values cannot change. Workstation: RTX 2060 6 GB (sm_75),
+[MPI.md](MPI.md) section 3.4 (overlapped exchanges) has the design and why the values cannot change. Workstation: RTX 2060 6 GB (sm_75),
 12 threads, MPICH 5.0.2 over shared memory (not GPU-aware: the pinned path), CUDA FP64, P8 (119 x 89 x 44, GF
 cumulus, YSU, Noah; n_sound 4), 30 steps, history off; stepping seconds of the log. Base = 7ad6e87 with the timers of
 `CPPWRF_HALO_STATS` only.
@@ -1354,9 +1377,9 @@ cumulus, YSU, Noah; n_sound 4), 30 steps, history off; stepping seconds of the l
 
 **Change**: fills merged in `SmallStep::run_stage` (16 fewer exchanges per step: 1493 instead of 1957 in 30 steps,
 547 instead of 569 MiB sent per rank at 1 x 2) and the fill before each advance_uv (7 per step) overlapped with
-advance_uv's interior points (docs/MPI.md 3.4). Stepping seconds, base and OVL1 alternated:
+advance_uv's interior points ([MPI.md](MPI.md) 3.4). Stepping seconds, base and overlapped exchanges alternated:
 
-| Layout | base | OVL1 | change |
+| Layout | base | overlapped exchanges | change |
 |---|---|---|---|
 | MPI 1 x 2 | 3.317, 3.268 | 3.180, 3.206 (`CPPWRF_HALO_OVERLAP=0`: 3.203) | -2.6 % |
 | MPI 2 x 2 | 4.329, 4.340 | 4.268, 4.262 | -1.6 % |
@@ -1385,10 +1408,10 @@ device-buffer path; CPU FP64 one process, MPI 1 x 2, 2 x 2, tiles 2 x 2. em_quar
 exchanges inside the finished fill) CUDA MPI 2 x 2 and CPU one process, em_squall2d_x (2-D) CUDA MPI 3 x 1: identical
 to the base one-process run. CPU tiles 2 x 2 of em_quarter_ss with `CPPWRF_TILE_CHECK=1` passes (the check now wraps
 a fill of more than 8 fields per launch's 8 fields, as the run with one patch fills them). ctest (CPU FP64 with MPI):
-37 passed, 9 skipped for data not on the workstation. A planted bug (the interior box one point wider, w = 0, so
+37 passed, 9 skipped for data not on the local test host. A planted bug (the interior box one point wider, w = 0, so
 advance_uv's patch-edge points read the halo before the fill) changes the CPU MPI 2 x 2 files.
 
-## FP64-only optimizations in the CUDA FP32 identity build (PERF15; measured on the workstation only)
+## FP64 optimizations applied to the CUDA FP32 identity build
 
 Four optimizations were gated on `CPPWRF_DOUBLE` because the fast CUDA FP32 build contracts multiply-adds
 (`--fmad=true`) depending on the code around them. The CUDA FP32 identity build compiles with `--fmad=false` and IEEE
@@ -1396,11 +1419,11 @@ division and sqrt, so there every operation is rounded on its own. Three of them
 `CPPWRF_SPLIT_PATHS` (core/precision.hpp, which backend.hpp now includes): the FP64 builds (CPU, CUDA, HIP, as before)
 and the CUDA FP32 identity build.
 
-- WSM6 in column stages (`wsm6_stages`, P01b): the values carried between the stages are stored as `real`, the type
+- WSM6 in column stages (`wsm6_stages`, staged column physics): the values carried between the stages are stored as `real`, the type
   `Wsm6Kernel` keeps them in, and the stages read no double locals of it.
-- Launch fusion (`kFuseMulAdd`: `LaunchBatch`, `parallel_fused`, F04): a part of a batched kernel computes each point
+- Launch fusion (`kFuseMulAdd`: `LaunchBatch`, `parallel_fused`): a part of a batched kernel computes each point
   with its own kernel's operator() on the same operands.
-- Kain-Fritsch, MYJ, QNSE and its EDKF column arrays in the column work buffer (PERF2): the same stored values and
+- Kain-Fritsch, MYJ, QNSE and its EDKF column arrays in the column work buffer (column work-buffer change): the same stored values and
   arithmetic.
 
 The CPU FP32 build, the fast CUDA FP32 build and both HIP FP32 builds (identity and fast) keep the forms they had:
@@ -1424,12 +1447,12 @@ without history output, stepping time in s, two interleaved runs each (a b b a):
 14800 -> 3296 bytes, 2125 -> 1993 MiB, QNSE 24.3 -> 24.6 ms. P9: MYJ 25.9 -> 26.3 ms (no gain from the buffer on
 this GPU), stack 9824 -> 1232 bytes, 923 -> 779 MiB, launches 3304 -> 2774.
 
-Not done: the advection face fluxes computed once per face (large_step.cpp, scalars.cpp, P01) in the FP32 identity
+Not done: the advection face fluxes computed once per face (large_step.cpp, scalars.cpp, the single-GPU kernel changes) in the FP32 identity
 build. Byte-identical too, but slower on this GPU: P4 3.033 / 3.026 s, P9 0.602 / 0.603 s, P1 0.596 / 0.597 s with
 it (on top of the three above); `KUpdateT` 20.3 -> 8.1 ms but `KFaceXT/YT/ZT` add 11.9 ms per 10 steps of P4 (FP32
 arithmetic is cheap next to the scratch traffic). It stays FP64-only.
 
-Proof on the workstation, final commit against base 7fac5bf:
+Proof on the local test host, final commit against base 7fac5bf:
 
 - CUDA FP32 identity, byte for byte (every native snapshot of every domain, every variable of the wrfout files), 3
   steps: P4; P4 with dt = 180 s (two WSM6 loops per step); P4 with moist / scalar_adv_opt 2 (monotonic), 3 (WENO) and

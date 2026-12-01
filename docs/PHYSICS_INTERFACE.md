@@ -37,4 +37,4 @@ These run in RK stage 1 through `dyn::ColumnPhysics` (`part1` = first_rk_step_pa
 first_rk_step_part2, `after_rk` = phy_prep_part2), implemented by `phys::driver::PhysicsSuite`. As in
 WRF they produce uncoupled tendencies (RTHBLTEN, RUCUTEN, RTHRATEN, ...), which calculate_phy_tend
 multiplies by the column mass and update_phy_ten adds to `Tendencies::*_tendf` and `q_tendf`; those are
-held fixed for RK stages 2 and 3. The full call map is in docs/PHYSICS_SUITE.md.
+held fixed for RK stages 2 and 3. The full call map is in [PHYSICS_SUITE.md](PHYSICS_SUITE.md).

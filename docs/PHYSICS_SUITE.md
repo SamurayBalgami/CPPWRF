@@ -5,7 +5,7 @@ how each part is verified. Sections 1-5 cover the column-physics driver (surface
 PBL); sections 6-13 add microphysics, cumulus and radiation; section 14 covers Noah-MP v5.1.2
 (`sf_surface_physics = 4`); section 15 lists the WRF behaviours that
 had to be reproduced for bit-identical results. Case names (P1-P8, NMP1) refer to the reference runs listed
-in docs/STATUS.md.
+in [STATUS.md](STATUS.md).
 
 ## 0. The P1 driver (sfclayrev + Noah + YSU)
 
@@ -118,7 +118,7 @@ compiles (`-DCPPWRF_DOUBLE=OFF`).
 
 **Not ported** (the constructor rejects these options):
 seaice_thickness_opt / seaice_snowdepth_opt = 1 (need ICEDEPTH/SNOWSI), the urban models other than the single-layer
-UCM with Noah (sf_urban_physics 2 / 3; the full list of options without a port: docs/USER_GUIDE.md, "Rejected Options and Why").
+UCM with Noah (sf_urban_physics 2 / 3; the full list of options without a port: [USER_GUIDE.md](USER_GUIDE.md), "Rejected Options and Why").
 phy_init is not part of the suite: the caller fills the initial surface state (what wrfinput
 and `phy_init` provide; the test takes it from WRF after `start_domain`).
 
@@ -210,15 +210,15 @@ WRF's t_1 itself and sets `wrf_t1_lag = false`.
 
 Acceptance against WRF v4.8.0 real*8, run P1_r8 (`configs/real_p1_r8.ini`, tests/verify/wrf_suite.py):
 CPU FP64 and CUDA FP64 are bit-identical to WRF for 1 h (every compared field, including the surface state; the
-CUDA FP64 build computes glibc's elementary functions on the device without FMA contraction, docs/STATUS.md).
+CUDA FP64 build computes glibc's elementary functions on the device without FMA contraction, [STATUS.md](STATUS.md)).
 CUDA FP32 against single-precision WRF: U 1.9e-4, THM 7.5e-7.
 
 ## 6. Microphysics with the column physics (P5 = P1 + WSM6 + diff_opt 1, km_opt 4)
 
 Reference: the WRF v4.8.0 real*8 run P5_r8 (the P4 inputs with ra_lw/ra_sw/cu_physics = 0; history
 every step; `configs/real_p5_r8.ini`). CPU FP64 is bit-identical to WRF for 1 h, including all water
-species. WSM6 amplifies roundoff strongly once ice is present (ice processes near saturation
-thresholds), so the CUDA builds differ from WRF by more than in the dry case. The column replay
+species. Current CUDA FP64 checks also match the verified P5 reference (WRF v4.8.0 `-r8`, gfortran 14.2,
+glibc 2.41, one process). The column replay
 (tests/phys/mp_wsm6) runs CPPWRF's WSM6 inputs through WRF's compiled mp_wsm6: identical output.
 
 ## 7. Kain-Fritsch cumulus (P2, `cu_physics = 1`)
@@ -363,7 +363,7 @@ now bit-identical on the GPU). The batch path also runs on the CPU
 (tests/phys/ra_rrtmg_{lw,sw}/batch_check.cpp: bit-identical, but 2.4x slower than the column path
 there because of the column-fastest layout).
 
-Speed (RTX 2060 mobile, FP64, 119 x 89 x 44, one call for all 10591 columns): LW 0.17 s
+Speed (RTX 2060, FP64, 119 x 89 x 44, one call for all 10591 columns): LW 0.17 s
 (band 40 %, layer 33 %, prep 25 %), SW 0.37 s in daytime (g-point 83 %); the host path took
 3.4 s (LW) single-threaded. Model, radt = 1 (radiation every step): P3 CUDA FP64 3200 ->
 510 ns/cell/step, P4 1 h 3234 -> 650 ns/cell/step.
@@ -466,7 +466,7 @@ Exactness details in `src/phys/cu_gfl/`:
   iteration), evaluating `(((x**(a - 1.) * b) / beta) * (1. - x)**(b - 1.))`; it can differ from scalar
   `pow` or left-to-right multiplication in the last bit. The CPU path calls the same `libmvec` function
   (`cppwrf_core` links `libmvec`) and matches Fortran's evaluation order (`rates_up_pdf` `smooth_Heaviside`
-  and `irainevap`'s `edt * evfact * (sig_init * sig_init)`); the GPU uses its own `pow`.
+  and `irainevap`'s `edt * evfact * (sig_init * sig_init)`). CUDA FP64 with glibc math enabled uses the device port of the corresponding math functions.
 - **Column-local inversion layers.** Unlike WRF 4.6.1 GF, `get_inversion_layers` in GFL v4.8.0
   initialises `sec_deriv(:) = 0.` at entry, starts at `ilev = max(4, kstart(i)+1)`, and resets
   `sec_deriv(:) = 1.e9` inside the column loop, so there is no row-carried state or uninitialised read
@@ -508,13 +508,12 @@ for one column, statement by statement across CPU and CUDA (`CPPWRF_HD`):
   diagnostics). Sea-ice columns (`XICE >= xice_threshold`) run `KSeaiceNoah` (`SFLX_SEAICE`) as in WRF's
   `surface_driver`.
 
-**Supported options (WRF v4.8.0 defaults):**
+**WRF v4.8.0 defaults:**
 `dveg = 4`, `opt_crs = 1`, `opt_btr = 1`, `opt_runsrf = 3`, `opt_runsub = 3`, `opt_sfc = 1`,
 `opt_frz = 1`, `opt_inf = 1`, `opt_rad = 3`, `opt_alb = 2`, `opt_snf = 1`, `opt_tbot = 2`,
 `opt_stc = 1`, `opt_gla = 1`, `opt_rsf = 1`, `opt_soil = 1`, `opt_pedo = 1`, `opt_crop = 0`,
 `opt_irr = 0`, `opt_irrm = 0`, `opt_infdv = 1`, `opt_tdrn = 0`, `opt_tksno = 1`, `opt_compact = 1`,
-`opt_scf = 1`, `opt_wetland = 1`, `sf_urban_physics = 0`, `num_soil_layers = 4`. Any other option throws
-`std::runtime_error` in `validate_noahmp_options`.
+`opt_scf = 1`, `opt_wetland = 1`, `sf_urban_physics = 0`, `num_soil_layers = 4`. See the [Noah-MP option table](MIGRATING_FROM_WRF.md#noah-mp-options-sf_surface_physics--4) for supported values and restrictions.
 
 **WRF behaviours reproduced for bit identity:**
 - `CalcDeclin` evaluates `Declin = 0.409 * cos(2*pi * (JulianDay - 173) / DaysPerYear)` with `double`

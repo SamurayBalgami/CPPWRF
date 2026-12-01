@@ -150,7 +150,7 @@ resumes across versions from WRF's wrfrst files.
   Zen 3, Zen 4 and Zen 5 (`src/core/libmvec_tables_amd.hpp`, `tools/libmvec_tables.py --amd`). The unit tests check
   the vendor's libmvec hashes. `P4`, `NMP1`, and `MYNN` matched plain WRF on AMD EPYC Zen 3/5 in CPU FP64.
   `tools/rcpps_fingerprint.cpp` checked the tables against CPU hardware fingerprints. The GPU implementation is
-  built in and remains untested (`tools/libmvec_proof_cuda.cu` has yet to run).
+  built in. The NVIDIA device table check is recorded in [1.6.2 verification](docs/RELEASE_NOTES.md#162-verification).
 - nwp_diagnostics = 1 (WRF's module_diag_nwp.F diagnostic_output_nwp and cal_helicity): WSPD10MAX, UP_HELI_MAX,
   W_UP_MAX, W_DN_MAX, W_MEAN, GRPL_MAX, REFD_MAX, HAIL_MAXK1 and HAIL_MAX2D in the history (and UH in the restart),
   the maxima over the namelist history_interval; check_a_mundo's do_radar_ref = 1, the reflectivity every step at the
@@ -172,7 +172,9 @@ resumes across versions from WRF's wrfrst files.
   New Tiedtke's fmin_x86 / fmax_x86 and the local min / max helpers of the dycore, the nest interpolation and
   observation nudging select in PTX (setp + selp) on the device; the host's code is unchanged
   (tests/unit/test_device_minmax.cpp).
-- Known issue: on `sm_89` and `sm_120`, `ptxas` turns an FP32 min/max against a constant zero into an instruction that returns the canonical NaN, so a NaN passing through it loses its payload and sign (x86 keeps them). Finite values, signed zeros and subnormals are not affected. The fix is planned for 1.6.2.
+- Known issue in v1.6.1: on `sm_89` and `sm_120`, `ptxas` could fold an FP32 min/max against zero into an instruction
+  that returned a canonical NaN. Version 1.6.2 preserves the selected NaN's sign and payload in the selection helpers
+  for both variable and constant operands.
 - FP32 nests whose time step is not a whole number (d01 20 s, ratio 3: 20 / 3 s): solve_em's dt_rk and dts and
   bdy_interp's rdt are computed from the REAL time step, as WRF real*4 does (the double quotient rounded 1 ulp off and
   every field of both domains differed from the first nest step). A nest of a nest whose real*4 time step differs
@@ -294,7 +296,7 @@ resumes across versions from WRF's wrfrst files.
   session (kaggle_perf.sh).
 
 ### Changed
-- PERF15 (docs/PERF.md): the split / batched forms (WSM6 in column stages, launch fusion, the Kain-Fritsch, MYJ and
+- The split / batched forms (WSM6 in column stages, launch fusion, the Kain-Fritsch, MYJ and
   QNSE column work buffer) only in the FP64 builds and the CUDA FP32 identity build (`CPPWRF_SPLIT_PATHS`); the CUDA
   FP32 identity build now uses all three, with byte-identical output files.
 
@@ -366,7 +368,7 @@ resumes across versions from WRF's wrfrst files.
   prints each worker's exchanges; `CPPWRF_TILE_DEVICE_BUFFERS=1` runs tiles over the device-buffer path (a check).
   tools/kaggle/kaggle_mpi.sh: layouts `L@on` / `L@off` force the transport, env.txt names whether Open MPI was built
   with CUDA.
-- Acoustic steps of a decomposed run (docs/MPI.md section 3.4, docs/PERF.md OVL1): the halo fills of a Runge-Kutta
+- Acoustic steps of a decomposed run (docs/MPI.md section 3.4): the halo fills of a Runge-Kutta
   stage are merged where no launch between two of them reads the first one's halo or writes its fields (the start of
   the stage: three fills as one after calc_p_rho, without u_2 / v_2, whose halos the fill after advance_uv refreshes
   before any reader; each small step's mu_2 / mudf / muts with ph_2 / p / al; the last small step's with the stage's
@@ -466,7 +468,7 @@ resumes across versions from WRF's wrfrst files.
   and D0 restart chains are compared with WRF's runs of their configurations at tolerance 0 (were self-consistency
   checks). tools/gcp/suite_status.sh fails on any FAIL, SKIP or ERROR and reconciles the results with the cases
   requested. Mutation tests of the comparator and the harness: tests/verify/test_exact_mutations.py,
-  test_harness_mutations.py, test_cdx9_mutations.py.
+  test_harness_mutations.py, test_audit_mutations.py.
 - Suite: N3T, three domains (d03 at 1.67 km inside d02 inside d01, two-way feedback, smooth_option 2, P4 physics),
   against WRF real*8 at tolerance 0 on every domain, CPU and CUDA FP64. straka_wrf / straka_wrf_cuda (an RMS check
   against WRF real*4) leave the suite; WRF's em_grav2d_x real*8 run is ideal_grav2d_x_fp64_cpu / _cuda at tolerance 0.
@@ -477,7 +479,7 @@ resumes across versions from WRF's wrfrst files.
   graphs; a step segment's graph is launched before the wait for the previous one; host uploads through a reusable
   per-thread buffer.
 - GPU RRTMG SW (results unchanged): the SW prep's inatm_sw / setcoef_sw and taumol_sw run per (column, layer)
-  (`KSwSetcoef`, `KSwLayer`), the layer of each band's solar source per column (`KSwSolfr`); docs/PERF.md PERF14.
+  (`KSwSetcoef`, `KSwLayer`), the layer of each band's solar source per column (`KSwSolfr`); the daytime shortwave measurements in docs/PERF.md.
 - sfclayrev / YSU: `phys.shalwater_z0`, `phys.scm_force_flux != 0` and a nonzero U_FRAME / V_FRAME in wrfinput are
   refused (not ported; were ignored). The two options are checked with the model's options whichever schemes the
   run has, and the error names the value given; the translator names WRF's group (`&physics.shalwater_z0`,
@@ -516,7 +518,7 @@ resumes across versions from WRF's wrfrst files.
 - The GPU FP32 builds are WRF real*4's arithmetic by default: CPPWRF_CUDA_FP32_IDENTITY (and CPPWRF_HIP_FP32_IDENTITY)
   default to ON, so `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=OFF` builds the FP32 identity build, bit-identical to the
   CPU FP32 build and to stock WRF real*4 on the configurations of docs/FP32_IDENTITY.md. The fast FP32 build (FMA
-  contraction, CUDA's math library; 2 to 17 % faster in the paper benchmark) is `-DCPPWRF_CUDA_FP32_IDENTITY=OFF`.
+  contraction, CUDA's math library; identity takes 2.1 to 18.0 % longer in steady stepping than fast mode in the v1.3.0 paper benchmark (`9f9bb77`, Colab G4 RTX PRO 6000 Blackwell, history off)) is `-DCPPWRF_CUDA_FP32_IDENTITY=OFF`.
   The options have no effect on FP64 and CPU builds. The suite, benchmark, tiles and MPI tools that compare the fast
   build name it explicitly.
 - Translator: aligned WRF namelist validation and automatic resets with WRF v4.8.0 (`share/module_check_a_mundo.F`,
@@ -924,7 +926,7 @@ Kain-Fritsch), PBL and surface layers (QNSE with EDKF, BouLac), the RUC land sur
 canopy model, skin SST and deep soil temperature update, monotonic and WENO advection, Noah-MP option values and
 terrain options, all verified against WRF v4.8.0 real*8 at tolerance 0 in CPU FP64 and CUDA FP64. Domain
 decomposition with tiles and MPI ranks; drop-in `cppwrf-wrf` / `cppwrf-realexe` / `cppwrf-check`; packaging, the
-Python package and user tools. The fixes of an independent code review (dropped namelist options, GPU paths,
+Python package and user tools. The fixes of a code audit against WRF v4.8.0 (dropped namelist options, GPU paths,
 decomposed runs, restart state, `cppwrf_real` inputs, namelist checks, nests); FP32 builds follow WRF real*4's
 single-precision arithmetic more closely; RRTMG computes in single precision in CUDA FP32 builds. Verified FP64
 results are unchanged. Release checks: full CPU CI on 78e46c2 (suite PASS 342, WRF output files 42, ideal files 14,
@@ -1188,7 +1190,7 @@ tolerance 0, CUDA FP32 suite 44 runs within their measured tolerances, ctest 35/
   error, as the model stops there. wrfout / wrfrst global attributes as WRF writes them (d01's PARENT_ID /
   PARENT_GRID_RATIO, MMINLU, WRF_ALARM_SECS_TIL_NEXT_RING_55 by whole clock seconds, the Noah-MP OPT_* of INI runs)
   and the stream contents of `iofields` files and auxiliary streams; WRF references for these namelists (files test
-  cases g9f*, suite cases G9F2 and G9F6C).
+  the output metadata and iofields regression cases).
 - Nests: the parent's phy_init runs again after the feedback at its first step, as start_em does (landuse_init,
   TSK_SAVE, XICEM, SNOALB from the fed-back land use; suite case N3F1); the parent's and the nest's scalars are paired
   by name in med_nest_force / med_nest_feedback (tke and MYNN's qke_adv with per-domain `km_opt`; suite case N3M);
@@ -1247,7 +1249,7 @@ tolerance 0, CUDA FP32 suite 44 runs within their measured tolerances, ctest 35/
   non-finite check. All verified tier.
 - Verification coverage (docs/STATUS.md): the audit's order check (serial reversed and i-outer launch order against
   the OpenMP run) and the pattern-initialised, bounds-checked build on the configurations whose inputs were not on
-  the workstation, and an NVIDIA compute-sanitizer pass (memcheck, racecheck, initcheck, synccheck; FP64 and FP32)
+  a local Linux host, and an NVIDIA compute-sanitizer pass (memcheck, racecheck, initcheck, synccheck; FP64 and FP32)
   over P4, MYNN, Thompson, Morrison, RRTMG, the two-way nest, a 2x2 tiled run and an ideal case.
 
 ### Tools and documentation

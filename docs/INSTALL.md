@@ -6,44 +6,51 @@ continues with a real forecast. The Turkish version is [tr/KURULUM.md](tr/KURULU
 
 ## 1. Choose the builds
 
-One source tree gives up to four builds, called *flavours*. They can be installed side by side, and
+One source tree gives four installed flavours and five build configurations, counting fast CUDA FP32. They can be installed side by side, and
 `cppwrf-wrf --mode` picks one of them at run time.
 
 | Flavour | CMake flags | Use |
 |---|---|---|
-| `cpu-fp64` | `-DCPPWRF_ENABLE_CUDA=OFF -DCPPWRF_DOUBLE=ON` | Bit-identical to WRF v4.8.0 real*8. Runs on any x86-64 machine with OpenMP. |
-| `gpu-fp64` | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=ON` | Bit-identical to WRF real*8 and to `cpu-fp64`. Runs on one NVIDIA GPU, about 3 to 5 times faster than WRF real*8. |
-| `gpu-fp32` | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=OFF` | Bit-identical to `cpu-fp32` and to WRF v4.8.0 real*4 on the cases of docs/FP32_IDENTITY.md. Runs on one NVIDIA GPU. |
-| `gpu-fp32` (fast, opt-in) | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=OFF -DCPPWRF_CUDA_FP32_IDENTITY=OFF` | Fast FP32 mode (FMA, CUDA's math; 2 to 17 % faster in the paper benchmark). Accuracy like WRF real*4 against real*8 (docs/FP32_ACCURACY.md). Installs as `gpu-fp32`. |
-| `cpu-fp32` | `-DCPPWRF_ENABLE_CUDA=OFF -DCPPWRF_DOUBLE=OFF` | Bit-identical to WRF v4.8.0 real*4 on the cases of docs/FP32_IDENTITY.md. Runs on any x86-64 machine with OpenMP. |
+| `cpu-fp64` | `-DCPPWRF_ENABLE_CUDA=OFF -DCPPWRF_DOUBLE=ON` | FP64 on x86-64 or aarch64 with OpenMP. |
+| `gpu-fp64` | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=ON` | FP64 on NVIDIA GPUs. |
+| `gpu-fp32` | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=OFF` | Default CUDA FP32 identity mode. |
+| `gpu-fp32` (fast) | `-DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=OFF -DCPPWRF_CUDA_FP32_IDENTITY=OFF` | Opt-in fast FP32 with FMA and CUDA math. |
+| `cpu-fp32` | `-DCPPWRF_ENABLE_CUDA=OFF -DCPPWRF_DOUBLE=OFF` | FP32 on x86-64 or aarch64 with OpenMP. |
+
+See [STATUS.md](STATUS.md) and [FP32_IDENTITY.md](FP32_IDENTITY.md) for verified configurations and pinned WRF
+references. In the v1.3.0 paper benchmark (`9f9bb77`, RTX PRO 6000 Blackwell, history off), CUDA FP64 stepped
+2.83x to 5.50x as fast as stock GNU WRF v4.8.0 `-r8` on an EPYC 9B45 (48 hardware threads). In that benchmark,
+FP32 identity took 2.1 to 18.0 % longer in steady stepping than fast FP32 (identity time / fast time - 1).
 
 ## 2. Packages
 
 Debian 13 is the system the proofs of bit identity use (gcc 14.2, glibc 2.41). On it:
 
 ```bash
-sudo apt install build-essential g++-14 cmake libnetcdf-dev python3 python3-netcdf4 python3-numpy git
+sudo apt install build-essential gcc-14 g++-14 cmake libnetcdf-dev zlib1g-dev libhdf5-dev python3 python3-netcdf4 python3-numpy git
 ```
 
-Ubuntu 24.04 has the same packages (`g++-14` is in `universe`). Its CMake is 3.28, which is new enough: CPPWRF needs
-CMake 3.24 or later.
+Ubuntu 24.04 has the same packages (including GCC 14 in `universe`). To use GCC 14, pass
+`-DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14` at first configuration.
 
 What CPPWRF needs:
 
-- **A C++20 compiler.** The proofs use g++ 14.2. g++ 11 to 14 are known to work. CPPWRF's arithmetic must match
+- **A C compiler and a C++20 compiler.** The proofs use g++ 14.2. g++ 11 to 14 are known to work. CPPWRF's arithmetic must match
   gfortran's, so use GNU compilers; clang is not tested.
 - **CMake 3.24 or later**, and **OpenMP** (it comes with g++).
-- **NetCDF-C with its headers** (`libnetcdf-dev`). NetCDF-4/HDF5 support is needed for compressed output.
+- **NetCDF-C, zlib and HDF5 C development headers.** Parallel NetCDF-4 compression uses the HDF5 C headers.
 - **Python 3 with `numpy` and `netCDF4`** for the tools. The namelist translator itself needs only the standard
   library.
 - **For the GPU builds: the CUDA Toolkit 12.1 or later and an NVIDIA GPU of compute capability 7.0 (Volta) or
   later.** The batched launches pass up to 32 KB of kernel parameters, which older toolkits and GPUs (4 KB) reject.
-  - The whole CUDA build is known to compile with CUDA 12.4 and with CUDA 13.0.
-  - The proofs ran on sm_80 (A100), sm_89 (L4) and sm_120 (RTX PRO 6000 Blackwell).
+  - The whole CUDA build is known to compile with CUDA 12.4, 13.0 and 13.1.
+  - Verified CUDA configurations ran on sm_75 (Tesla T4), sm_80 (A100), sm_89 (L4) and sm_120 (RTX PRO 6000 Blackwell).
   - sm_120 needs CUDA 12.8 or later.
   - Install the toolkit from NVIDIA (<https://developer.nvidia.com/cuda-downloads>). nvcc must accept your host
     g++: CUDA 12.4 accepts g++ up to 13, and CUDA 12.8 and 13.x accept g++ 14. If your default g++ is newer than
-    nvcc accepts, pass `-DCMAKE_CUDA_HOST_COMPILER=g++-13`.
+    nvcc accepts, select an installed compatible compiler with `-DCMAKE_CUDA_HOST_COMPILER`.
+    Debian 13 ships GCC 14, supported starting with CUDA 12.8. The v1.6.0 CUDA 13.1 Noah FP64 failure on
+    sm_120 under WSL2 was worked around in v1.6.1. See [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
 ## 3. Build
 
@@ -61,7 +68,7 @@ cmake --build build-gpu-dp -j "$(nproc)"
 cmake -S . -B build-gpu -DCMAKE_BUILD_TYPE=Release -DCPPWRF_ENABLE_CUDA=ON -DCPPWRF_DOUBLE=OFF
 cmake --build build-gpu -j "$(nproc)"
 
-ctest --test-dir build-cpu -L unit --output-on-failure      # the unit tests (a few minutes)
+ctest --test-dir build-cpu -L unit --output-on-failure      # reference-dependent checks can skip
 ```
 
 A CUDA build compiles for a long time. On a machine with little memory, use fewer jobs (`-j 4`): nvcc takes a few
@@ -78,7 +85,7 @@ GB per job on the large physics sources.
 | `CPPWRF_PORTABLE_LIBMVEC` | `ON` | See "The glibc-math options" below. |
 | `CPPWRF_LIBMVEC_VENDOR` | `intel` | `intel` or `amd`: see "The glibc-math options" below. |
 | `CPPWRF_CUDA_GLIBC_MATH` | `ON` | See "The glibc-math options" below. |
-| `CPPWRF_CUDA_FP32_IDENTITY` | `ON` | CUDA FP32 only. `ON` (default): the CPU FP32 build's results on the GPU, bit for bit (WRF real*4's on the cases of docs/FP32_IDENTITY.md). `OFF`: the opt-in fast FP32 build (FMA contraction, CUDA's math; 2 to 17 % faster in the paper benchmark; docs/FP32_ACCURACY.md). Both install as `gpu-fp32`. |
+| `CPPWRF_CUDA_FP32_IDENTITY` | `ON` | CUDA FP32 only. `ON` (default): the CPU FP32 build's results on the GPU, bit for bit (WRF real*4's on the cases of [FP32_IDENTITY.md](FP32_IDENTITY.md)). `OFF`: the opt-in fast FP32 build (FMA contraction, CUDA's math; [FP32_ACCURACY.md](FP32_ACCURACY.md)). Both install as `gpu-fp32`. |
 | `CMAKE_INSTALL_PREFIX` | `/usr/local` | Where `cmake --install` puts the files. |
 
 ### The glibc-math options and why they exist
@@ -88,22 +95,21 @@ WRF's results depend on the exact rounding of its math functions. Three options 
 - **`CPPWRF_PORTABLE_LIBMVEC`.** gfortran calls glibc's vector math library, libmvec, in vectorised loops. libmvec's
   `log` and `log10` use an approximate reciprocal instruction whose last bit differs between Intel and AMD CPUs. The
   WRF references were made on Intel. `ON` computes these two functions as libmvec does on Intel, on every CPU, so
-  CPPWRF matches the references on AMD too. `OFF` uses the machine's own libmvec. It then matches a WRF built and
+  verified CPU cases can reproduce the Intel-based references on AMD CPUs. `OFF` uses the machine's own libmvec. It then matches a WRF built and
   run on the same machine, but not the Intel-made references.
 - **`CPPWRF_LIBMVEC_VENDOR`** (`intel` by default, or `amd`). This picks the vendor whose approximate-reciprocal
-  results the portable functions use. The choice applies on every CPU and on the GPU. `amd` matches plain WRF run on
-  an AMD CPU (Zen 3, Zen 4, Zen 5) with no preload. Intel and AMD CPUs of those generations have one table each.
+  results the portable functions use. The choice applies on the CPU and GPU. AMD Zen 3, Zen 4 and Zen 5 share one table.
+  The tested Intel generations (Comet Lake, Emerald Rapids and Granite Rapids) share another.
+  See [AMD libmvec mode](STATUS.md) for CPU case results. NVIDIA CUDA table checks cover both modes. HIP is compile-only
+  and whole-model CUDA FP64 with AMD tables remains unverified.
   Older generations were not tested. With `CPPWRF_PORTABLE_LIBMVEC=OFF` only the CPU's double `log` / `log10` follow the
   running CPU instead; the FP32 `powf`, the GPU and `ctest -L diff` keep the vendor's tables, so use OFF only on a
   CPU of the chosen vendor (CMake warns).
 - **`CPPWRF_CUDA_GLIBC_MATH`** (CUDA FP64 builds only). `ON` runs ports of glibc's `exp`, `log`, `pow` and the other
-  math functions on the GPU instead of CUDA's math library. That is what makes `gpu-fp64` bit-identical to WRF.
-  With the rest of the FP64 bit-identity changes it moved the FP64 stepping time by -4 to +7 % (docs/STATUS.md);
-  `OFF` alone was not timed. `OFF` uses CUDA's math library, which agrees with WRF to roundoff only.
+  math functions on the GPU instead of CUDA's math library. The exact tests use this setting. See [STATUS.md](STATUS.md) for reference results. `OFF` uses CUDA's math library, which agrees with WRF to roundoff only.
 - **`CPPWRF_CUDA_FP32_IDENTITY`** (CUDA FP32 builds only; needs `CPPWRF_CUDA_GLIBC_MATH=ON`). `ON` (default) turns
   FMA contraction off in every kernel and runs glibc 2.41's float functions on the GPU, so `gpu-fp32` gives the same
-  bits as `cpu-fp32`. `OFF` is the opt-in fast mode (FMA contraction, CUDA's math library; 2 to 17 % faster in the
-  paper benchmark; docs/FP32_ACCURACY.md).
+  bits as `cpu-fp32`. `OFF` is the opt-in fast mode (FMA contraction, CUDA's math library; [FP32_ACCURACY.md](FP32_ACCURACY.md)).
 
 The FP32 builds do not call the host's libm for float functions: the executables carry glibc 2.41's (each proven
 equal on every input), so `cpu-fp32` gives WRF real*4's bits with other glibc versions too (proven with binaries built on Ubuntu 24.04,
@@ -113,7 +119,7 @@ The CMake files also refuse flags that change results: `-ffast-math`, `-Ofast`, 
 (`-mfpmath=387`, `-m32`, `-fexcess-precision=fast`; the builds are SSE2 x86-64 or aarch64), and on the GPU
 `--use_fast_math`, `-ftz=true`, `-prec-div=false`, `-prec-sqrt=false` and, in the FP64 and FP32 identity builds,
 `--fmad=true`; in the flags of every configuration the build can compile (`CMAKE_<LANG>_FLAGS_<CONFIG>` included). They
-set `-ffp-contract=off` and nvcc's `--fmad=false` (FP64 and default FP32) themselves. docs/USER_GUIDE.md ("Required Flags and Determinism") explains each
+set `-ffp-contract=off` and nvcc's `--fmad=false` (FP64 and default FP32) themselves. [USER_GUIDE.md](USER_GUIDE.md) ("Required Flags and Determinism") explains each
 one.
 
 ## 4. Install
@@ -129,7 +135,7 @@ The layout is:
 |---|---|
 | `bin/cppwrf-<flavour>` | The model of each installed flavour. `bin/cppwrf` links to the last one installed. |
 | `bin/cppwrf_real` | real.exe |
-| `bin/cppwrf-run`, `bin/cppwrf-wrf`, `bin/cppwrf-realexe`, `bin/cppwrf-check`, `bin/cppwrf-compare`, `bin/cppwrf-bench`, `bin/cppwrf-fit` | The user tools |
+| `bin/cppwrf-run`, `bin/cppwrf-wrf`, `bin/cppwrf-realexe`, `bin/cppwrf-check`, `bin/cppwrf-compare`, `bin/cppwrf-bench`, `bin/cppwrf-fit`, `bin/cppwrf-post`, `bin/cppwrf-verify-obs` | The user tools |
 | `share/cppwrf/data` | The RRTMG tables and the WRF I/O schema that the binaries read |
 | `share/cppwrf/tools`, `share/cppwrf/python`, `share/cppwrf/verify` | The namelist translator, the `cppwrf` Python package, the comparison code |
 | `share/cppwrf/configs`, `share/cppwrf/examples` | Example configurations, the quick start and the self-test |
@@ -139,11 +145,13 @@ The installed binaries find their data from their own location (`bin/../share/cp
 be deleted. `CPPWRF_DATA_DIR` overrides the location. A build tree that is not installed reads `data/` from the
 source tree it was built from.
 
-The Python package can also be installed with pip (`pip install ./python`, see docs/PYTHON.md). Without pip, set
+The Python package can also be installed with pip (`pip install ./python`, see [PYTHON.md](PYTHON.md)). Without pip, set
 `PYTHONPATH=$HOME/cppwrf/share/cppwrf/python`.
 
-WRF's physics tables (`LANDUSE.TBL`, `VEGPARM.TBL`, `RRTM_DATA`, ...) are not part of CPPWRF. They come from the
-`run/` directory of WRF v4.8.0's source. WRF itself does not need to be built.
+For native real-data runs, copy or link the physics tables (`LANDUSE.TBL`, `VEGPARM.TBL`, `RRTM_DATA`, ...) from
+the `run/` directory of WRF v4.8.0 into your case directory. In an unbuilt source tree, copy or link Noah-MP
+parameters such as `NoahmpTable.TBL` from `phys/noahmp/parameters/` into the case directory when needed.
+The Docker images bundle the tables, and the one-command quick start stages them for its forecast.
 
 ## 5. Check the installation
 
@@ -160,16 +168,16 @@ selftest cpu-fp64: 1c771835584e049d54934c255fb2a6db152c615e3601bb6d52d25682fce9b
 PASS: identical to the reference values (expected_fp64.txt)
 ```
 
-`gpu-fp64` must print the same hash, because it is bit-identical to `cpu-fp64`. `gpu-fp32` has no reference hash.
+The `gpu-fp64` self-test uses the same reference hash. `gpu-fp32` has no reference hash.
 The test checks that its run succeeds with finite values. The hash covers the values only, not the bytes of the
 NetCDF file, so it does not depend on the NetCDF or HDF5 version.
 
-`cppwrf-bench` (docs/QUICKSTART.md) then measures the speed of this machine.
+`cppwrf-bench` ([TOOLS.md](TOOLS.md)) then measures the speed of this machine.
 
 ## 6. Release tarballs
 
-A release has one tarball per flavour, for example `cppwrf-1.6.0-cpu-fp64-linux-x86_64.tar.gz` and
-`cppwrf-1.6.0-gpu-fp32-sm80-86-89-90-120-linux-x86_64.tar.gz`. Unpack one anywhere and use its `bin/`; it has the
+A release has one tarball per flavour, for example `cppwrf-1.6.2-cpu-fp64-linux-x86_64.tar.gz` and
+`cppwrf-1.6.2-gpu-fp32-sm80-86-89-90-120-linux-x86_64.tar.gz`. Unpack one anywhere and use its `bin/`; it has the
 layout of section 4. The binaries are built portably (`CPPWRF_NATIVE=OFF`) on Debian 13 and need:
 
 - **glibc 2.38 or later** and the **libstdc++ of GCC 13.2 or later** (`GLIBCXX_3.4.32`). Debian 13 and Ubuntu 24.04
@@ -189,12 +197,16 @@ builds every flavour from the release tag, with checksums.
 ## 7. Containers
 
 For the prebuilt images and the bundled forecast, see [Docker quick start](QUICKSTART.md#docker-one-command).
-To build the images locally, use the recipes in `packaging/`:
+Local Docker builds download WRF 4.8.0 and WPS 4.6.0 and build WPS. They target `linux/amd64`
+(use `--platform linux/amd64` on ARM hosts). The CUDA build can take about two hours on a hosted runner.
+The Apptainer recipes install the model and tools. Supply WRF tables and WPS separately.
+
+To build locally, use the recipes in `packaging/`.
 
 ```bash
 docker build -f packaging/docker/Dockerfile.cpu -t cppwrf:cpu .        # Debian 13: cpu-fp64, cpu-fp32
 docker build -f packaging/docker/Dockerfile.cuda -t cppwrf:cuda .      # CUDA 13.0 on Ubuntu 24.04: gpu-fp32, gpu-fp64, cpu-fp64
-docker run --rm --gpus all -v "$PWD/case:/work" cppwrf:cuda                 # cppwrf-run: met_em or wrfinput -> wrfout
+docker run --rm --gpus all -u "$(id -u):$(id -g)" -v "$PWD/case:/work" cppwrf:cuda                 # cppwrf-run: met_em or wrfinput -> wrfout
 
 apptainer build cppwrf-cuda.sif packaging/apptainer/cppwrf-cuda.def
 cd case && apptainer run --nv ../cppwrf-cuda.sif --mode gpu-fp64
@@ -209,22 +221,22 @@ cd case && apptainer run --nv ../cppwrf-cuda.sif --mode gpu-fp64
 - The Dockerfiles pin the base images by tag and digest. Registry builds record the CPPWRF source revision in the
   image labels.
 
-A Spack recipe is in `packaging/spack` (`spack repo add packaging/spack; spack install cppwrf +cuda cuda_arch=89`).
+An untested Spack recipe is in `packaging/spack`. After `spack repo add packaging/spack`, run `spack install cppwrf +cuda cuda_arch=89 precision=single` for CUDA FP32 identity.
 
 ## 8. Troubleshooting
 
 | Symptom | Cause and fix |
 |---|---|
-| `Could NOT find netCDF` or `netcdf.h: No such file` | The NetCDF headers are missing: `apt install libnetcdf-dev`. For a NetCDF in another prefix, pass `-DCMAKE_PREFIX_PATH=/that/prefix`. |
+| `cppwrf_real` is missing or a real-data run reports that it requires NetCDF | CMake configured without NetCDF support. Install `libnetcdf-dev` and reconfigure. For a NetCDF in another prefix, pass `-DCMAKE_PREFIX_PATH=/that/prefix`. |
 | `CMAKE_CXX_FLAGS: '-ffast-math' changes the floating-point results` | Remove the flag (also check `CXXFLAGS` in the environment). CPPWRF refuses flags that change results. |
 | `nvcc fatal: Unsupported gpu architecture 'compute_120'` | Your CUDA is older than 12.8: drop 120 from `CMAKE_CUDA_ARCHITECTURES`. |
 | `unsupported GNU version! gcc versions later than 13 are not supported` | nvcc does not accept the default g++: pass `-DCMAKE_CUDA_HOST_COMPILER=g++-13` (or install a newer CUDA). |
 | `CMAKE_CUDA_ARCHITECTURES ... native ... no GPU detected` | You are building on a machine without a GPU: list the architectures, e.g. `-DCMAKE_CUDA_ARCHITECTURES=89`. |
 | nvcc killed, or `virtual memory exhausted` | Fewer parallel jobs: `cmake --build build-gpu -j 2`. |
 | `error while loading shared libraries: libnetcdf.so.22` | A release tarball on a system with another NetCDF: build from source, or use a container. |
-| `error while loading shared libraries: libcudart.so.12` | Install the CUDA runtime (`cuda-cudart-12-x`) or add the toolkit's `lib64` to `LD_LIBRARY_PATH`. |
+| `error while loading shared libraries: libcudart.so.12` or `.13` | Install the runtime for the build's CUDA major version or add the toolkit's `lib64` to `LD_LIBRARY_PATH`. |
 | `CUDA driver version is insufficient for CUDA runtime version` | Update the NVIDIA driver, or use a build made with an older CUDA. |
 | `cannot open .../wrf_schema/wrf-4.8.0.tsv` | The binary cannot find its data. Run the installed binary from `bin/`, or set `CPPWRF_DATA_DIR` to `share/cppwrf/data` (or to the source tree's `data`). |
-| `radiation: cannot find rrtmg_lw_tables.bin` | The same: `CPPWRF_DATA_DIR`. |
+| `radiation: cannot find rrtmg_lw_tables.bin` or `rrtmg_lw_tables_r4.bin` | The same: `CPPWRF_DATA_DIR`. |
 | `a cppwrf binary for mode gpu-fp64 was not found` | That flavour is not installed in the prefix, or not on `PATH`. Install it, or name the binary with `--exe` or `CPPWRF_EXE`. |
-| The self-test hash differs | A build with flags that change results, `CPPWRF_PORTABLE_LIBMVEC=OFF`, `CPPWRF_CUDA_GLIBC_MATH=OFF`, or a non-GNU compiler. Rebuild with the defaults and report it if it persists (docs/FAQ.md). |
+| The self-test hash differs | A build with flags that change results, `CPPWRF_PORTABLE_LIBMVEC=OFF`, `CPPWRF_CUDA_GLIBC_MATH=OFF`, or a non-GNU compiler. Rebuild with the defaults and report it if it persists ([FAQ.md](FAQ.md)). |
