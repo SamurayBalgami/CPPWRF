@@ -1,7 +1,8 @@
 # CPPWRF
 
 Version 1.7.0 ([release notes](docs/RELEASE_NOTES.md)). The Zenodo concept DOI for all versions is
-[doi:10.5281/zenodo.24442751](https://doi.org/10.5281/zenodo.24442751). Project site:
+[doi:10.5281/zenodo.24442751](https://doi.org/10.5281/zenodo.24442751). The v1.7.0 DOI is
+[doi:10.5281/zenodo.24710145](https://doi.org/10.5281/zenodo.24710145). Project site:
 [cppwrf.org](https://cppwrf.org).
 
 CPPWRF is a C++20 / CUDA port of the WRF-ARW v4.8.0 model: the dynamical core, the physics, static and moving nests,
@@ -12,15 +13,15 @@ The port follows WRF statement by statement. The verification suite compares eve
 within its tested cases.
 
 - **CPU and CUDA FP64** match WRF v4.8.0 real*8 (gfortran 14.2, glibc 2.41, one process, `-r8` or `-r8 -fdefault-double-8` as noted)
-  at tolerance 0 in verified configurations. For v1.6.2, CPU CI passed all 40 jobs at `b60770c2` (run
-  `46355378550`). The GCP G4 run at `bc9d2b4d` (RTX PRO 6000 Blackwell, sm_120, nvcc 13.1.115, same device code
-  as the release) passed 510 CUDA FP64 checks, including 19 restarts. The v1.6.0 run at `8e8b1fc` also passed
-  446 CUDA FP64 checks on two Tesla T4 GPUs (sm_75, CUDA 13.0.88).
+  at tolerance 0 in verified configurations. For v1.7.0 at `1884e3fa`, CPU CI passed 40/40 jobs
+  ([run 46543352972](https://github.com/Xassemblianist/cppwrf-data/actions/runs/46543352972)). Colab G4 at `1884e3fa`
+  (RTX PRO 6000 Blackwell, sm_120, nvcc 13.1.115) passed 533/533 CUDA FP64 checks (509 cases and 24 restart
+  checks). The v1.6.0 run at `8e8b1fc` also passed 446 CUDA FP64 checks on two Tesla T4 GPUs (sm_75, CUDA 13.0.88).
 - **CPU and CUDA FP32 identity** match WRF v4.8.0 default real*4 (gfortran 14.2, glibc 2.41, one process) at tolerance 0
-  in the configurations in [FP32_IDENTITY.md](docs/FP32_IDENTITY.md). The same v1.6.2 G4 run passed 63 CUDA
+  in the configurations in [FP32_IDENTITY.md](docs/FP32_IDENTITY.md). The same v1.7.0 G4 run passed 95/95 CUDA
   FP32 identity checks. The CUDA FP32 build defaults to identity mode (`CPPWRF_CUDA_FP32_IDENTITY=ON`).
 - **Fast CUDA FP32** is opt-in (`-DCPPWRF_CUDA_FP32_IDENTITY=OFF`, FMA contraction and CUDA math). It is
-  compared with WRF by relative L2 error. The same v1.6.2 G4 run passed all 47 fast CUDA FP32 checks at their
+  compared with WRF by relative L2 error. The same v1.7.0 G4 run passed 47/47 fast CUDA FP32 checks at their
   suite tolerances. In the v1.3.0 paper benchmark (`9f9bb77`, Colab G4 RTX PRO 6000 Blackwell, history off), identity takes 2.1 to
   18.0 % longer in steady stepping than fast mode (identity time / fast time - 1).
 

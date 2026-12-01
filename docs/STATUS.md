@@ -3,10 +3,11 @@
 Version 1.7.0. See [RELEASE_NOTES.md](RELEASE_NOTES.md) for released results and the
 [changelog](../CHANGELOG.md#170-2026-12-01) for the changes in 1.7.0.
 
-For v1.6.2, CPU CI passed all 40 jobs at `b60770c2` (run `46355378550`). CUDA verification on GCP G4
-(RTX PRO 6000 Blackwell, sm_120, nvcc 13.1.115) at `bc9d2b4d`, with the release's device code, passed 510 CUDA
-FP64 checks (491 cases and 19 restarts) and 63 CUDA FP32 identity checks at tolerance 0. Fast CUDA FP32 passed
-47 checks at suite tolerances. Exact references use WRF v4.8.0 real*8 (gfortran 14.2, glibc 2.41, one process, `-r8` or `-r8 -fdefault-double-8` as noted)
+For v1.7.0 at `1884e3fa`, CPU CI passed 40/40 jobs
+([run 46543352972](https://github.com/Xassemblianist/cppwrf-data/actions/runs/46543352972)). CUDA verification on
+Colab G4 (RTX PRO 6000 Blackwell, sm_120, nvcc 13.1.115) at `1884e3fa` passed 533/533 CUDA FP64 checks
+(509 cases and 24 restart checks) and 95/95 CUDA FP32 identity checks at tolerance 0. Fast CUDA FP32 passed
+47/47 checks at suite tolerances. Exact references use WRF v4.8.0 real*8 (gfortran 14.2, glibc 2.41, one process, `-r8` or `-r8 -fdefault-double-8` as noted)
 or WRF v4.8.0 default real*4 (gfortran 14.2, glibc 2.41, one process). Spectral nudging has separate serial and one-rank dmpar references.
 
 For v1.6.0 at `8e8b1fc`, CPU CI passed 567 exact checks (500 CPU FP64 cases, 19 restarts and 48 CPU FP32 cases).
@@ -462,7 +463,10 @@ the first whose coszen depends on it) and N3D50 (N3 with d01 dt 50 s, a nest ste
 fraction of a second; both pass at tolerance 0 on the CPU (Colab L4, Intel) and in CUDA FP64 (L4).
 
 CUDA FP64 reached tolerance 0 in the configurations recorded in [release notes](RELEASE_NOTES.md) against
-the WRF v4.8.0 references described above. For 1.6.2, the GCP G4 run at `bc9d2b4d` passed 491 cases and
+the WRF v4.8.0 references described above. For 1.7.0, the Colab G4 run at `1884e3fa` passed 509 cases and
+24 restart checks.
+
+For 1.6.2, the GCP G4 run at `bc9d2b4d` passed 491 cases and
 19 restart checks. For 1.1.0 the Colab G4 (RTX PRO 6000 Blackwell
 Server Edition, sm_120, CUDA 13.0, 2026-11-20) ran all of them at fb158f3, which has the model code of 78e46c2: 319
 cases, 18 GPU restart checks and the legacy `straka_wrf_cuda` RMS check, 338 PASS, 0 FAIL; the device glibc math proof was identical

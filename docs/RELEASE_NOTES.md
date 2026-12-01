@@ -1,3 +1,127 @@
+# CPPWRF 1.7.0 release notes
+
+CPPWRF 1.7.0 adds three FP64 physics schemes, extends FP32 identity to more two-way nests, and matches the
+compiled WRF `MIN` and `MAX` operand choices at audited sites. The release also reports CUDA FP64 and FP32 identity
+verification on one node with two Tesla T4 GPUs.
+
+## Added
+
+The three new schemes matched WRF v4.8.0 `-r8` in CPU FP64 at tolerance 0 on single-domain real-data cases,
+including restarts and 2 × 2 tiles. Each scheme has CUDA FP64 suite counterparts.
+
+- **Goddard 4-ice microphysics** (`mp_physics = 7`). `GOD1` and `GODR` cover restarts, effective radii for RRTMG,
+  and inline 10 cm reflectivity. `GODV` covers a 3 km Noah-MP case with snow, graupel, and hail reaching the ground.
+- **Ferrier-Aligo microphysics** (`mp_physics = 5`). `FER1` and the NAM-like `FERN` matched WRF through one hour,
+  including runs restarted at 30 minutes.
+- **Pleim-Xiu land surface model** (`sf_surface_physics = 7`). Uses two soil layers with the Pleim-Xiu surface layer
+  and ACM2. `PX1` and `PX1M` include restarts. Column tests cover the MODIS, USGS, and NLCD land-use tables.
+- **FP32 identity on two-way nests.** Purdue Lin, WDM5/6, aerosol-aware Thompson, and Noah-MP matched WRF real\*4
+  in CPU FP32 on both domains at tolerance 0 (`LINN3`, `D5N3`, `D6N3`, `TAN3`, `NMPN3` and available restart cases).
+- **FP32 identity for RUC, NSSL two-moment, and P3.** CPU FP32 matched WRF real\*4 at tolerance 0 in `RUC4`,
+  `N18`, and `P3MP` on one domain and in `RUCN3`, `NSN3`, and `P3N3` on two-way nests, including runs restarted
+  at 30 minutes. The new FP32 cases have CUDA FP32 identity counterparts.
+
+## Fixed
+
+- CPPWRF follows the operand choices in WRF's gfortran 14.2 `-O2` output at corrected zero-literal and two-variable
+  `MIN` and `MAX` sites on CPU and CUDA in both precisions. The operand order can affect the sign of zero on a tie
+  or the propagation, sign, and payload of a NaN. NSSL's FP32 `QNCCN` exposed a signed-zero difference.
+- Thompson adds the zero precipitation totals on its no-microphysics path as WRF does, matching the sign of zero
+  in `RAINNC`, `SNOWNC`, and `GRAUPELNC`. FP32 fixes also match WRF's constant folding in P3 and NSSL, vector
+  powers in NSSL, and Noah's snow albedo arithmetic after nest feedback.
+- Signed-zero column tests cover the Noah and Thompson fixes. The audit tools check zero-literal selections and
+  variable-operand selections against gfortran's final compiler output.
+  [tools/maxlit.py](../tools/maxlit.py) and [tools/varmax.py](../tools/varmax.py).
+
+## 1.7.0 verification
+
+| Where | Result |
+|---|---|
+| CPU CI at `1884e3fa` ([run 46543352972](https://github.com/Xassemblianist/cppwrf-data/actions/runs/46543352972)) | 40/40 jobs passed, covering the full CPU suite, file and ideal tests, differential tests, and CTest. |
+| Colab G4 at `1884e3fa` (NVIDIA RTX PRO 6000 Blackwell, sm_120, driver 580.82.07, nvcc 13.1.115) | CUDA FP64 passed 533/533 (509 cases and 24 restart checks) and CUDA FP32 identity passed 95/95 at tolerance 0. Fast CUDA FP32 passed 47/47 (46 at suite relative L2 tolerances against WRF and one bit-identical restart self-check). |
+
+The exact suite comparisons used WRF v4.8.0 real\*8 and real\*4 references (gfortran 14.2, glibc 2.41, one process).
+The FP32 `RUC4` restart comparison waives `TSNAV` in `wrfrst` because WRF reads an uninitialised local. All other
+restart variables and the full history matched at tolerance 0. See [STATUS.md](STATUS.md) for verification scope.
+
+On Colab G4, `test_device_minmax` and `test_device_ieee` passed in all three CUDA builds. CTest skipped
+`test_libm_special` on the Colab host's glibc 2.39 and `test_wrf_readers` because its data was unavailable in this
+layout. Inspection of the three model binaries found zero `FMNMX` or `DSETP.MIN/MAX` instructions with a zero operand.
+
+## Two GPUs on one node
+
+- **Correctness at `93d74e75`.** Six CUDA FP64 and four CUDA FP32 identity cases matched WRF v4.8.0 at tolerance 0
+  across seven layouts on a Kaggle node with two Tesla T4 GPUs. The cases covered P4, two-way N3, P3 on N3 with
+  a restart at 30 minutes, and FP64 restart chains for P4 and N3. All 93 output files, including native restarts,
+  had identical SHA-256 hashes across `plain`, `1`, `1x2`, `2x1`, `2x2`, `t1x2`, and `t2x1`. Both builds enabled
+  MPI. The `2x2` layout used four ranks across the two GPUs.
+- The FP32 identity NSSL restart passed in `plain`, `1`, `1x2`, and `t1x2`. NSSL refused the three layouts that
+  split x. At `598fbb02` on the same node type, the 10-minute M case matched WRF `-r8` in CUDA FP64 at tolerance 0
+  in `plain`, `1x2`, `2x1`, and `t1x2` (219 variables across three frames), with byte-identical `wrfout` files.
+  See [MPI correctness cases](MPI.md#61-v17-fp64-and-fp32-identity-nests-and-restarts).
+- **Timing at `598fbb02`.** Each run took 60 steps of 60 s with history off and P4 physics (WSM6, Kain–Fritsch,
+  YSU, Noah, and RRTMG with `radt = 1` min). M and L used 15 km inputs prepared with WPS 4.6.0, the 2026-10-12
+  GFS analysis, and WRF `-r8` `real.exe`. The median steady-step times use all 60 steps, with three repeats for M
+  and two each for L and P4 in alternating order. Median wall time includes startup, input, and the initial frame.
+  Peak device memory is for the largest rank, from `CPPWRF_MEMINFO`.
+- **Hardware and layout.** The Kaggle node had two Tesla T4s (15 GB each, 70 W cap, PCIe with peer access), 4 vCPUs,
+  and 31 GB RAM, with Ubuntu 24.04, GCC 13.3, driver 580.178.04, CUDA 13.0.88 (`sm_75`), and Open MPI 4.1.6 over
+  shared memory. `plain` used one T4 with CUDA graphs on. `1x2` and `2x1` used one MPI rank per T4 with graphs off,
+  halo overlap on, and pinned host halo buffers. MPI ran without CUDA support.
+
+| Case | CUDA build | 1 T4 (s/step) | `1x2` (s/step) | `2x1` (s/step) | Wall time, 1 T4 → `1x2` | Peak MiB, 1 T4 / `1x2` |
+|---|---|---:|---:|---:|---:|---:|
+| L (359 × 269 × 44, 4.25 M cells) | FP64 | 2.127 | 1.061 (2.00×) | 1.112 (1.91×) | 143.6 → 83.6 s | 13331 / 9229 |
+| L | FP32 identity | 0.799 | 0.401 (1.99×) | 0.425 (1.88×) | 59.1 → 36.0 s | 8535 / 5565 |
+| M (239 × 179 × 44, 1.88 M cells) | FP64 | 0.926 | 0.480 (1.91×) | 0.505 (1.83×) | 63.1 → 37.6 s | 7991 / 5389 |
+| M | FP32 identity | 0.342 | 0.182 (1.87×) | 0.190 (1.80×) | 26.2 → 17.5 s | 4759 / 3699 |
+| P4 (119 × 89 × 44, 0.47 M cells) | FP64 | 0.245 | 0.138 (1.78×) | 0.139 (1.76×) | 18.1 → 12.5 s | — |
+| P4 | FP32 identity | 0.093 | 0.058 (1.61×) | 0.058 (1.60×) | 8.3 → 6.9 s | — |
+
+Wall-time speedups with `1x2` ranged from 1.20× (P4 FP32 identity) to 1.72× (L FP64). L fit on one T4 in both
+precisions, and higher GPU clocks contributed to its two-GPU speedup. On M and L, `1x2` (a north–south split)
+was about 4–6% faster per step than `2x1`. M's FP32 identity runs were timing-only, and L used benchmark inputs
+without WRF output references. The effect of halo overlap with one rank per GPU remains unmeasured.
+See [MPI benchmark conditions](MPI.md#62-speed-one-t4-against-two).
+
+## Known issues and limitations
+
+- The three new schemes are FP64 and single-domain only. Goddard 4-ice and Ferrier-Aligo require real data, fixed
+  time steps, and column physics. Both refuse NWP diagnostics.
+- Goddard 4-ice requires RRTMG longwave and shortwave and refuses `swint_opt = 2`. WRF-Chem coupling and legacy
+  3-ice (`mp_physics = 97`) are unsupported.
+- Ferrier-Aligo refuses `do_radar_ref = 1` and RRTMG with `icloud = 0`. RRTMG is the verified radiation pairing.
+  Ferrier variants `mp_physics = 15` and `95` are unsupported.
+- Pleim-Xiu requires 16 soil categories, the Pleim-Xiu surface layer, and ACM2. It refuses soil nudging, fractional
+  sea ice, SST and deep soil temperature updates, skin SST, urban or lake physics, and input from `cppwrf_real`.
+- FP32 refuses `nwp_diagnostics`, `p_lev_diags`, `z_lev_diags`, `tslist`, and nests with the CLM lake model,
+  single-layer UCM, or terrain corrections. Noah-MP nests require `opt_crop = opt_irr = 0`. Deep FP32 nests whose
+  time steps differ from WRF require `cppwrf.allow_unverified = true`.
+- FP64 nests with terrain corrections or the CLM lake model require matching options across domains and refuse
+  decomposition. Terrain corrections also require matching `shadlen`. Lake nests refuse `LU_INDEX = ISLAKE`.
+  UCM nests refuse `use_wudapt_lcz = 1` and UCM refuses restarts. RUC nests require nine soil levels and the revised
+  MM5 surface layer (`sfclayrev`). NSSL refuses decomposition in x.
+- Two-GPU verification covers one node. GPU-aware MPI, more than two GPUs, and multi-node GPU runs remain unverified.
+- On `sm_89` and `sm_120`, some CUDA min/max clamps against non-zero constants can still lower to hardware min/max
+  (`FMNMX` in FP32) and return a canonical NaN, losing the selected NaN's sign and payload. Some variable-operand
+  sites remain unresolved where WRF's vector and scalar paths differ or the compiled operand could not be traced.
+- Whole-model CUDA FP64 with `CPPWRF_LIBMVEC_VENDOR=amd` remains unverified. HIP remains compile-only.
+
+## Upgrading
+
+- Resume across versions from WRF-format `wrfrst` files. Native `restart_<step>.nc` files are tied to the commit
+  that wrote them.
+- Run `cppwrf-check namelist.input` to check a WRF case and use `cppwrf run --mode` to select precision explicitly.
+  If changing precision on a case whose inputs CPPWRF generated, regenerate them with `--real always`.
+- Prepare Pleim-Xiu inputs with WRF v4.8.0 `real.exe` using `met_em` files with `IMPERV` and `CANFRA`. For
+  Ferrier-Aligo, place the standard or `_DBL` lookup table in the run directory as `ETAMPNEW_DATA.expanded_rain`.
+- For CUDA MPI ranks, build with `-DCPPWRF_MPI=ON`. See the [migration guide](MIGRATING_FROM_WRF.md).
+
+See [the 1.7.0 changelog](../CHANGELOG.md#170-2026-12-01) for case details. Cite this version with
+[DOI 10.5281/zenodo.24710145](https://doi.org/10.5281/zenodo.24710145) or use the
+[concept DOI 10.5281/zenodo.24442751](https://doi.org/10.5281/zenodo.24442751) for all versions.
+Project contact is `omer@cppwrf.org`.
+
 # CPPWRF 1.6.2 release notes
 
 CPPWRF 1.6.2 extends two-way nesting and CUDA test coverage. The verified CPU FP64 configurations below match
